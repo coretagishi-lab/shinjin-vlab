@@ -1883,7 +1883,7 @@ function settingsHTML() {
     <div class="jh"><span class="jk">⚙ 設定</span><b>${vt ? "VTuberの設定" : "リスナーの設定"}</b></div>
     ${setMsg ? `<p class="smsg">${esc(setMsg)}</p>` : ""}
     ${vt ? chs + addCh + MINE.map(modBlock).join("") + accountSettings() : accountSettings()}
-    <div class="sfoot">${isAdmin() ? `<a href="hq.html">📊 HQ 分析</a>` : ""}<a href="guide-vtuber.html">使い方ガイド</a><a href="privacy.html">プライバシー</a><a href="terms.html">利用規約</a></div>
+    <div class="sfoot">${isAdmin() ? `<a href="hq.html">📊 HQ 分析</a>` : ""}<a href="guide-vtuber.html">使い方ガイド</a><a href="privacy.html">プライバシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特商法の表記</a></div>
     <div class="sfoot end"><button data-set="switch">アカウントを切り替える</button><button data-set="logout">ログアウト</button></div></div>`;
 }
 function openSettings(focusCh) {
@@ -2535,7 +2535,7 @@ function giftHTML() {
       <div class="gp-packs">${cat.packs.map((y) => { const bo = gBonus(cat, y); return `<button data-gpack="${y}"${gPay === y ? ' aria-pressed="true"' : ""}>${bo ? `<em>＋${bo}%</em>` : ""}<b>${coinFmt(gCoins(cat, y))}</b><small>${esc(cat.coin)}</small><span>${coinFmt(y)}円</span></button>`; }).join("")}</div>${pay}
       ${demo ? `<button class="sbtn" data-gmax style="margin-top:10px;width:100%">🧪 お試し：コインを最大（999,999）にする</button>
       <button class="sbtn gray" data-greal style="margin-top:8px;width:100%">💳 本物の決済でチャージする（お試しを止める）</button>` : gAdminDemo() ? `<button class="sbtn gray" data-gdemo style="margin-top:10px;width:100%">🧪 お試しモードに戻す</button>` : ""}
-      <p class="gp-note">まとめて買うとボーナスつき・購入から${cat.expire_months}か月で使えなくなります${cat.stripe || demo ? "" : "。カード払いはただいま準備中です"}</p></div>`;   // チャージは推しの設定に関係なくできる（「設定待ち」で覆わない）
+      <p class="gp-note">まとめて買うとボーナスつき・購入から${cat.expire_months}か月で使えなくなります${cat.stripe || demo ? "" : "。カード払いはただいま準備中です"}<br>購入後のキャンセル・払い戻しはできません。<a href="terms.html" target="_blank" rel="noopener">利用規約</a>・<a href="tokushoho.html" target="_blank" rel="noopener">特定商取引法にもとづく表記</a></p></div>`;   // チャージは推しの設定に関係なくできる（「設定待ち」で覆わない）
   }
   // 着せ替えはいったん休止（2026-11-24 本人決定・導入予定）。DRESS_ON を true にすればタブが戻る
   if (!DRESS_ON) gTab = "gift";
@@ -2913,7 +2913,7 @@ function kosanList() {
     ? `<div class="ksl">${ids.map((id) => { const c = byId.get(id), k = KOSAN[id]; return `<div class="ks"><div class="krow"><button class="av" data-open="${esc(id)}">${img(c.thumbnail_url, c)}</button><div style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${tops.has(id) ? "★ " : ""}${esc(c.title)}</b><span>${kosanTitle(k)}の古参・配信に${k.visits.length}回${k.rescues.length ? `・🆘${k.rescues.length}回` : ""}</span></div></div><a class="shr" href="${kosanShareUrl(c, k)}" target="_blank" rel="noopener">𝕏 シェア</a></div>`; }).join("")}</div>`
     : `<div class="empty" style="padding:20px 8px"><strong>まだ応援の記録はありません</strong>気になった子のカードで「推しリストに入れる」を押すと、その時の登録者数で「登録者○人の頃から」の証が残ります。</div>`);
 }
-const footLinks = `<p class="note"><a href="for-listener.html">Vぶいの楽しみ方</a>　<a href="for-vtuber.html">VTuberのかたへ</a>　<a href="guide-vtuber.html">使い方ガイド</a><br><a href="privacy.html">プライバシーポリシー</a>　<a href="terms.html">利用規約</a>　<a href="https://x.com/vv__buibui" target="_blank" rel="noopener">お問い合わせ（公式X）</a></p>`;
+const footLinks = `<p class="note"><a href="for-listener.html">Vぶいの楽しみ方</a>　<a href="for-vtuber.html">VTuberのかたへ</a>　<a href="guide-vtuber.html">使い方ガイド</a><br><a href="privacy.html">プライバシーポリシー</a>　<a href="terms.html">利用規約</a>　<a href="tokushoho.html">特定商取引法にもとづく表記</a>　<a href="https://x.com/vv__buibui" target="_blank" rel="noopener">お問い合わせ（公式X）</a></p>`;
 function renderMy() {
   const el = $("#my"); if (!el) return;
   const total = CH.length, got = CH.filter((c) => seen.has(c.id)).length, pct = total ? Math.round(got / total * 100) : 0;
