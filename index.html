@@ -69,6 +69,8 @@ a{color:inherit;text-decoration:none}
 /* home feed (YouTube-like) */
 .feed{display:flex;flex-direction:column;gap:18px}
 .vid{display:block}
+.altv{display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:4px 10px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.altv:active{transform:scale(.97)}
 .thumb{display:block;position:relative;aspect-ratio:16/9;width:100%;max-width:100%;border-radius:12px;overflow:hidden;background:var(--chip)}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .ph + img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -1100,8 +1102,17 @@ function rel(iso) {
   return d >= 0 ? `あと${s}` : `${s}前`;
 }
 const isUpcomingSoon = (s) => s.status === "upcoming" && s.scheduled_start_at && Date.parse(s.scheduled_start_at) > now() - 2 * 36e5 && Date.parse(s.scheduled_start_at) < now() + 14 * 864e5;
-const liveNow = () => ST.filter((s) => s.status === "live");
-const liveOf = (id) => ST.find((s) => s.channel_id === id && s.status === "live");
+// 縦配信か：YouTubeが返す画面の大きさ（配信中は縦でも横長で返ることがある）に加えて、タイトルの「縦」「#shorts」でも見る
+const isVert = (s) => !!s && (!!s.is_vertical || /縦/.test(s.title || "") || /#shorts/i.test(s.title || ""));
+// 同じ配信者が同時に配信しているとき（横配信＋縦配信など）は1件にまとめる。
+//   代表：埋め込みできるもの → 横配信 → 視聴者が多いもの の順で選ぶ。残りは「もう1本」として切り替えられる
+const pickMain = (a) => a.slice().sort((x, y) => ((y.embeddable !== false) - (x.embeddable !== false)) || (isVert(x) - isVert(y)) || ((y.last_viewers || 0) - (x.last_viewers || 0)))[0];
+const liveAll = (id) => ST.filter((s) => s.channel_id === id && s.status === "live");
+const liveNow = () => { const m = new Map(); for (const s of ST) if (s.status === "live") (m.get(s.channel_id) || m.set(s.channel_id, []).get(s.channel_id)).push(s); return [...m.values()].map(pickMain); };
+const liveOf = (id) => { const a = liveAll(id); return a.length ? pickMain(a) : undefined; };
+// 同じ配信者が同時にしている、ほかの配信（埋め込みできるものだけ）
+const liveAlts = (s) => ST.filter((x) => x.status === "live" && x.channel_id === s.channel_id && x.id !== s.id && x.embeddable !== false);
+const altLabel = (s, a) => (isVert(a) && !isVert(s) ? "📱 縦配信に切り替え" : isVert(s) && !isVert(a) ? "🖥 横配信に切り替え" : "↔ もう1本の配信に切り替え");
 const nextOf = (id) => ST.filter((s) => s.channel_id === id && isUpcomingSoon(s)).sort((a, b) => Date.parse(a.scheduled_start_at) - Date.parse(b.scheduled_start_at))[0];
 const isFirstUpcoming = (s) => { const c = byId.get(s.channel_id); return !c.first_stream_at || s.is_first_stream; };
 const ytWatch = (id) => `https://www.youtube.com/watch?v=${id}`;
@@ -1145,7 +1156,7 @@ function vidCard(s) {
   return `<article class="vid">
     <div class="thumb" role="link" tabindex="0" data-url="${ytWatch(s.id)}" data-cid="${esc(c.id)}" data-vid="${esc(s.id)}"${s.embeddable !== false || s.status === "live" ? ' data-canembed="1"' : ""}${s.status === "live" && s.embeddable !== false ? ' data-emb="1"' : ""}>${img(s.thumbnail_url, c)}${d ? `<span class="bdg debut">デビュー${d}日目</span>` : ""}${first}${badge}${s.status === "live" && vbuiOK(c.id) ? `<span class="bdg vbc"><b>VV</b>Vぶいでコメント可</span>` : ""}<button class="snd" hidden aria-label="音のオンオフ">🔇 タップで音を出す</button></div>
     <div class="meta"><button class="av" data-open="${esc(c.id)}" aria-label="${esc(c.title)}のカードを見る">${img(c.thumbnail_url, c)}</button>
-      <div><div class="t">${esc(s.title)}</div><div class="s"><button data-open="${esc(c.id)}">${esc(c.title)}</button>・${sub}</div></div></div>
+      <div><div class="t">${esc(s.title)}</div><div class="s"><button data-open="${esc(c.id)}">${esc(c.title)}</button>・${sub}</div>${s.status === "live" ? liveAlts(s).map((a) => `<button class="altv" data-wv="${esc(a.id)}" data-cid="${esc(c.id)}">${altLabel(s, a)}</button>`).join("") : ""}</div></div>
   </article>`;
 }
 
@@ -1377,10 +1388,10 @@ function openWatch(vid, push = true) {
 
   watchVid = vid;
   $("#wTitle").textContent = s.title;
-  $("#wPlayer").classList.toggle("vert", !!s.is_vertical);
+  $("#wPlayer").classList.toggle("vert", isVert(s));
   const sub = s.status === "live" ? `${s.last_viewers != null ? s.last_viewers + "人が視聴中" : "配信中"}` : s.status === "upcoming" ? `${md(s.scheduled_start_at)} ${hm(s.scheduled_start_at)}開始` : "アーカイブ";
   $("#wBar").innerHTML = `<div class="who"><button class="av" data-wopen="${esc(c.id)}" aria-label="カードを見る">${img(c.thumbnail_url, c)}</button>
-    <div class="nm"><b>${esc(c.title)}</b><span>${sub}</span></div></div><div class="acts">
+    <div class="nm"><b>${esc(c.title)}</b><span>${sub}</span>${s.status === "live" ? liveAlts(s).map((a) => `<button class="altv" data-wv="${esc(a.id)}" data-cid="${esc(c.id)}">${altLabel(s, a)}</button>`).join("") : ""}</div></div><div class="acts">
     <a class="wb sub" href="${ytChan(c.id)}?sub_confirmation=1" target="_blank" rel="noopener" data-sub="${esc(c.id)}">＋ 登録</a>
     <button class="wb" data-fav="${esc(c.id)}" aria-pressed="${favs.has(c.id)}">♡ 推す</button>
     <button class="wb" data-wopen="${esc(c.id)}">カード</button>
@@ -1405,7 +1416,7 @@ function openWatch(vid, push = true) {
     // 配信者がYouTubeで「埋め込み」をOFFにしている配信：映像はYouTubeで見てもらい、コメント・救援・推すはVぶいで
     WP?.stop();
     $("#wPlayer").insertAdjacentHTML("beforeend", `<a class="w-noemb" href="${ytWatch(vid)}" target="_blank" rel="noopener" data-watch="${esc(c.id)}">${s.thumbnail_url ? `<img src="${esc(s.thumbnail_url)}" alt="">` : ""}<span><b>▶ YouTubeで見る</b><small>この配信は、YouTubeでだけ再生できる設定です。<br>コメント・救援・推すは、このままVぶいで使えます</small></span></a>`);
-  } else { if (!WP) WP = new Player("watch"); WP.exitFs(); WP.vert = !!s.is_vertical; WP.host($("#wPlayer")); WP.play($("#wPlayer"), vid, s.status === "live"); WP.ctl(); fsButtons(); WP.el.dataset.gok = s.status === "live" || gDemo() ? "1" : ""; fsPanel(null); }
+  } else { if (!WP) WP = new Player("watch"); WP.exitFs(); WP.vert = isVert(s); WP.host($("#wPlayer")); WP.play($("#wPlayer"), vid, s.status === "live"); WP.ctl(); fsButtons(); WP.el.dataset.gok = s.status === "live" || gDemo() ? "1" : ""; fsPanel(null); }
   if (push) try { history.pushState({ w: vid }, "", `?w=${encodeURIComponent(vid)}`); } catch {}
 }
 function closeWatch(fromPop) {
@@ -3025,7 +3036,7 @@ function renderDiscover() {
 function slideHTML(c) {
     const n = nextOf(c.id), L = liveOf(c.id), d = debutDays(c);
     const chatOk = L && L.embeddable !== false && live && L.chat_enabled !== false;
-    return `<div class="slide${chatOk ? " has-chat" + (L.is_vertical ? " vert" : "") : ""}" data-id="${esc(c.id)}">
+    return `<div class="slide${chatOk ? " has-chat" + (isVert(L) ? " vert" : "") : ""}" data-id="${esc(c.id)}">
       <div class="bg" style="background-image:${c.thumbnail_url ? `url('${esc(c.thumbnail_url)}'),` : ""}linear-gradient(135deg,hsl(${hue(c.id)} 55% 45%),hsl(${(hue(c.id) + 60) % 360} 60% 25%))"></div><div class="grad"></div>
       <div class="hd">発掘<small>上にスワイプで次の新人</small></div>
       ${L && L.embeddable !== false && live ? `<div class="vbox" data-vid="${esc(L.id)}" data-wv="${esc(L.id)}" data-cid="${esc(c.id)}">${img(L.thumbnail_url, c)}<span class="live-tag">LIVE ${L.last_viewers != null ? L.last_viewers + "人" : ""}</span></div>${chatOk ? `<div class="dchat" data-chat="${esc(L.id)}"><button data-wv="${esc(L.id)}" data-cid="${esc(c.id)}" aria-label="配信に参加する"></button><span class="lbl">タップして参加</span></div>` : ""}` : `${L ? `<span class="live-tag">LIVE ${L.last_viewers != null ? L.last_viewers + "人" : ""}</span>` : ""}<div class="big">${img(c.thumbnail_url, c)}</div>`}
