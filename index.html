@@ -3208,14 +3208,8 @@ function backPane(c) {
   if (backTab === "log") return `<div class="lbl">登録者の推移</div><div class="box">${spark(c.id)}</div>
     <div class="lbl">配信の記録</div><div class="box">
     ${ss.length ? ss.slice(0, 30).map((s) => { const sec = s.actual_end_at ? (Date.parse(s.actual_end_at) - Date.parse(s.actual_start_at)) / 1000 : (now() - Date.parse(s.actual_start_at)) / 1000; return `<div class="srow"><span class="t">${jst(s.actual_start_at, { month: "numeric", day: "numeric" })} ${esc(s.title)}</span><span class="v">${hours(sec)}h${s.peak_viewers ? `・${s.peak_viewers}人` : ""}</span></div>`; }).join("") : `<p style="opacity:.75;margin:0">まだ配信の記録がありません。</p>`}</div>`;
-  if (backTab === "cards") return `<p style="opacity:.8">応援が集まると、本物のトレカになって応援した人に届きます。</p>
-    <div class="grades">
-      <div class="gcard got"><span>NORMAL<small>獲得済み</small></span></div>
-      <div class="gcard lock"><span>RARE<small>30口で解放</small></span></div>
-      <div class="gcard lock"><span>SR<small>60口で解放</small></span></div>
-      <div class="gcard lock"><span>SEC<small>100口・描き下ろし</small></span></div>
-      <div class="gcard lock"><span>UR<small>150口・一枚絵</small></span></div>
-    </div><p style="opacity:.6;margin-top:10px;font-size:11.5px">応援企画は準備中です。</p>`;
+  // 歴代トレカ（応援が集まると本物のトレカに）は準備中（2026-12-02 本人決定）。グレード一覧は出さない
+  if (backTab === "cards") return `<p style="opacity:.8">応援が集まると、本物のトレカになって応援した人に届く機能を準備しています。</p><p style="opacity:.6;font-size:11.5px">準備中です。</p>`;
   return `<p style="opacity:.8">アクスタやトレカなどのグッズは、応援企画と一緒に受け付けを始めます。</p><p style="opacity:.6;font-size:11.5px">準備中です。</p>`;
 }
 function renderProfile() {
