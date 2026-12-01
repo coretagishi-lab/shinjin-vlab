@@ -1639,7 +1639,7 @@ function joinRole(role) {
     <div class="jl"><p>YouTubeのアカウントでログインすると、チャンネルの持ち主か確認して登録します。</p>
       <ul><li>✅ すでにVぶいに載っている子は、そのまま本人と紐付け</li><li>🆕 まだ載っていない子は、チャンネルの情報を自動で取り込んで新しく登録</li><li>🔝 配信中の一覧でいちばん上・🆘 救援・🤝 コラボ申請</li></ul></div>
     <button class="gbtn" data-join="go-vtuber">${G_ICON}YouTubeのアカウントで登録（無料）</button>
-    <small class="js">見せてもらうのはチャンネル名とIDだけ。投稿や設定の変更は一切できません。<a href="for-vtuber.html">くわしく見る</a>・<a href="privacy.html">プライバシーポリシー</a></small></div>`;
+    <small class="js">見せてもらうのはチャンネル名とIDだけ。投稿や設定の変更は一切できません。<a href="for-vtuber.html">くわしく見る</a>・<a href="reward.html">報酬について</a>・<a href="privacy.html">プライバシーポリシー</a></small></div>`;
 }
 let joinFeature = null;
 function overlay(id, html) {
@@ -1883,7 +1883,7 @@ function settingsHTML() {
     <div class="jh"><span class="jk">⚙ 設定</span><b>${vt ? "VTuberの設定" : "リスナーの設定"}</b></div>
     ${setMsg ? `<p class="smsg">${esc(setMsg)}</p>` : ""}
     ${vt ? chs + addCh + MINE.map(modBlock).join("") + accountSettings() : accountSettings()}
-    <div class="sfoot">${isAdmin() ? `<a href="hq.html">📊 HQ 分析</a>` : ""}<a href="guide-vtuber.html">使い方ガイド</a><a href="privacy.html">プライバシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特商法の表記</a></div>
+    <div class="sfoot">${isAdmin() ? `<a href="hq.html">📊 HQ 分析</a>` : ""}<a href="guide-vtuber.html">使い方ガイド</a><a href="reward.html">報酬について</a><a href="privacy.html">プライバシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特商法の表記</a></div>
     <div class="sfoot end"><button data-set="switch">アカウントを切り替える</button><button data-set="logout">ログアウト</button></div></div>`;
 }
 function openSettings(focusCh) {
@@ -2474,11 +2474,11 @@ let GCAT = null, GWAL = null, gCh = null, gSid = null, gWait = false, gView = "l
 const gAdminDemo = () => !!(SESSION && SESSION.user?.email === "core.tagishi@gmail.com");
 // お試しモード（運営だけ）。本物の決済を試すときは切れる（この端末だけ・あとで戻せる）
 const gDemo = () => gAdminDemo() && !store.get("gDemoOff", false);
-const G_DEMO_CAT = { ok: true, demo: true, coin: "Vコイン", packs: [500, 1000, 3000, 10000, 30000, 50000], pack_coins: { 500: 150, 1000: 300, 3000: 920, 10000: 3180, 30000: 9720, 50000: 16500 }, yen_per_coin: 10 / 3, expire_months: 6, stripe: true, gifts: [
-  { id: "clap", name: "拍手", price: 100, tier: "small", icon: "👏" }, { id: "heart", name: "ハート", price: 100, tier: "small", icon: "💗" },
-  { id: "ribbon", name: "リボン", price: 100, tier: "mid", icon: "🎀" }, { id: "bouquet", name: "花束", price: 100, tier: "mid", icon: "💐" },
-  { id: "chinchiro", name: "チンチロ", price: 100, tier: "mid", effect: "chinchiro", icon: "🎲" }, { id: "roulette", name: "ルーレット", price: 100, tier: "mid", effect: "roulette", icon: "🎡" },
-  { id: "star", name: "流れ星", price: 300, tier: "large", icon: "🌠" }, { id: "galaxy", name: "鳳凰", price: 900, tier: "large", effect: "phoenix", icon: "🐦‍🔥", video_url: "fx/phoenix4.stack.mp4?v=4" }, { id: "catfamily", name: "猫家族", price: 1500, tier: "large", effect: "catfamily", icon: "🐱", video_url: "fx/cat.stack.mp4?v=1" }, { id: "cake", name: "甘〜いケーキ", price: 2340, tier: "large", effect: "cake", icon: "🎂", video_url: "fx/cake.stack.mp4?v=1" }, { id: "meteor", name: "隕石", price: 4500, tier: "large", effect: "meteor", icon: "☄️", video_url: "fx/meteor.stack.mp4?v=2" }, { id: "unicorn", name: "ユニコーン", price: 6900, tier: "large", effect: "unicorn", icon: "🦄", video_url: "fx/unicorn.stack.mp4?v=2" }, { id: "castle", name: "ガラスのお城", price: 15000, tier: "large", effect: "castle", icon: "🏰", video_url: "fx/castle.stack.mp4?v=2" }] };
+const G_DEMO_CAT = { ok: true, demo: true, coin: "Vコイン", packs: [500, 1000, 3000, 10000, 30000, 50000], pack_coins: { 500: 330, 1000: 660, 3000: 2020, 10000: 6996, 30000: 21384, 50000: 36300 }, yen_per_coin: 500 / 330, expire_months: 6, stripe: true, gifts: [
+  { id: "clap", name: "拍手", price: 220, tier: "small", icon: "👏" }, { id: "heart", name: "ハート", price: 220, tier: "small", icon: "💗" },
+  { id: "ribbon", name: "リボン", price: 220, tier: "mid", icon: "🎀" }, { id: "bouquet", name: "花束", price: 220, tier: "mid", icon: "💐" },
+  { id: "chinchiro", name: "チンチロ", price: 220, tier: "mid", effect: "chinchiro", icon: "🎲" }, { id: "roulette", name: "ルーレット", price: 220, tier: "mid", effect: "roulette", icon: "🎡" },
+  { id: "star", name: "流れ星", price: 660, tier: "large", icon: "🌠" }, { id: "galaxy", name: "鳳凰", price: 1980, tier: "large", effect: "phoenix", icon: "🐦‍🔥", video_url: "fx/phoenix4.stack.mp4?v=4" }, { id: "catfamily", name: "猫家族", price: 3300, tier: "large", effect: "catfamily", icon: "🐱", video_url: "fx/cat.stack.mp4?v=1" }, { id: "cake", name: "甘〜いケーキ", price: 5148, tier: "large", effect: "cake", icon: "🎂", video_url: "fx/cake.stack.mp4?v=1" }, { id: "meteor", name: "隕石", price: 9900, tier: "large", effect: "meteor", icon: "☄️", video_url: "fx/meteor.stack.mp4?v=2" }, { id: "unicorn", name: "ユニコーン", price: 15180, tier: "large", effect: "unicorn", icon: "🦄", video_url: "fx/unicorn.stack.mp4?v=2" }, { id: "castle", name: "ガラスのお城", price: 33000, tier: "large", effect: "castle", icon: "🏰", video_url: "fx/castle.stack.mp4?v=2" }] };
 let GD = { balance: 0, hist: [] };
 try { GD = JSON.parse(localStorage.getItem("vbui_gift_demo")) || GD; } catch {}
 const gdSave = () => { try { localStorage.setItem("vbui_gift_demo", JSON.stringify(GD)); } catch {} };
@@ -2492,9 +2492,11 @@ async function giftApi(body) {
   return r.json();
 }
 const coinFmt = (n) => Number(n || 0).toLocaleString("ja-JP");
-// チャージパックの付与コイン（まとめ買いボーナス込み）と、基準（1コイン＝10/3円）に比べたボーナス率
+// 報酬の目安：獲得コイン1枚が何円になるか（還元率×1コインの金額×（1−決済手数料））を5%きざみで切り下げ。配信者向けページの「約70%／約85%」と同じ数え方
+const rewardPct = (rate, r) => Math.floor(Number(rate || 0) * Number(r?.coin_yen || 500 / 330) * (1 - Number(r?.card_fee ?? 0.036)) * 20) / 20;
+// チャージパックの付与コイン（まとめ買いボーナス込み）と、基準（500円＝330コイン）に比べたボーナス率
 const gCoins = (cat, y) => Number(cat?.pack_coins?.[y]) || Math.floor(y / (cat?.yen_per_coin || 1));
-const gBonus = (cat, y) => { const base = Math.floor((y * 3) / 10), c = gCoins(cat, y); return c > base && base > 0 ? Math.round(((c - base) / base) * 100) : 0; };
+const gBonus = (cat, y) => { const base = Math.round(y / (cat?.yen_per_coin || 1)), c = gCoins(cat, y); return c > base && base > 0 ? Math.round(((c - base) / base) * 100) : 0; };
 // 視聴画面の動画の上に、OBSと同じ演出画面を重ねて出す（お試し）。全画面でも出るようにプレーヤーの中に置く
 let gDemoF = null, gLab = false, gCard = undefined;   // gCard：保存したカード（次回からワンタップ）   // gLab：お試し中は、押したギフトの演出を動画の上に重ねて出す（配信画面と同じ見え方）
 // スマホの自分の画面では、重い演出（配信画面と同じもの）は出さず、押したアイコンがふわっと浮く軽い合図だけにする（iPhoneで落ちないように）
@@ -2776,7 +2778,7 @@ async function openEarn(ch, refresh) {
   EARN = r; earnRender();
 }
 function earnRender() {
-  const r = EARN, rf = r.referral || {}, a = r.account, nx = rf.next_tier;
+  const r = EARN, rf = r.referral || {}, a = r.account;
   const dmax = Math.max(1, ...(r.daily || []).map((d) => d.coins));
   const days = (r.daily || []).map((d) => `<div class="er-day"><span>${Number(d.d.slice(5, 7))}/${Number(d.d.slice(8, 10))}</span><i style="width:${Math.max(2, Math.round((d.coins / dmax) * 100))}%"></i><b>${coinFmt(d.coins)}<small>コイン</small></b><small>${d.n}件</small></div>`).join("");
   const stTxt = { pending: "払い出し待ち", transferred: "振込手続き中", paid: "振込済み", failed: "振込できませんでした", canceled: "取りやめ" };
@@ -2789,14 +2791,14 @@ function earnRender() {
   const pays = (r.payouts || []).map((p) => `<div class="er-row"><span class="er-d">${String(p.period_month).slice(0, 7).replace("-", "年")}月分</span><span class="er-g">取り分 ${yen(p.gross)} − 振込手数料 ${yen(p.fee)}</span><b class="er-s">${yen(p.net)}</b><span class="er-p ${p.status === "paid" ? "paid" : ""}">${stTxt[p.status] || p.status}</span></div>`).join("");
   overlay("earn", `<div class="jn earn"><button class="jx" data-ex aria-label="閉じる">×</button>
     <div class="jh"><span class="jk">💰 収益・払い出し</span><b>${esc(r.channel?.title || "")}</b></div>
-    <div class="er-sum"><div><small>今月のコイン</small><b>${coinFmt(r.month_coins || 0)}<small>コイン</small></b></div><div><small>未払いの残高</small><b>${yen(r.unpaid)}</b></div><div><small>いまの還元率</small><b>${pct(rf.rate_now)}</b></div></div>
+    <div class="er-sum"><div><small>今月のコイン</small><b>${coinFmt(r.month_coins || 0)}<small>コイン</small></b></div><div><small>未払いの残高</small><b>${yen(r.unpaid)}</b></div><div><small>報酬の目安</small><b>約${pct(rewardPct(rf.rate_now, r))}</b><small>還元率${pct(rf.rate_now)}</small></div></div>
     <p class="note2">毎月末に締めて、未払いの残高が${yen(r.min_yen)}以上なら翌月${r.pay_day}日に口座へ振り込みます（振込手数料${yen(r.fee_yen)}は差し引き）。${yen(r.min_yen)}未満は翌月へ繰り越します。</p>
     <section class="sbox"><h4>獲得コイン（日ごと・今月）</h4>${days || `<p class="note2">今月はまだギフトが届いていません</p>`}</section>
     <section class="sbox"><h4>🏦 受け取り口座</h4>${acct}</section>
     <section class="sbox"><h4>🤝 紹介</h4>
-      <p class="note2">あなたの紹介でVTuberが本人登録すると、紹介した人数に応じて還元率が上がります（最大${pct(rf.tiers?.max ?? 0.4)}・翌月1日から）。</p>
+      <p class="note2">紹介リンクからVTuberが本人登録すると、紹介した人数として記録されます（還元率は変わりません）。</p>
       <div class="er-ref"><span>紹介コード</span><b>${esc(rf.code || "—")}</b>${link ? `<button class="sbtn gray" data-ecopy="${esc(link)}">紹介リンクをコピー</button>` : ""}</div>
-      <p class="note2">紹介した人数：${rf.referred_total || 0}人${nx ? `／あと${nx.remaining}人で還元率${pct(nx.rate)}` : ""}${Number(rf.rate_next_month) > Number(rf.rate_now) ? `（来月から${pct(rf.rate_next_month)}）` : ""}</p>
+      <p class="note2">紹介した人数：${rf.referred_total || 0}人</p>
       ${!rf.referred_by && rf.can_enter ? `<div class="er-in"><b>紹介してくれた人のコード</b><div class="er-inrow"><input id="erCode" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="16" placeholder="例：AB12CD34"><button class="sbtn" data-erclaim>登録する</button></div><p class="note2">${rf.enter_until ? `${new Date(rf.enter_until).getMonth() + 1}月${new Date(rf.enter_until).getDate()}日まで` : "本人登録から30日以内"}に入力できます（1回だけ・あとから変更はできません）。</p></div>` : ""}</section>
     <section class="sbox"><h4>📤 払い出しの履歴</h4>${pays || `<p class="note2">まだありません</p>`}</section>
     <section class="sbox"><h4>🧾 明細</h4><div class="er-head"><span>日時</span><span>ギフト</span><span>金額</span><span>還元率</span><span>取り分</span><span>状態</span></div>${items || `<p class="note2">まだギフトは届いていません</p>`}</section></div>`);
@@ -2913,7 +2915,7 @@ function kosanList() {
     ? `<div class="ksl">${ids.map((id) => { const c = byId.get(id), k = KOSAN[id]; return `<div class="ks"><div class="krow"><button class="av" data-open="${esc(id)}">${img(c.thumbnail_url, c)}</button><div style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${tops.has(id) ? "★ " : ""}${esc(c.title)}</b><span>${kosanTitle(k)}の古参・配信に${k.visits.length}回${k.rescues.length ? `・🆘${k.rescues.length}回` : ""}</span></div></div><a class="shr" href="${kosanShareUrl(c, k)}" target="_blank" rel="noopener">𝕏 シェア</a></div>`; }).join("")}</div>`
     : `<div class="empty" style="padding:20px 8px"><strong>まだ応援の記録はありません</strong>気になった子のカードで「推しリストに入れる」を押すと、その時の登録者数で「登録者○人の頃から」の証が残ります。</div>`);
 }
-const footLinks = `<p class="note"><a href="for-listener.html">Vぶいの楽しみ方</a>　<a href="for-vtuber.html">VTuberのかたへ</a>　<a href="guide-vtuber.html">使い方ガイド</a><br><a href="privacy.html">プライバシーポリシー</a>　<a href="terms.html">利用規約</a>　<a href="tokushoho.html">特定商取引法にもとづく表記</a>　<a href="https://x.com/vv__buibui" target="_blank" rel="noopener">お問い合わせ（公式X）</a></p>`;
+const footLinks = `<p class="note"><a href="for-listener.html">Vぶいの楽しみ方</a>　<a href="for-vtuber.html">VTuberのかたへ</a>　<a href="reward.html">配信者の報酬について</a>　<a href="guide-vtuber.html">使い方ガイド</a><br><a href="privacy.html">プライバシーポリシー</a>　<a href="terms.html">利用規約</a>　<a href="tokushoho.html">特定商取引法にもとづく表記</a>　<a href="https://x.com/vv__buibui" target="_blank" rel="noopener">お問い合わせ（公式X）</a></p>`;
 function renderMy() {
   const el = $("#my"); if (!el) return;
   const total = CH.length, got = CH.filter((c) => seen.has(c.id)).length, pct = total ? Math.round(got / total * 100) : 0;
