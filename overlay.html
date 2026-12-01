@@ -122,6 +122,12 @@ html{-webkit-text-size-adjust:none;text-size-adjust:none}
 .gbox-tx span{font-size:38px;font-weight:900;color:#fff;background:linear-gradient(90deg,#ff5fa8,#8b6cff);border-radius:999px;padding:4px 28px;margin-top:4px}
 /* 金（素材が届くまでは色で金にする） */
 .gim{width:64px;height:40px;object-fit:contain;vertical-align:middle}
+.gim.sq{width:44px;height:44px}
+.gfloat .gim.sq{width:72px;height:72px}
+.gmid .gi .gim,.gbig .gi .gim{width:300px;height:300px}
+/* 中の動画ギフト：画面の下の真ん中に、横幅の半分くらいで出す（素材は16:9） */
+.gvid.mid{inset:auto;left:50%;bottom:120px;width:min(56vw,92vh);aspect-ratio:16/9;height:auto;transform:translateX(-50%)}
+.gmidv{position:absolute;left:0;right:0;bottom:60px;display:flex;justify-content:center;animation:pop .45s cubic-bezier(.2,1.4,.4,1) both}
 .gfloat .gim{width:80px;height:50px}
 .gms .gi .gim{width:300px;height:180px}
 img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturate(4) hue-rotate(2deg) brightness(1.45) contrast(1.15) drop-shadow(0 0 18px rgba(255,210,80,.9))}
@@ -419,7 +425,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   async function gEnd(els, ms) { await wait(ms); els.forEach((e) => e && e.classList.add("gout")); await wait(600); els.forEach((e) => e && e.remove()); }
   const lvOf = (n) => Math.min(9, Math.floor(n / 100));   // 100コンボごとに札が豪華になる
 
-  const gIc = (g) => (g.img ? `<img class="gim${g.gold ? " gold" : ""}" src="${esc(g.img)}" alt="">` : esc(g.icon || "🎁"));   // 絵（着せ替えのサムネ）か絵文字
+  const gIc = (g) => (g.img ? `<img class="gim${g.gold ? " gold" : ""}" src="${esc(g.img)}" alt="">` : /^https?:\/\//.test(g.icon || "") ? `<img class="gim sq" src="${esc(g.icon)}" alt="">` : esc(g.icon || "🎁"));   // 絵（着せ替えのサムネ・静止画ギフトの画像）か絵文字   // 絵（着せ替えのサムネ）か絵文字
   const isCenter = (g) => g.effect === "phoenix" || !!g.video_url;   // 動画のギフト（鳳凰・ガラスのお城など）は真ん中に大きく出す
   // 100コンボごと：右下の札が「ドン」と大きく跳ねる（真ん中には出さない）
   function chipBoom(s) { const c = s.chip; if (!c) return; c.classList.remove("boom"); void c.offsetWidth; c.classList.add("boom"); }
@@ -573,7 +579,16 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   async function gPlay(s) {
     if (s.dress) return dressBox(s);
     if (s.rand) return s.rand.gid === "roulette" ? roulettePlay(s) : chinchiroPlay(s);
-    const g = s.g, ic = esc(g.icon || "🎁");
+    const g = s.g, ic = gIc(g);
+    // 中：動画があれば、画面の下の真ん中に中くらいの大きさで再生（200・400コインのギフト）
+    if (g.tier === "mid" && g.video_url) {
+      const vid = await gVideo(g.video_url);
+      if (vid) {
+        vid.el.classList.add("mid");
+        const el = gEl(`<div class="gname"><em>${esc(s.nick)}</em> さんから ${esc(g.name)}</div>`, "gmidv");
+        await wait(Math.max(3000, vid.dur)); await gEnd([el, vid.el], 0); return;
+      }
+    }
     if (g.tier === "mid") {
       const cv = sparkle(4200, ["#ff7ab8", "#ffd25e", "#8be3ff"], 0.75);
       const el = gEl(`<span class="gi">${ic}</span><div class="gname"><em>${esc(s.nick)}</em> さんから ${esc(g.name)}</div>`, "gmid");

@@ -163,6 +163,7 @@ a{color:inherit;text-decoration:none}
 .gp-grid .gi.hit .ic{animation:gihit .25s ease-out}
 @keyframes gihit{from{transform:scale(1.35)}to{transform:none}}
 .gp-grid .gi .ic{font-size:34px;line-height:1.1}
+.eri{width:18px;height:18px;object-fit:contain;vertical-align:-3px}
 .gp-grid .gi b{font-size:13px}
 .gp-grid .gi .pr{font-size:12px;color:#7a7190}
 .gp-grid .gi i{font-style:normal;font-size:10px;border-radius:6px;padding:0 6px;margin-top:2px;background:#eee4f3;color:#5d5370}
@@ -2486,9 +2487,9 @@ const gAdminDemo = () => !!(SESSION && SESSION.user?.email === "core.tagishi@gma
 // お試しモード（運営だけ）。本物の決済を試すときは切れる（この端末だけ・あとで戻せる）
 const gDemo = () => gAdminDemo() && !store.get("gDemoOff", false);
 const G_DEMO_CAT = { ok: true, demo: true, coin: "Vコイン", packs: [500, 1000, 3000, 10000, 30000, 50000], pack_coins: { 500: 330, 1000: 660, 3000: 2020, 10000: 6996, 30000: 21384, 50000: 36300 }, yen_per_coin: 500 / 330, expire_months: 6, stripe: true, gifts: [
-  { id: "clap", name: "拍手", price: 220, tier: "small", icon: "👏" }, { id: "heart", name: "ハート", price: 220, tier: "small", icon: "💗" },
+  { id: "clap", name: "拍手", price: 30, tier: "small", icon: "👏" }, { id: "heart", name: "ハート", price: 30, tier: "small", icon: "💗" },
   { id: "ribbon", name: "リボン", price: 220, tier: "mid", icon: "🎀" }, { id: "bouquet", name: "花束", price: 220, tier: "mid", icon: "💐" },
-  { id: "chinchiro", name: "チンチロ", price: 220, tier: "mid", effect: "chinchiro", icon: "🎲" }, { id: "roulette", name: "ルーレット", price: 220, tier: "mid", effect: "roulette", icon: "🎡" },
+  { id: "chinchiro", name: "チンチロ", price: 200, tier: "mid", effect: "chinchiro", icon: "🎲" }, { id: "roulette", name: "ルーレット", price: 200, tier: "mid", effect: "roulette", icon: "🎡" },
   { id: "star", name: "流れ星", price: 660, tier: "large", icon: "🌠" }, { id: "galaxy", name: "鳳凰", price: 1980, tier: "large", effect: "phoenix", icon: "🐦‍🔥", video_url: "fx/phoenix4.stack.mp4?v=4" }, { id: "catfamily", name: "猫家族", price: 3300, tier: "large", effect: "catfamily", icon: "🐱", video_url: "fx/cat.stack.mp4?v=1" }, { id: "cake", name: "甘〜いケーキ", price: 5148, tier: "large", effect: "cake", icon: "🎂", video_url: "fx/cake.stack.mp4?v=1" }, { id: "meteor", name: "隕石", price: 9900, tier: "large", effect: "meteor", icon: "☄️", video_url: "fx/meteor.stack.mp4?v=2" }, { id: "unicorn", name: "ユニコーン", price: 15180, tier: "large", effect: "unicorn", icon: "🦄", video_url: "fx/unicorn.stack.mp4?v=2" }, { id: "castle", name: "ガラスのお城", price: 33000, tier: "large", effect: "castle", icon: "🏰", video_url: "fx/castle.stack.mp4?v=2" }] };
 let GD = { balance: 0, hist: [] };
 try { GD = JSON.parse(localStorage.getItem("vbui_gift_demo")) || GD; } catch {}
@@ -2511,6 +2512,8 @@ const gBonus = (cat, y) => { const base = Math.round(y / (cat?.yen_per_coin || 1
 // 視聴画面の動画の上に、OBSと同じ演出画面を重ねて出す（お試し）。全画面でも出るようにプレーヤーの中に置く
 let gDemoF = null, gLab = false, gCard = undefined;   // gCard：保存したカード（次回からワンタップ）   // gLab：お試し中は、押したギフトの演出を動画の上に重ねて出す（配信画面と同じ見え方）
 // スマホの自分の画面では、重い演出（配信画面と同じもの）は出さず、押したアイコンがふわっと浮く軽い合図だけにする（iPhoneで落ちないように）
+// ギフトの絵：icon が画像のURL（静止画ギフト）なら画像、ふだんは絵文字
+const giftIc = (v, cls = "") => (/^https?:\/\//.test(v || "") ? `<img class="${cls}" src="${esc(v)}" alt="">` : esc(v || "🎁"));
 function tapFly(btn, html) {
   if (!btn || document.querySelectorAll(".tfly").length >= 8) return;
   const r = btn.getBoundingClientRect(), el = document.createElement("span"); el.className = "tfly"; el.innerHTML = html;
@@ -2560,7 +2563,7 @@ function giftHTML() {
   }
   const rf = (GWAL?.refunds || []).length ? `<p class="gp-rf">↩︎ 演出が出なかったため返金しました：${GWAL.refunds.map((r) => `${esc((cat.gifts.find((x) => x.id === r.gift_id) || {}).name || "ギフト")} ${coinFmt(r.price)}`).join("、")}</p>` : "";
   const tier = { small: "小", mid: "中", large: "全画面" };
-  return `${head}${tabs}<div class="gp-body">${rf}<div class="gp-grid">${cat.gifts.map((x) => `<button class="gi" data-gtap="${esc(x.id)}"><span class="ic">${esc(x.icon || "🎁")}</span><b>${esc(x.name)}</b><span class="pr">${coinFmt(x.price)}</span><i>${x.effect === "chinchiro" || x.effect === "roulette" ? "ランダム" : tier[x.tier] || ""}</i><em class="x" hidden></em></button>`).join("")}</div></div>${wait}`;
+  return `${head}${tabs}<div class="gp-body">${rf}<div class="gp-grid">${cat.gifts.map((x) => `<button class="gi" data-gtap="${esc(x.id)}">${/^https?:\/\//.test(x.icon || "") ? giftIc(x.icon, "th") : `<span class="ic">${esc(x.icon || "🎁")}</span>`}<b>${esc(x.name)}</b><span class="pr">${coinFmt(x.price)}</span><i>${x.effect === "chinchiro" || x.effect === "roulette" ? "ランダム" : tier[x.tier] || ""}</i><em class="x" hidden></em></button>`).join("")}</div></div>${wait}`;
 }
 // いま開いているギフト画面（全画面中は右のパネル、ふだんは下から出る画面）
 const gHosts = () => [$("#gp:not([hidden]) .gp-in"), WP?.fs ? WP.el.querySelector(".pl-panel[data-mode='gift'] .pp-body") : null].filter(Boolean);
@@ -2603,7 +2606,7 @@ function gTap(gid, btn) {
   if (!GCAT.demo && gLocal < g.price) { toast(`${GCAT.coin}が足りません。＋からチャージしてね`); document.querySelectorAll(".gp-plus").forEach((p) => { p.classList.remove("pulse"); void p.offsetWidth; p.classList.add("pulse"); }); return; }
   const now = Date.now(); TAP.n = TAP.id === gid && now - TAP.at <= 3000 ? TAP.n + 1 : 1; TAP.id = gid; TAP.at = now;
   if (!GCAT.demo) gLocal -= g.price; gPaintBal(); gTapFx(btn, g, TAP.n);   // お試し中はコインを減らさない（押し放題）
-  tapFly(btn, esc(g.icon || "🎁"));
+  tapFly(btn, giftIc(g.icon));
   if (gLab || GCAT.demo) { const n = TAP.n; localFx((w) => { w.VBUI_CAT(GCAT.gifts); w.VBUI_GIFT(g.id, myNick(), n); }); }
   if (GCAT.demo) { GD.balance = gLocal; gdRank(gSid, gCh, g.price); gdSave(); return; }
   GP.pend.set(g.id, (GP.pend.get(g.id) || 0) + 1);
@@ -2798,7 +2801,7 @@ function earnRender() {
     : `<p class="ngc">● ${a?.details_submitted ? "Stripeで確認中です" : "まだ受け取り口座が登録されていません"}</p><div><button class="sbtn" data-eacct>${a ? "口座登録の続きをする" : "口座を登録する"}</button></div><small class="note2">口座番号や本人確認の情報は、決済会社Stripeの画面で入力します（Vぶいには保存されません）。</small>`;
   const link = rf.code ? `${r.referral.link}${rf.code}` : "";
   const items = (r.items || []).map((x) => `<div class="er-row"><span class="er-d">${new Date(x.at).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
-    <span class="er-g">${esc(x.icon)} ${esc(x.gift)}${x.qty > 1 ? ` ×${x.qty}` : ""}</span><span class="er-y">${yen(x.yen)}</span><span class="er-r">${pct(x.rate)}</span><b class="er-s">${yen(x.share)}</b><span class="er-p ${x.paid ? "paid" : ""}">${x.paid ? "払い出し済み" : "未払い"}</span></div>`).join("");
+    <span class="er-g">${giftIc(x.icon, "eri")} ${esc(x.gift)}${x.qty > 1 ? ` ×${x.qty}` : ""}</span><span class="er-y">${yen(x.yen)}</span><span class="er-r">${pct(x.rate)}</span><b class="er-s">${yen(x.share)}</b><span class="er-p ${x.paid ? "paid" : ""}">${x.paid ? "払い出し済み" : "未払い"}</span></div>`).join("");
   const pays = (r.payouts || []).map((p) => `<div class="er-row"><span class="er-d">${String(p.period_month).slice(0, 7).replace("-", "年")}月分</span><span class="er-g">取り分 ${yen(p.gross)} − 振込手数料 ${yen(p.fee)}</span><b class="er-s">${yen(p.net)}</b><span class="er-p ${p.status === "paid" ? "paid" : ""}">${stTxt[p.status] || p.status}</span></div>`).join("");
   overlay("earn", `<div class="jn earn"><button class="jx" data-ex aria-label="閉じる">×</button>
     <div class="jh"><span class="jk">💰 収益・払い出し</span><b>${esc(r.channel?.title || "")}</b></div>
