@@ -2474,7 +2474,7 @@ let GCAT = null, GWAL = null, gCh = null, gSid = null, gWait = false, gView = "l
 const gAdminDemo = () => !!(SESSION && SESSION.user?.email === "core.tagishi@gmail.com");
 // お試しモード（運営だけ）。本物の決済を試すときは切れる（この端末だけ・あとで戻せる）
 const gDemo = () => gAdminDemo() && !store.get("gDemoOff", false);
-const G_DEMO_CAT = { ok: true, demo: true, coin: "Vコイン", packs: [500, 1000, 3000, 10000, 30000, 50000], pack_coins: { 500: 330, 1000: 660, 3000: 2024, 10000: 6996, 30000: 21384, 50000: 36300 }, yen_per_coin: 500 / 330, expire_months: 6, stripe: true, gifts: [
+const G_DEMO_CAT = { ok: true, demo: true, coin: "Vコイン", packs: [500, 1000, 3000, 10000, 30000, 50000], pack_coins: { 500: 330, 1000: 660, 3000: 2020, 10000: 6996, 30000: 21384, 50000: 36300 }, yen_per_coin: 500 / 330, expire_months: 6, stripe: true, gifts: [
   { id: "clap", name: "拍手", price: 220, tier: "small", icon: "👏" }, { id: "heart", name: "ハート", price: 220, tier: "small", icon: "💗" },
   { id: "ribbon", name: "リボン", price: 220, tier: "mid", icon: "🎀" }, { id: "bouquet", name: "花束", price: 220, tier: "mid", icon: "💐" },
   { id: "chinchiro", name: "チンチロ", price: 220, tier: "mid", effect: "chinchiro", icon: "🎲" }, { id: "roulette", name: "ルーレット", price: 220, tier: "mid", effect: "roulette", icon: "🎡" },
