@@ -941,7 +941,7 @@ async function load(refresh = false) {
   try {
     const [c, s, g] = await Promise.all([
       restAll("channel_list?select=*&order=listed_at.asc,id.asc"),
-      restAll("streams?select=id,channel_id,title,thumbnail_url,status,scheduled_start_at,actual_start_at,actual_end_at,peak_viewers,last_viewers,is_first_stream,embeddable,is_vertical,chat_enabled&status=neq.none&order=updated_at.desc", 3),
+      restAll("streams?select=id,channel_id,title,thumbnail_url,status,scheduled_start_at,actual_start_at,actual_end_at,peak_viewers,last_viewers,is_first_stream,embeddable,is_vertical,chat_enabled,updated_at&status=neq.none&order=updated_at.desc", 3),
       restAll("channel_gain30?select=channel_id,gain,days"),
     ]);
     CH = c; ST = s; DAILY = []; GAIN = new Map(g.filter((x) => x.days >= 2).map((x) => [x.channel_id, Number(x.gain)])); live = true;
@@ -1108,11 +1108,15 @@ const isVert = (s) => !!s && (!!s.is_vertical || /縦/.test(s.title || "") || /#
 // 同じ配信者が同時に配信しているとき（横配信＋縦配信など）は1件にまとめる。
 //   代表：埋め込みできるもの → 横配信 → 視聴者が多いもの の順で選ぶ。残りは「もう1本」として切り替えられる
 const pickMain = (a) => a.slice().sort((x, y) => ((y.embeddable !== false) - (x.embeddable !== false)) || (isVert(x) - isVert(y)) || ((y.last_viewers || 0) - (x.last_viewers || 0)))[0];
-const liveAll = (id) => ST.filter((s) => s.channel_id === id && s.status === "live");
-const liveNow = () => { const m = new Map(); for (const s of ST) if (s.status === "live") (m.get(s.channel_id) || m.set(s.channel_id, []).get(s.channel_id)).push(s); return [...m.values()].map(pickMain); };
+// 「配信中」に出すのは、最近（30分以内）YouTubeで確かめられた配信だけ。
+//   YouTubeの枠切れなどで確かめられない間に、終わった配信が「配信中」のまま残るのを防ぐ（2026-12-02）
+const LIVE_FRESH_MS = 30 * 60e3;
+const isLiveNow = (s) => s.status === "live" && (!s.updated_at || Date.now() - Date.parse(s.updated_at) < LIVE_FRESH_MS);
+const liveAll = (id) => ST.filter((s) => s.channel_id === id && isLiveNow(s));
+const liveNow = () => { const m = new Map(); for (const s of ST) if (isLiveNow(s)) (m.get(s.channel_id) || m.set(s.channel_id, []).get(s.channel_id)).push(s); return [...m.values()].map(pickMain); };
 const liveOf = (id) => { const a = liveAll(id); return a.length ? pickMain(a) : undefined; };
 // 同じ配信者が同時にしている、ほかの配信（埋め込みできるものだけ）
-const liveAlts = (s) => ST.filter((x) => x.status === "live" && x.channel_id === s.channel_id && x.id !== s.id && x.embeddable !== false);
+const liveAlts = (s) => ST.filter((x) => isLiveNow(x) && x.channel_id === s.channel_id && x.id !== s.id && x.embeddable !== false);
 const altLabel = (s, a) => (isVert(a) && !isVert(s) ? "📱 縦配信に切り替え" : isVert(s) && !isVert(a) ? "🖥 横配信に切り替え" : "↔ もう1本の配信に切り替え");
 const nextOf = (id) => ST.filter((s) => s.channel_id === id && isUpcomingSoon(s)).sort((a, b) => Date.parse(a.scheduled_start_at) - Date.parse(b.scheduled_start_at))[0];
 const isFirstUpcoming = (s) => { const c = byId.get(s.channel_id); return !c.first_stream_at || s.is_first_stream; };
@@ -3416,13 +3420,13 @@ load().then(() => {
   else if (wq) openWatch(wq, false);
   authInit();
   setInterval(() => { if (tab === "home" && !curId && !HP?.target) renderHome(); }, 60000);
-  setInterval(async () => { if (!live) return; try { const s = await rest("streams?select=id,channel_id,title,thumbnail_url,status,scheduled_start_at,actual_start_at,actual_end_at,peak_viewers,last_viewers,is_first_stream,embeddable,is_vertical,chat_enabled&status=neq.none&order=updated_at.desc&limit=3000"); ST = s.filter((x) => byId.has(x.channel_id) && notBanned(x) && x.embeddable !== false); if (tab !== "discover") discOrder = null; } catch {} }, 5 * 60000);
+  setInterval(async () => { if (!live) return; try { const s = await rest("streams?select=id,channel_id,title,thumbnail_url,status,scheduled_start_at,actual_start_at,actual_end_at,peak_viewers,last_viewers,is_first_stream,embeddable,is_vertical,chat_enabled,updated_at&status=neq.none&order=updated_at.desc&limit=3000"); ST = s.filter((x) => byId.has(x.channel_id) && notBanned(x) && x.embeddable !== false); if (tab !== "discover") discOrder = null; } catch {} }, 5 * 60000);
   // 1分ごとに「最近変わった配信」だけ取りに行く（配信が始まったら1〜2分でホームに出す。全部取り直すのは5分ごと）
   setInterval(async () => {
     if (!live || document.hidden) return;
     try {
       const since = new Date(Date.now() - 150000).toISOString();
-      const s = await rest(`streams?select=id,channel_id,title,thumbnail_url,status,scheduled_start_at,actual_start_at,actual_end_at,peak_viewers,last_viewers,is_first_stream,embeddable,is_vertical,chat_enabled&updated_at=gt.${encodeURIComponent(since)}&order=updated_at.desc&limit=500`);
+      const s = await rest(`streams?select=id,channel_id,title,thumbnail_url,status,scheduled_start_at,actual_start_at,actual_end_at,peak_viewers,last_viewers,is_first_stream,embeddable,is_vertical,chat_enabled,updated_at&updated_at=gt.${encodeURIComponent(since)}&order=updated_at.desc&limit=500`);
       if (!s.length) return;
       const m = new Map(ST.map((x) => [x.id, x])); let liveChanged = false;
       for (const x of s) {
