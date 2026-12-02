@@ -3330,7 +3330,8 @@ function gtkFits(t) {
   }
   return gtkHomeOpen();
 }
-const gtkText = (t) => `🎁 ${t.nickname}さんが ${t.channel_title || "配信者"} さんに ${t.gift_name || "ギフト"}${t.qty > 1 ? ` ×${t.qty}` : ""} をプレゼント！`;
+const gtkSan = (n) => { n = String(n || "").trim(); return /さん$/.test(n) ? n : n + "さん"; };
+const gtkText = (t) => `🎁 ${gtkSan(t.nickname)}が ${gtkSan(t.channel_title || "配信者")}に ${t.gift_name || "ギフト"}${t.qty > 1 ? ` ×${t.qty}` : ""} をプレゼント！`;
 function gtkPush(r) {
   if (!r || r.id == null || GTK.seen.has(r.id)) return;
   GTK.seen.add(r.id); if (GTK.seen.size > 500) GTK.seen = new Set([...GTK.seen].slice(-200));
