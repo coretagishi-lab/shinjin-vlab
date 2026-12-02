@@ -91,6 +91,12 @@ a{color:inherit;text-decoration:none}
 .snd{border:0;font:inherit;font-size:12px;font-weight:700;padding:7px 12px;border-radius:16px;cursor:pointer}
 .watch{position:fixed;inset:0;z-index:40;background:#0F0E15;color:#fff;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .26s cubic-bezier(.2,.8,.2,1);padding-top:env(safe-area-inset-top,0px)}
 .watch.open{transform:none}
+/* 全枠ギフトテロップ：上部を横に流れる。文字そのものがボタンで、文字と一緒に動く（押すとその配信へ） */
+.gtk{position:relative;flex:0 0 auto;height:32px;overflow:hidden;background:linear-gradient(90deg,#ff5fa8,#8b6cff);contain:layout paint}
+.gtk[hidden]{display:none}
+#v-home .gtk{border-radius:12px;margin:0 0 8px}
+.gtk-it{position:absolute;left:0;top:0;height:32px;line-height:32px;padding:0 14px;margin:0;border:0;background:none;color:#fff;font:inherit;font-size:13.5px;font-weight:800;white-space:nowrap;cursor:pointer;will-change:transform;-webkit-tap-highlight-color:transparent;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.gtk-it.big{font-size:14.5px;text-shadow:0 0 10px rgba(255,236,140,.95),0 1px 2px rgba(0,0,0,.3)}
 .w-top{display:flex;align-items:center;gap:8px;padding-block:6px;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
 .w-top .iconbtn{color:#fff}
 .w-top .ttl{flex:1;min-width:0;font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -826,6 +832,7 @@ body.dark-nav .nav button[aria-current="page"]{color:#fff}
       <div class="sp"></div>
       <button class="iconbtn" aria-label="名鑑で探す" data-go="dir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
     </div>
+    <div class="gtk" id="gtkH" hidden aria-live="polite"></div>
     <div id="rescueBar"></div>
     <div class="chips" id="homeChips" role="toolbar" aria-label="表示の切り替え"></div>
     <div class="feed" id="feed"><div class="boot" aria-live="polite"><div class="sk"></div><div class="sk"></div><div class="sk"></div><p>新人さんの配信を読み込んでいます…</p></div></div>
@@ -884,6 +891,7 @@ body.dark-nav .nav button[aria-current="page"]{color:#fff}
 <div class="watch" id="watch" role="dialog" aria-modal="true" aria-label="配信を見る" hidden>
   <div class="w-grab" aria-hidden="true"></div>
   <div class="w-top"><button class="iconbtn" id="wClose" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="ttl" id="wTitle"></div></div>
+  <div class="gtk" id="gtkW" hidden aria-live="polite"></div>
   <div class="w-player" id="wPlayer"></div>
   <div class="w-bar" id="wBar"></div>
   <div id="wLower" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>
@@ -3304,6 +3312,78 @@ function cardFlip(dir) { cardSet(Math.round(cardAngle / 180) * 180 + 180 * (dir 
 })();
 
 /* ---------- TABS ---------- */
+/* ---------- 全枠ギフトテロップ（2026-12-02 本人決定） ----------
+  ・1,000コイン以上：その配信を見ている人の画面＋ホーム。10,000コイン以上：すべての視聴画面＋ホーム
+  ・確定したギフトだけ（演出が出て「表示済み」になったもの＝データベースの gift_ticker に入ったものをリアルタイムで受け取る）。
+    返金になったもの・お試しのギフトは gift_ticker に入らないので出ない。名前は常に出す（匿名なし）
+  ・順番待ちは20件まで。同じ人・同じ枠の連投は1件にまとめて「×数」を増やし、直前に流した人は後回し。3分以上前のものは流さない */
+const GTK = { q: [], busy: false, seen: new Set(), last: new Map() };
+const GTK_MAX = 20, GTK_SPEED = 110, GTK_GAP = 20e3, GTK_STALE = 180e3;
+const gtkWatchOpen = () => !!watchVid && !!$("#watch")?.classList.contains("open");
+const gtkHomeOpen = () => typeof tab !== "undefined" && tab === "home" && !gtkWatchOpen();
+// この画面で流してよいか
+function gtkFits(t) {
+  if (gtkWatchOpen()) {
+    if (t.unit_price >= 10000) return true;
+    const s = ST.find((x) => x.id === watchVid);
+    return t.stream_id === watchVid || (!!s && s.channel_id === t.channel_id);
+  }
+  return gtkHomeOpen();
+}
+const gtkText = (t) => `🎁 ${t.nickname}さんが ${t.channel_title || "配信者"} さんに ${t.gift_name || "ギフト"}${t.qty > 1 ? ` ×${t.qty}` : ""} をプレゼント！`;
+function gtkPush(r) {
+  if (!r || r.id == null || GTK.seen.has(r.id)) return;
+  GTK.seen.add(r.id); if (GTK.seen.size > 500) GTK.seen = new Set([...GTK.seen].slice(-200));
+  const t = { id: r.id, nickname: String(r.nickname || "リスナー"), channel_id: String(r.channel_id || ""), channel_title: String(r.channel_title || ""), stream_id: String(r.stream_id || ""),
+    gift_id: String(r.gift_id || ""), gift_name: String(r.gift_name || ""), unit_price: Number(r.unit_price) || 0, qty: Math.max(1, Number(r.qty) || 1), at: Date.now() };
+  if (t.unit_price < 1000) return;
+  t.key = t.nickname + "|" + t.channel_id;
+  // 同じ人・同じ枠でまだ流れていないものがあれば1件にまとめる（同じギフトなら数を足す、違うギフトなら高いほうを出す）
+  const w = GTK.q.find((x) => x.key === t.key);
+  if (w) { if (w.gift_id === t.gift_id) w.qty += t.qty; else if (t.unit_price > w.unit_price) Object.assign(w, { gift_id: t.gift_id, gift_name: t.gift_name, unit_price: t.unit_price, qty: t.qty, stream_id: t.stream_id }); w.at = t.at; return; }
+  GTK.q.push(t);
+  // 上限をこえたら、安いギフトの古いものから捨てる
+  while (GTK.q.length > GTK_MAX) { let k = 0; GTK.q.forEach((x, i) => { if (x.unit_price < GTK.q[k].unit_price) k = i; }); GTK.q.splice(k, 1); }
+  gtkNext();
+}
+async function gtkNext() {
+  if (GTK.busy) return;
+  const now = Date.now();
+  GTK.q = GTK.q.filter((x) => now - x.at < GTK_STALE);
+  let i = GTK.q.findIndex((x) => gtkFits(x) && now - (GTK.last.get(x.key) || 0) > GTK_GAP);   // 直前に流した人は後回し
+  if (i < 0) i = GTK.q.findIndex((x) => gtkFits(x));
+  if (i < 0) return;
+  const host = gtkWatchOpen() ? $("#gtkW") : gtkHomeOpen() ? $("#gtkH") : null; if (!host) return;
+  const t = GTK.q.splice(i, 1)[0];
+  GTK.busy = true; GTK.last.set(t.key, now);
+  try {
+    host.hidden = false;
+    const el = document.createElement("button"); el.type = "button"; el.className = "gtk-it" + (t.unit_price >= 10000 ? " big" : "");
+    el.textContent = gtkText(t);
+    const s = ST.find((x) => x.id === t.stream_id);
+    if (s && s.status === "live" && s.embeddable !== false) { el.dataset.wv = t.stream_id; el.dataset.cid = t.channel_id; } else if (byId.has(t.channel_id)) el.dataset.open = t.channel_id;
+    el.setAttribute("aria-label", gtkText(t) + "（押すとこの配信へ）");
+    host.appendChild(el);
+    // 文字の長さに合わせて流れる時間を決める（最後まで読めるように。最短7秒）
+    const W = host.clientWidth || 360, wd = el.offsetWidth || 300, ms = Math.max(7000, ((W + wd) / GTK_SPEED) * 1000);
+    const a = el.animate([{ transform: `translateX(${W}px)` }, { transform: `translateX(${-wd}px)` }], { duration: ms, easing: "linear" });
+    await a.finished.catch(() => {});
+    el.remove(); if (!host.querySelector(".gtk-it")) host.hidden = true;
+  } catch {}
+  GTK.busy = false; setTimeout(gtkNext, 400);
+}
+window.VBUI_TICKER = (r) => gtkPush({ id: "t" + Date.now() + Math.random(), ...r });   // 確認用（自分の画面にだけ出る）
+function gtkStart() {
+  if (gtkStart.on) return; gtkStart.on = true;
+  setInterval(gtkNext, 2000);   // 画面を切り替えたあと、その画面で流せるものを流す
+  try {
+    AUTH?.channel?.("vbui-gift-ticker")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "gift_ticker" }, (p) => gtkPush(p?.new))
+      .subscribe();
+  } catch (e) { console.log("ticker", e); }
+}
+setTimeout(gtkStart, 1500);
+
 let tab = "home";
 function setTab(t) {
   tab = t;
