@@ -2575,7 +2575,9 @@ async function gLoad(cid) {
   if (cid !== DCNT.__ch) DCNT = { __ch: cid };                    // 推しごとに「何個届いているか」（100個で金・それ以上は贈れない）
   giftApi({ action: "dress_catalog", channel_id: cid }).then((r) => { if (gCh !== cid) return; if (r.ok) { DCAT = r.items; DGOLD = r.settings?.gold_at || 100; DCNT = { ...(r.counts || {}), __ch: cid }; DSP.pend.forEach((n, sl) => (DCNT[sl] = (DCNT[sl] || 0) + n)); } else if (DCAT === null) DCAT = []; if (gTab === "dress") giftRender(); }).catch(() => { if (DCAT === null) DCAT = []; });
   gWait = !gDemo() && !vbuiOK(cid);                              // 推しがまだ設定していない：一覧は見られるけど、黒いフェードで「設定待ち」
-  if (gDemo()) { GCAT = G_DEMO_CAT; gLocal = GD.balance; GWAL = null; return; }
+  // お試し中も、ギフトの一覧はサーバーの最新を使う（新しく追加したギフトもお試しできるように）。読めるまでは手元の一覧
+  if (gDemo()) { GCAT = G_DEMO_CAT; gLocal = GD.balance; GWAL = null;
+    giftApi({ action: "catalog" }).then((r) => { if (r.ok && r.gifts?.length && gDemo()) { G_DEMO_CAT.gifts = r.gifts; GCAT = G_DEMO_CAT; giftRender(); } }).catch(() => {}); return; }
   if (!GCAT || GCAT.demo) GCAT = { ...G_DEMO_CAT, demo: false, stripe: false };
   if (gWait) { gLocal = 0; if (SESSION) giftApi({ action: "wallet" }).then((w) => { if (w.ok) { GWAL = w; gLocal = w.balance; gPaintBal(); } }).catch(() => {}); giftApi({ action: "catalog" }).then((r) => { if (r.ok) { GCAT = r; giftRender(); } }).catch(() => {}); return; }
   try { const [cat, w] = await Promise.all([giftApi({ action: "catalog" }), giftApi({ action: "wallet" })]); if (cat.ok) GCAT = cat; if (w.ok) { GWAL = w; gLocal = w.balance - gPendCost(); } } catch {}
