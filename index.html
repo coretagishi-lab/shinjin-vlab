@@ -945,16 +945,62 @@ function logEvent(kind, channel_id) {
   }).catch(() => {});
 }
 
+// ---- 送信量を軽くする（2026-12-02）----
+//  ・名鑑は自己紹介文（重い）を外して取り、自己紹介はプロフィールを開いたときだけ取る
+//  ・名鑑と配信一覧をこの端末に保存し、次に開いたときは「前回から変わった配信」だけ取る（名鑑は1時間、全体は6時間で取り直し）
+//  ・「最近変わった配信」は、前回いちばん新しかった時刻から先だけを取る（端末の時計がずれていても取りこぼさない）
+const CH_COLS = "id,title,handle,thumbnail_url,subscriber_count,subscriber_hidden,channel_created_at,first_stream_at,status,stream_count,total_stream_sec,best_peak_viewers,viewers_month,listed_at,x_handle,registered,collab_open,collab_genres";
+const ST_COLS = "id,channel_id,title,thumbnail_url,status,scheduled_start_at,actual_start_at,actual_end_at,peak_viewers,last_viewers,is_first_stream,embeddable,is_vertical,chat_enabled,updated_at";
+let ST_RAW = [], ST_WM = "";   // 保存用の配信一覧（絞り込み前）と、取った中でいちばん新しい更新時刻
+const idb = (() => {
+  let dbp = null;
+  const db = () => (dbp ||= new Promise((ok, ng) => { try { const r = indexedDB.open("vbui", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); } catch (e) { ng(e); } }));
+  const run = (mode, f) => db().then((d) => new Promise((ok, ng) => { const t = d.transaction("kv", mode); const q = f(t.objectStore("kv")); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => ng(t.error); }));
+  return { get: (k) => run("readonly", (o) => o.get(k)).catch(() => null), set: (k, v) => run("readwrite", (o) => o.put(v, k)).catch(() => {}) };
+})();
+const wmOf = (rows, wm = "") => { for (const r of rows) if (r.updated_at && r.updated_at > wm) wm = r.updated_at; return wm; };
+// 変わった配信を一覧に混ぜる（「なし」になったものは外す）
+function mergeStreams(base, rows) {
+  const m = new Map(base.map((x) => [x.id, x]));
+  for (const x of rows) { if (x.status === "none") m.delete(x.id); else m.set(x.id, x); }
+  return [...m.values()];
+}
+async function streamsSince(wm) {
+  const since = new Date(Date.parse(wm) - 60e3).toISOString();
+  return rest(`streams?select=${ST_COLS}&updated_at=gt.${encodeURIComponent(since)}&order=updated_at.desc&limit=1000`);
+}
+let cacheT = null;
+const cacheSave = () => { clearTimeout(cacheT); cacheT = setTimeout(() => idb.set("data1", { t: Date.now(), chT: load.chT || Date.now(), CH: load.rawCH || [], ST: ST_RAW, wm: ST_WM, G: load.rawG || [] }), 3000); };
 async function load(refresh = false) {
   try {
-    const [c, s, g] = await Promise.all([
-      restAll("channel_list?select=*&order=listed_at.asc,id.asc"),
-      restAll("streams?select=id,channel_id,title,thumbnail_url,status,scheduled_start_at,actual_start_at,actual_end_at,peak_viewers,last_viewers,is_first_stream,embeddable,is_vertical,chat_enabled,updated_at&status=neq.none&order=updated_at.desc", 3),
-      restAll("channel_gain30?select=channel_id,gain,days"),
-    ]);
-    CH = c; ST = s; DAILY = []; GAIN = new Map(g.filter((x) => x.days >= 2).map((x) => [x.channel_id, Number(x.gain)])); live = true;
+    const cache = refresh ? null : await idb.get("data1");
+    const age = cache ? Date.now() - cache.t : Infinity, chAge = cache ? Date.now() - (cache.chT || cache.t) : Infinity;
+    let c, s, g, chT = Date.now();
+    if (cache && age < 6 * 3600e3 && cache.wm && cache.CH?.length) {
+      const fresh = chAge < 3600e3;
+      const [c1, d, g1] = await Promise.all([
+        fresh ? cache.CH : restAll(`channel_list?select=${CH_COLS}&order=listed_at.asc,id.asc`),
+        streamsSince(cache.wm),
+        fresh ? cache.G : restAll("channel_gain30?select=channel_id,gain,days"),
+      ]);
+      if (d.length >= 1000) throw new Error("too_many_changes");   // 変わった数が多すぎる時は全部取り直す（下へ）
+      c = c1; g = g1; if (fresh) chT = cache.chT || cache.t;
+      s = mergeStreams(cache.ST || [], d); ST_WM = wmOf(d, cache.wm);
+    }
+    if (!s) {
+      [c, s, g] = await Promise.all([
+        restAll(`channel_list?select=${CH_COLS}&order=listed_at.asc,id.asc`),
+        restAll(`streams?select=${ST_COLS}&status=neq.none&order=updated_at.desc`, 3),
+        restAll("channel_gain30?select=channel_id,gain,days"),
+      ]);
+      ST_WM = wmOf(s);
+    }
+    load.rawCH = c; load.rawG = g; load.chT = chT; ST_RAW = s;
+    CH = c.map((x) => ({ ...x })); ST = s; DAILY = []; GAIN = new Map(g.filter((x) => x.days >= 2).map((x) => [x.channel_id, Number(x.gain)])); live = true;
+    cacheSave();
     const pR = loadRescue(); loadOverlayStatus().then(() => { if (typeof tab !== "undefined" && tab === "home") renderHome(); return pR; }).then(() => heroCheck(), () => {});
   } catch (e) {
+    if (e?.message === "too_many_changes") return load(true);
     if (refresh && live) throw e; // 引っぱって更新で通信できなかった時は、今の表示をそのまま残す
     const snap = JSON.parse($("#snap").textContent);
     CH = snap.channels || []; ST = snap.streams || []; DAILY = snap.daily || [];
@@ -994,7 +1040,7 @@ function renderRescue() {
 }
 let rescueOpen = false;
 document.addEventListener("click", (e) => { if (e.target.closest("[data-sosmore]")) { rescueOpen = true; renderRescue(); } });
-setInterval(() => { if (live) loadRescue(); }, 60000);
+setInterval(() => { if (live && !document.hidden) loadRescue(); }, 60000);
 
 /* ---------- 推し・最推し・応援の記録（アカウントに保存。ログインが必要） ---------- */
 // KOSAN[channel_id] = { since, subs, day, visits:[streamId], rescues:[rescueId] }（OSHIテーブルの写し）
@@ -2175,7 +2221,7 @@ async function loadOverlayStatus() {
   try { const r = await overlayApi({ action: "status", channel_ids: ids }, false); OVL.clear(); (r.status || []).forEach((s) => OVL.set(s.channel_id, s)); } catch {}
 }
 const vbuiOK = (cid) => !!OVL.get(cid)?.connected;
-setInterval(() => { if (live) loadOverlayStatus(); }, 60000);
+setInterval(() => { if (live && !document.hidden) loadOverlayStatus(); }, 60000);
 const OKEYS = {}, OSET = {};
 // 「このパソコンで設定した」の目印は、OBSのURL（カギ）ごとに覚える（URLを作り直したら、まっさらに戻る）
 const obsFlag = (ch) => "obsAdded:" + ch + ":" + String(OKEYS[ch] || "").slice(0, 8);
@@ -3190,7 +3236,8 @@ async function loadHist(id) {
     const [d, ss] = await Promise.all([
       restAll(`channel_daily?channel_id=eq.${encodeURIComponent(id)}&select=day,subscriber_count&order=day.asc`),
       rest(`streams?channel_id=eq.${encodeURIComponent(id)}&actual_start_at=not.is.null&select=id,channel_id,title,status,actual_start_at,actual_end_at,peak_viewers&order=actual_start_at.desc&limit=200`),
-    ]);
+      byId.get(id)?.description == null ? rest(`channel_list?id=eq.${encodeURIComponent(id)}&select=description`).catch(() => []) : Promise.resolve(null),   // 自己紹介は開いたときだけ取る
+    ]).then(([d, ss, ds]) => { const c = byId.get(id); if (c && ds) c.description = ds[0]?.description || ""; return [d, ss]; });
     HIST.set(id, { days: d, streams: ss });
   } catch { HIST.delete(id); return; }
   if (curId === id) { const pn = $("#pane"); if (pn) pn.innerHTML = backPane(byId.get(id)); }
@@ -3501,14 +3548,23 @@ load().then(() => {
   else if (wq) openWatch(wq, false);
   authInit();
   setInterval(() => { if (tab === "home" && !curId && !HP?.target) renderHome(); }, 60000);
-  setInterval(async () => { if (!live) return; try { const s = await rest("streams?select=id,channel_id,title,thumbnail_url,status,scheduled_start_at,actual_start_at,actual_end_at,peak_viewers,last_viewers,is_first_stream,embeddable,is_vertical,chat_enabled,updated_at&status=neq.none&order=updated_at.desc&limit=3000"); ST = s.filter((x) => byId.has(x.channel_id) && notBanned(x) && x.embeddable !== false); if (tab !== "discover") discOrder = null; } catch {} }, 5 * 60000);
-  // 1分ごとに「最近変わった配信」だけ取りに行く（配信が始まったら1〜2分でホームに出す。全部取り直すのは5分ごと）
-  setInterval(async () => {
-    if (!live || document.hidden) return;
+  // 1分ごとに「最近変わった配信」だけ取りに行く（配信が始まったら1〜2分でホームに出す）。
+  //  全部の取り直しはしない（2026-12-02 送信量対策）。画面を裏に回している間は止め、戻ってきたらすぐ追いつく
+  let deltaBusy = false;
+  async function streamsDelta() {
+    if (!live || document.hidden || deltaBusy || !ST_WM) return;
+    deltaBusy = true;
     try {
-      const since = new Date(Date.now() - 150000).toISOString();
-      const s = await rest(`streams?select=id,channel_id,title,thumbnail_url,status,scheduled_start_at,actual_start_at,actual_end_at,peak_viewers,last_viewers,is_first_stream,embeddable,is_vertical,chat_enabled,updated_at&updated_at=gt.${encodeURIComponent(since)}&order=updated_at.desc&limit=500`);
+      const s = await streamsSince(ST_WM);
+      if (s.length >= 1000) { await load(true); if (typeof refreshCurrent === "function") refreshCurrent(); return; }
       if (!s.length) return;
+      ST_WM = wmOf(s, ST_WM); ST_RAW = mergeStreams(ST_RAW, s); cacheSave();
+      // 名鑑にまだいないチャンネルの配信中・予約が来たら、そのチャンネルだけ取って足す
+      const miss = [...new Set(s.filter((x) => (x.status === "live" || x.status === "upcoming") && !byId.has(x.channel_id)).map((x) => x.channel_id))].slice(0, 30);
+      if (miss.length) try {
+        const add = await rest(`channel_list?select=${CH_COLS}&id=in.(${miss.map(encodeURIComponent).join(",")})`);
+        for (const c of add) { c.no = CH.length + 1; c.subscriber_count = c.subscriber_count == null ? null : Number(c.subscriber_count); c.stream_count = Number(c.stream_count || 0); c.total_stream_sec = Number(c.total_stream_sec || 0); c.viewers_month = Number(c.viewers_month || 0); CH.push(c); byId.set(c.id, c); load.rawCH?.push(c); }
+      } catch {}
       const m = new Map(ST.map((x) => [x.id, x])); let liveChanged = false;
       for (const x of s) {
         const was = m.get(x.id)?.status === "live", now = x.status === "live";
@@ -3517,8 +3573,10 @@ load().then(() => {
       }
       ST = [...m.values()];
       if (liveChanged) { await loadOverlayStatus(); if (tab === "home" && !curId && !watchVid) renderHome(); }
-    } catch {}
-  }, 60000);
+    } catch {} finally { deltaBusy = false; }
+  }
+  setInterval(streamsDelta, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) streamsDelta(); });
 });
 })();
 </script>
