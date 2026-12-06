@@ -902,8 +902,11 @@ body.dark-nav .nav button[aria-current="page"]{color:#fff}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 (() => {
-const SB_URL = "https://sgmzyhvhwbqyudayboes.supabase.co";
-const SB_KEY = "sb_publishable_igtK18JrLPQCoKbF0U03Gg_o8fKrApc";
+// テスト環境：test.vvbuibui.com で開いたとき（または ?env=test）は、テスト用のデータベースにつなぐ（2026-12-06）
+const IS_TEST = (() => { try { const e = new URLSearchParams(location.search).get("env"); if (e) sessionStorage.setItem("vbui_env", e); return /^test\./.test(location.hostname) || (e || sessionStorage.getItem("vbui_env")) === "test"; } catch { return /^test\./.test(location.hostname); } })();
+if (IS_TEST) addEventListener("DOMContentLoaded", () => { const b = document.createElement("div"); b.textContent = "テスト環境"; b.style.cssText = "position:fixed;left:8px;bottom:calc(var(--nav-h,56px) + 8px);z-index:99999;background:#e0245e;color:#fff;font:700 11px/1 sans-serif;padding:5px 8px;border-radius:8px;pointer-events:none;opacity:.9"; document.body.appendChild(b); });
+const SB_URL = IS_TEST ? "https://mlsgbbgbrwseqswtypzr.supabase.co" : "https://sgmzyhvhwbqyudayboes.supabase.co";
+const SB_KEY = IS_TEST ? "sb_publishable_5KLfHBp2EUFE3Rp8A1FlTA_avmlr36A" : "sb_publishable_igtK18JrLPQCoKbF0U03Gg_o8fKrApc";
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = {
@@ -970,10 +973,10 @@ async function streamsSince(wm) {
   return rest(`streams?select=${ST_COLS}&updated_at=gt.${encodeURIComponent(since)}&order=updated_at.desc&limit=1000`);
 }
 let cacheT = null;
-const cacheSave = () => { clearTimeout(cacheT); cacheT = setTimeout(() => idb.set("data1", { t: Date.now(), chT: load.chT || Date.now(), CH: load.rawCH || [], ST: ST_RAW, wm: ST_WM, G: load.rawG || [] }), 3000); };
+const cacheSave = () => { clearTimeout(cacheT); cacheT = setTimeout(() => idb.set(IS_TEST ? "data1-test" : "data1", { t: Date.now(), chT: load.chT || Date.now(), CH: load.rawCH || [], ST: ST_RAW, wm: ST_WM, G: load.rawG || [] }), 3000); };
 async function load(refresh = false) {
   try {
-    const cache = refresh ? null : await idb.get("data1");
+    const cache = refresh ? null : await idb.get(IS_TEST ? "data1-test" : "data1");
     const age = cache ? Date.now() - cache.t : Infinity, chAge = cache ? Date.now() - (cache.chT || cache.t) : Infinity;
     let c, s, g, chT = Date.now();
     if (cache && age < 6 * 3600e3 && cache.wm && cache.CH?.length) {

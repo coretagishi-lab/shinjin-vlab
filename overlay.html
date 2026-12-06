@@ -237,8 +237,10 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
 <script>if (!/[?&]demo=1/.test(location.search)) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>');</script>
 <script>
 (() => {
-  const SB = "https://sgmzyhvhwbqyudayboes.supabase.co";
-  const PK = "sb_publishable_igtK18JrLPQCoKbF0U03Gg_o8fKrApc";
+  // テスト環境：test.vvbuibui.com で開いたとき（または ?env=test）は、テスト用のデータベースにつなぐ（2026-12-06）
+  const IS_TEST = (/^test\./.test(location.hostname) || new URLSearchParams(location.search).get("env") === "test");
+  const SB = IS_TEST ? "https://mlsgbbgbrwseqswtypzr.supabase.co" : "https://sgmzyhvhwbqyudayboes.supabase.co";
+  const PK = IS_TEST ? "sb_publishable_5KLfHBp2EUFE3Rp8A1FlTA_avmlr36A" : "sb_publishable_igtK18JrLPQCoKbF0U03Gg_o8fKrApc";
   const q = new URLSearchParams(location.search);
   const KEY = q.get("k") || "";
   const DEMO = q.get("demo") === "1";              // Vぶいの視聴画面でのお試し（演出だけ。どこにもつながない）
