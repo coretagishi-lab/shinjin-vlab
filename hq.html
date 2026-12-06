@@ -101,8 +101,10 @@ td img{width:24px;height:24px;border-radius:50%;vertical-align:middle;margin-rig
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
-const SB_URL = "https://sgmzyhvhwbqyudayboes.supabase.co";
-const SB_KEY = "sb_publishable_igtK18JrLPQCoKbF0U03Gg_o8fKrApc";
+// テスト環境：test.vvbuibui.com で開いたとき（または ?env=test）は、テスト用のデータベースにつなぐ（2026-12-06）
+const IS_TEST = (/^test\./.test(location.hostname) || new URLSearchParams(location.search).get("env") === "test");
+const SB_URL = IS_TEST ? "https://mlsgbbgbrwseqswtypzr.supabase.co" : "https://sgmzyhvhwbqyudayboes.supabase.co";
+const SB_KEY = IS_TEST ? "sb_publishable_5KLfHBp2EUFE3Rp8A1FlTA_avmlr36A" : "sb_publishable_igtK18JrLPQCoKbF0U03Gg_o8fKrApc";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (n, d = 0) => n == null || !isFinite(n) ? "—" : Number(n).toLocaleString("ja-JP", { maximumFractionDigits: d, minimumFractionDigits: d });
