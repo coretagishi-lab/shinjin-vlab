@@ -905,6 +905,7 @@ body.dark-nav .nav button[aria-current="page"]{color:#fff}
 // テスト環境：test.vvbuibui.com で開いたとき（または ?env=test）は、テスト用のデータベースにつなぐ（2026-12-06）
 const IS_TEST = (() => { try { const e = new URLSearchParams(location.search).get("env"); if (e) sessionStorage.setItem("vbui_env", e); return /^test\./.test(location.hostname) || (e || sessionStorage.getItem("vbui_env")) === "test"; } catch { return /^test\./.test(location.hostname); } })();
 if (IS_TEST) addEventListener("DOMContentLoaded", () => { const b = document.createElement("div"); b.textContent = "テスト環境"; b.style.cssText = "position:fixed;left:8px;bottom:calc(var(--nav-h,56px) + 8px);z-index:99999;background:#e0245e;color:#fff;font:700 11px/1 sans-serif;padding:5px 8px;border-radius:8px;pointer-events:none;opacity:.9"; document.body.appendChild(b); });
+if (IS_TEST) try { const m = document.createElement("meta"); m.name = "robots"; m.content = "noindex,nofollow"; document.head.appendChild(m); } catch {}   // テスト環境は検索に出さない
 const SB_URL = IS_TEST ? "https://mlsgbbgbrwseqswtypzr.supabase.co" : "https://sgmzyhvhwbqyudayboes.supabase.co";
 const SB_KEY = IS_TEST ? "sb_publishable_5KLfHBp2EUFE3Rp8A1FlTA_avmlr36A" : "sb_publishable_igtK18JrLPQCoKbF0U03Gg_o8fKrApc";
 const $ = (s, el = document) => el.querySelector(s);
@@ -1108,7 +1109,7 @@ function oshiRefreshUI(id) {
 let kosanSaveT = {};
 function kosanMark(cid, { streamId = null, rescueId = null } = {}) {
   const k = KOSAN[cid];
-  if (!k) { if (rescueId) toast("🆘 救援に来てくれてありがとう！ 推しリストに入れるとヒーローバッジが残ります"); return; }
+  if (!k) { if (rescueId) toast("🆘 救援に来てくれてありがとう！ 推しリストに登録するとヒーローバッジが残ります"); return; }
   let changed = false;
   if (streamId && !k.visits.includes(streamId)) { k.visits.push(streamId); k.visits = k.visits.slice(-200); changed = true; }
   if (rescueId && !k.rescues.includes(rescueId)) { k.rescues.push(rescueId); changed = true; toast("🆘 救援に駆けつけました！ ヒーローバッジをゲット"); logEvent("rescue_join", cid); }
@@ -1174,7 +1175,7 @@ const liveNow = () => { const m = new Map(); for (const s of ST) if (isLiveNow(s
 const liveOf = (id) => { const a = liveAll(id); return a.length ? pickMain(a) : undefined; };
 // 同じ配信者が同時にしている、ほかの配信（埋め込みできるものだけ）
 const liveAlts = (s) => ST.filter((x) => isLiveNow(x) && x.channel_id === s.channel_id && x.id !== s.id && x.embeddable !== false);
-const altLabel = (s, a) => (isVert(a) && !isVert(s) ? "📱 縦配信に切り替え" : isVert(s) && !isVert(a) ? "🖥 横配信に切り替え" : "↔ もう1本の配信に切り替え");
+const altLabel = (s, a) => (isVert(a) && !isVert(s) ? "📱 画角を変える" : isVert(s) && !isVert(a) ? "🖥 画角を変える" : "↔ 画角を変える");
 const nextOf = (id) => ST.filter((s) => s.channel_id === id && isUpcomingSoon(s)).sort((a, b) => Date.parse(a.scheduled_start_at) - Date.parse(b.scheduled_start_at))[0];
 const isFirstUpcoming = (s) => { const c = byId.get(s.channel_id); return !c.first_stream_at || s.is_first_stream; };
 const ytWatch = (id) => `https://www.youtube.com/watch?v=${id}`;
@@ -1457,7 +1458,7 @@ function openWatch(vid, push = true) {
     <a class="wb sub" href="${ytChan(c.id)}?sub_confirmation=1" target="_blank" rel="noopener" data-sub="${esc(c.id)}">＋ 登録</a>
     <button class="wb" data-fav="${esc(c.id)}" aria-pressed="${favs.has(c.id)}">♡ 推す</button>
     <button class="wb" data-wopen="${esc(c.id)}">カード</button>
-    <a class="wb" href="${ytWatch(vid)}" target="_blank" rel="noopener">YouTubeで開く</a>${MINE.some((m) => m.id === c.id) ? `<button class="wb" data-set="modopen" data-ch="${esc(c.id)}">🛡 コメント管理</button>` : ""}</div>`;
+    ${MINE.some((m) => m.id === c.id) ? `<button class="wb" data-set="modopen" data-ch="${esc(c.id)}">🛡 コメント管理</button>` : ""}</div>`;
   if (s.status === "live") { const R = rescueOf(c.id); kosanMark(c.id, { streamId: s.id, rescueId: R ? R.id : null }); }
   const R0 = s.status === "live" && rescueOf(c.id);
   const canChat = (s.status === "live" || s.status === "upcoming") && s.chat_enabled !== false;
@@ -1467,7 +1468,7 @@ function openWatch(vid, push = true) {
   if (R0 && vbOK && SESSION && PROFILE) heroArrive(c.id, R0.id);
   gSid = s.id;
   // いちばん下：コメント欄＋🎁（配信中。お試しモードはアーカイブでも🎁だけ出す）
-  const wBot = s.status === "live" || gDemo() ? `<div class="w-bot">${s.status !== "live" ? `<span class="w-wait">🧪 お試しモード：🎁からギフトを試せます</span>` : vbOK ? vbuiCommentBar(c.id) : `<div class="w-wait" aria-disabled="true">VTuberの設定待ち💤</div>`}<button class="gfb" data-gift="${esc(c.id)}" aria-label="ギフト">🎁</button></div>` : "";
+  const wBot = s.status === "live" || gDemo() ? `<div class="w-bot">${s.status !== "live" ? `<span class="w-wait">🧪 お試しモード：🎁からギフトを試せます</span>` : vbOK ? vbuiCommentBar(c.id) : `<div class="w-wait" aria-disabled="true">コメント欄：VTuberの設定待ち💤</div>`}<button class="gfb" data-gift="${esc(c.id)}" aria-label="ギフト">🎁</button></div>` : "";
   $("#wLower").innerHTML = (R0 ? `<div class="w-sos">🦸 <b>ヒーローどこだ〜！</b>${R0.message ? `「${esc(R0.message)}」` : ""}　来てくれてありがとう！ コメントで「救援きたよ」って伝えてあげてね${heroNote}</div>` : "") + (canChat
     ? `<div class="wtabs"><button data-wtab="chat" aria-pressed="true">💬 チャット</button><button data-wtab="rank" aria-pressed="false" data-ch="${esc(c.id)}">🏆 ギフトランキング</button></div><div class="w-chat"><iframe src="https://www.youtube.com/live_chat?v=${encodeURIComponent(vid)}&embed_domain=${encodeURIComponent(location.hostname)}" title="チャット"></iframe><div class="w-rank" hidden></div></div>${wBot}`
     : chatOff ? `<div class="w-off">この配信はチャットがオフになっています。<br>映像と音声だけ楽しめます。</div>${wBot}` : `<div class="w-note"><b>アーカイブを再生中</b><br>配信中の枠では、ここにチャットが出て、そのままコメントできます。</div>${wBot}`);
@@ -1669,25 +1670,25 @@ async function listenApi(body) {
 }
 function listenerLogin() {
   if (!AUTH) return toast("ログインの準備ができませんでした。通信を確認してください");
-  store.set("tab", "my");
+  store.set("tabOnce", "my");
   AUTH.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname + "?reg=1", queryParams: { prompt: "select_account" } } });
 }
 // 登録済みの人のログイン（リスナーもVTuberも同じGoogleログイン。VTuberかどうかは自動で判定）
 function plainLogin() {
   if (!AUTH) return toast("ログインの準備ができませんでした。通信を確認してください");
-  store.set("tab", "my");
+  store.set("tabOnce", "my");
   AUTH.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname + "?login=1", queryParams: { prompt: "select_account" } } });
 }
 function vtuberLogin() {
   if (!AUTH) return toast("ログインの準備ができませんでした。通信を確認してください");
-  store.set("tab", "my"); store.set("myRole", "vtuber");
+  store.set("tabOnce", "my"); store.set("myRole", "vtuber");
   AUTH.auth.signInWithOAuth({ provider: "google", options: { scopes: "https://www.googleapis.com/auth/youtube.readonly", redirectTo: location.origin + location.pathname + "?claim=1", queryParams: { prompt: "select_account" } } });
 }
 
 /* 登録の案内シート（リスナー／VTuberを選ぶ → それぞれの説明 → 登録） */
 const JOIN_FEAT = {
   listener: ["推しリストと★最推し（3人まで）", "応援の記録「登録者○人の頃から」が残る・𝕏でシェア", "推しの救援要請をスマホに通知"],
-  vtuber: ["本人登録バッジ・配信中の一覧でいちばん上に", "人が少ない時に🆘救援を呼べる（1日1回）", "同期とコラボ申請・同期ランキング"],
+  vtuber: ["🎁 ギフトが届く・獲得ギフトの約7割が報酬に（登録者1,000人超えで約8.5割）", "本人登録バッジ・配信中の一覧でいちばん上に", "人が少ない時に🆘救援を呼べる（1日1回）", "同期とコラボ申請・同期ランキング"],
 };
 function joinPick(feature, inline) {
   return `<div class="jn">
@@ -2921,7 +2922,7 @@ async function fsPanel(mode) {
   if (mode === "chat") {
     const ok = vbuiOK(cid) && s.status === "live";
     body.innerHTML = `${s.status === "live" && s.chat_enabled !== false ? `<div class="pp-chat"><iframe src="https://www.youtube.com/live_chat?v=${encodeURIComponent(s.id)}&embed_domain=${encodeURIComponent(location.hostname)}" title="チャット"></iframe></div>` : `<div class="pp-none">チャットはありません</div>`}
-      <div class="pp-bot">${ok ? vbuiCommentBar(cid) : `<div class="w-wait">VTuberの設定待ち💤</div>`}</div>`;
+      <div class="pp-bot">${ok ? vbuiCommentBar(cid) : `<div class="w-wait">コメント欄：VTuberの設定待ち💤</div>`}</div>`;
     return;
   }
   body.innerHTML = `<p class="gp-load">読み込み中…</p>`;
@@ -2990,7 +2991,7 @@ function kosanList() {
   const res = ids.reduce((n, id) => n + KOSAN[id].rescues.length, 0);
   return `<div class="sec-h">応援の記録<span>${ids.length}人${res ? `・🆘救援${res}回` : ""}</span></div>` + (ids.length
     ? `<div class="ksl">${ids.map((id) => { const c = byId.get(id), k = KOSAN[id]; return `<div class="ks"><div class="krow"><button class="av" data-open="${esc(id)}">${img(c.thumbnail_url, c)}</button><div style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${tops.has(id) ? "★ " : ""}${esc(c.title)}</b><span>${kosanTitle(k)}の古参・配信に${k.visits.length}回${k.rescues.length ? `・🆘${k.rescues.length}回` : ""}</span></div></div><a class="shr" href="${kosanShareUrl(c, k)}" target="_blank" rel="noopener">𝕏 シェア</a></div>`; }).join("")}</div>`
-    : `<div class="empty" style="padding:20px 8px"><strong>まだ応援の記録はありません</strong>気になった子のカードで「推しリストに入れる」を押すと、その時の登録者数で「登録者○人の頃から」の証が残ります。</div>`);
+    : `<div class="empty" style="padding:20px 8px"><strong>まだ応援の記録はありません</strong>気になった子のカードで「推しリスト登録」を押すと、その時の登録者数で「登録者○人の頃から」の証が残ります。</div>`);
 }
 const footLinks = `<p class="note"><a href="for-listener.html">Vぶいの楽しみ方</a>　<a href="for-vtuber.html">VTuberのかたへ</a>　<a href="reward.html">配信者の報酬について</a>　<a href="guide-vtuber.html">使い方ガイド</a><br><a href="privacy.html">プライバシーポリシー</a>　<a href="terms.html">利用規約</a>　<a href="tokushoho.html">特定商取引法にもとづく表記</a>　<a href="https://x.com/vv__buibui" target="_blank" rel="noopener">お問い合わせ（公式X）</a></p>`;
 function renderMy() {
@@ -3011,7 +3012,7 @@ function renderMy() {
   const fav = CH.filter((c) => favs.has(c.id)).sort((a, b) => (tops.has(b.id) ? 1 : 0) - (tops.has(a.id) ? 1 : 0));
   const listenerView = `${pushBox()}${kosanList()}
     <div class="sec-h">推しリスト<span>${fav.length}人・★最推し${tops.size}/3</span></div>
-    ${fav.length ? `<div class="grid">${fav.map((c) => miniCard(c)).join("")}</div>` : `<div class="empty"><strong>まだ推しがいません</strong>気になった子のカードで「推しリストに入れる」を押すと、ここに集まります。</div>`}
+    ${fav.length ? `<div class="grid">${fav.map((c) => miniCard(c)).join("")}</div>` : `<div class="empty"><strong>まだ推しがいません</strong>気になった子のカードで「推しリスト登録」を押すと、ここに集まります。</div>`}
     ${stat}
     ${v === "listener" && !isAdmin() ? `<div class="vtin"><b>🎙 VTuberのかたへ</b><span>YouTubeで本人確認すると、救援やコラボ申請が使えます。</span><button class="shr" data-own="login">本人登録する</button></div>` : ""}`;
   const vtuberView = `${ownerBox()}${collabBox()}${partnersBox()}`;
@@ -3314,9 +3315,8 @@ function renderProfile() {
     </div></div>
     <div class="flipnote">タップか横スワイプでめくれます</div>
     <div class="cta">
-      <a class="btn red" href="${L ? ytWatch(L.id) : n ? ytWatch(n.id) : ytChan(c.id)}" target="_blank" rel="noopener" data-watch="${esc(c.id)}"${(L || n) && (L || n.embeddable !== false) && live ? ` data-wv="${esc((L || n).id)}" data-cid="${esc(c.id)}"` : ""}><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${L ? "配信を見る" : n ? "配信予約を見る" : "チャンネルへ"}</a>
-      <a class="btn plain" href="${ytChan(c.id)}?sub_confirmation=1" target="_blank" rel="noopener" data-sub="${esc(c.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>チャンネル登録</a>
-      <button class="btn plain wide" data-fav="${esc(c.id)}" aria-pressed="${favs.has(c.id)}">${favs.has(c.id) ? "推しリストに入っています" : "推しリストに入れる"}</button>
+      <a class="btn red" href="${L ? ytWatch(L.id) : n ? ytWatch(n.id) : ytChan(c.id)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>YouTubeで確認</a>
+      <button class="btn plain" data-fav="${esc(c.id)}" aria-pressed="${favs.has(c.id)}">${favs.has(c.id) ? "推しリスト登録済み" : "推しリスト登録"}</button>
       ${favs.has(c.id) ? `<button class="btn plain wide topbtn" data-top="${esc(c.id)}" aria-pressed="${tops.has(c.id)}">${tops.has(c.id) ? "★ 最推しです（救援を優先してお知らせ）" : `☆ 最推しにする（あと${3 - tops.size}人）`}</button>` : ""}
     </div>
     ${kosanBox(c)}
@@ -3541,7 +3541,7 @@ async function ptrRefresh() {
 
 load().then(() => {
   setupPTR($("#v-home"), ptrRefresh); setupPTR($("#v-dir"), ptrRefresh);
-  const qs0 = new URLSearchParams(location.search), qt = qs0.get("tab") || (qs0.get("go") ? "my" : null); const saved = qt || store.get("tab", "home");
+  const qs0 = new URLSearchParams(location.search), qt = qs0.get("tab") || (qs0.get("go") ? "my" : null); const saved = qt || store.get("tabOnce", null) || "home"; store.set("tabOnce", null);   // ふだんは必ずホームから。ログインから戻ったときだけマイ
   setTab(["home", "discover", "dir", "sched", "my"].includes(saved) ? saved : "home");
   const id = new URLSearchParams(location.search).get("c");
   if (id && byId.has(id)) openProfile(id, false);
