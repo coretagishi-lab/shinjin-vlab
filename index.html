@@ -3549,6 +3549,10 @@ function setupPTR(view, refresh) {
   (view.querySelector(":scope > .top") || view.firstElementChild).after(ptr);
   const lab = ptr.querySelector("span"), ic = ptr.querySelector("i");
   let y0 = null, x0 = 0, busy = false, on = false;
+  // 引っぱって更新で上の余白が伸び縮みする間も、再生中の動画をカードの位置に付いていかせる（2026-12-08 動画がずれて下のタイトルを隠していた）
+  const follow = () => PLAYERS.forEach((p) => p.target && p.place());
+  const followFor = (ms) => { const end = performance.now() + ms; const f = () => { follow(); if (performance.now() < end) requestAnimationFrame(f); }; requestAnimationFrame(f); };
+  ptr.addEventListener("transitionend", follow);
   view.addEventListener("touchstart", (e) => { if (busy || view.scrollTop > 0 || e.touches.length > 1) { y0 = null; return; } y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; on = false; }, { passive: true });
   view.addEventListener("touchmove", (e) => {
     if (y0 == null) return;
@@ -3557,17 +3561,17 @@ function setupPTR(view, refresh) {
     if (view.scrollTop > 0) { y0 = null; ptr.style.height = "0px"; return; }
     on = true; e.preventDefault();
     const h = Math.min(90, dy * 0.5);
-    ptr.style.transition = "none"; ptr.style.height = h + "px";
+    ptr.style.transition = "none"; ptr.style.height = h + "px"; follow();
     lab.textContent = h >= 60 ? "はなすと更新" : "引っぱって更新"; ic.style.transform = `rotate(${h * 4}deg)`;
   }, { passive: false });
   view.addEventListener("touchend", async () => {
     if (y0 == null || !on) { y0 = null; return; }
     y0 = null; on = false; ptr.style.transition = "";
     const h = parseFloat(ptr.style.height) || 0;
-    if (h < 60) { ptr.style.height = "0px"; return; }
-    busy = true; ptr.classList.add("spin"); ptr.style.height = "56px"; lab.textContent = "更新しています…"; ic.style.transform = "";
+    if (h < 60) { ptr.style.height = "0px"; followFor(600); return; }
+    busy = true; ptr.classList.add("spin"); ptr.style.height = "56px"; followFor(600); lab.textContent = "更新しています…"; ic.style.transform = "";
     let ok = true; try { await refresh(); } catch { ok = false; }
-    ptr.classList.remove("spin"); ptr.style.height = "0px"; busy = false;
+    ptr.classList.remove("spin"); ptr.style.height = "0px"; followFor(600); busy = false;
     toast(ok ? "最新の情報にしました" : "通信できませんでした。少し待ってからお試しください");
   });
 }
