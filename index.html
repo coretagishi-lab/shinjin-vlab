@@ -13,7 +13,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="新人だって、ブイブイ言わせたい。見つけてもらえない個人勢の新人VTuberを、毎日自動で集めて紹介する名鑑。配信中・初配信予定・配信回数と合計時間がひと目でわかります。">
+<meta name="description" content="まだ誰も知らない“推しの原石”に、いちばん乗り。デビューしたての個人勢VTuberを毎日自動で集めて、いま配信中の子・これから初配信の子がひと目でわかります。登録者が少ないうちに見つけて「○人の頃から推してた」を自慢しよう。無料で見られます。">
+<meta property="og:title" content="Vぶい｜新人VTuberを見つける場所">
+<meta property="og:description" content="まだ誰も知らない“推しの原石”に、いちばん乗り。デビューしたての個人勢VTuberが毎日集まる、無料の新人名鑑。">
 <link rel="preconnect" href="https://www.youtube.com">
 <link rel="preconnect" href="https://i.ytimg.com">
 <link rel="preconnect" href="https://yt3.ggpht.com">
@@ -1006,12 +1008,34 @@ async function load(refresh = false) {
   } catch (e) {
     if (e?.message === "too_many_changes") return load(true);
     if (refresh && live) throw e; // 引っぱって更新で通信できなかった時は、今の表示をそのまま残す
-    const snap = JSON.parse($("#snap").textContent);
-    CH = snap.channels || []; ST = snap.streams || []; DAILY = snap.daily || [];
+    // データベースが一時的に混んで読めなかった時（2026-12-08 検索から開いて「配信中0」になった件）：
+    //  この端末に保存した前回の一覧があればそれを出し、なければ同梱の控えを出す。裏で自動でやり直し、読めたら画面を差し替える
+    const cache = await idb.get(IS_TEST ? "data1-test" : "data1");
+    if (!live && cache?.CH?.length && cache.ST) {
+      CH = cache.CH.map((x) => ({ ...x })); ST = cache.ST; DAILY = []; GAIN = new Map((cache.G || []).filter((x) => x.days >= 2).map((x) => [x.channel_id, Number(x.gain)]));
+    } else if (!live) {
+      const snap = JSON.parse($("#snap").textContent);
+      CH = snap.channels || []; ST = snap.streams || []; DAILY = snap.daily || [];
+    }
+    loadRetry();
   }
   CH.forEach((c, i) => { c.no = i + 1; c.subscriber_count = c.subscriber_count == null ? null : Number(c.subscriber_count); c.stream_count = Number(c.stream_count || 0); c.total_stream_sec = Number(c.total_stream_sec || 0); c.viewers_month = Number(c.viewers_month || 0); byId.set(c.id, c); });
   // 埋め込みOFF（YouTubeでしか再生できない）配信は、Vぶいのどこにも出さない（2026-11-24 本人指示）
   ST = ST.filter((s) => byId.has(s.channel_id) && notBanned(s) && s.embeddable !== false);
+}
+
+// 読み込みに失敗した時のやり直し（5秒→10秒→20秒…最大1分おき、8回まで）。画面を裏に回している間は待つ
+function loadRetry() {
+  if (live || load.retryT || (load.retryN || 0) >= 8) return;
+  const n = load.retryN || 0;
+  load.retryT = setTimeout(async function go() {
+    if (document.hidden) { load.retryT = setTimeout(go, 3000); return; }
+    load.retryT = null; load.retryN = n + 1;
+    await load(true);
+    if (!live) return;
+    try { await loadOverlayStatus(); } catch {}
+    if (typeof refreshCurrent === "function" && !curId && !watchVid) refreshCurrent();
+  }, Math.min(5000 * 2 ** n, 60000));
 }
 
 async function loadBanned() {
