@@ -1549,7 +1549,22 @@ function renderDir() {
   if (sortMode === "gift") { if (!GIFTM || Date.now() - giftmAt >= 60000) { loadGiftMonth().then(() => { if (sortMode === "gift") renderDir(); }); if (!GIFTM) { $("#dirCount").textContent = ""; $("#dirGrid").innerHTML = `<div class="empty" style="grid-column:1/-1">読み込み中…</div>`; return; } } list = list.filter((c) => GIFTM.get(c.id) > 0); }
   list = [...list].sort(by);
   $("#dirCount").textContent = sortMode === "live" ? `いま配信中 ${list.length}人 / 全${CH.length}人` : `${list.length}人 / 全${CH.length}人`;
-  $("#dirGrid").innerHTML = list.length ? list.map((c, i) => (sortMode === "gift" ? miniCard(c, false, `${i + 1}位・${coinFmt(GIFTM.get(c.id))}コイン`) : miniCard(c))).join("") : `<div class="empty" style="grid-column:1/-1">${sortMode === "live" ? `<strong>いま配信中の子はいません</strong>配信が始まると、ここに出ます。` : sortMode === "gift" ? `<strong>今月はまだギフトが届いていません</strong>ギフトが届くと、多い順にここに並びます。` : `<strong>見つかりませんでした</strong>名前の一部だけでも探せます。`}</div>`;
+  // 名鑑は1,000人を超えるので、最初は60人だけ描いて、下までスクロールしたら続きを足す（2026-12-08 開いた直後のカクつき対策）
+  dirList = list; dirShown = 0; dirIO?.disconnect();
+  if (list.length) { $("#dirGrid").innerHTML = ""; dirMore(); return; }
+  $("#dirGrid").innerHTML = `<div class="empty" style="grid-column:1/-1">${sortMode === "live" ? `<strong>いま配信中の子はいません</strong>配信が始まると、ここに出ます。` : sortMode === "gift" ? `<strong>今月はまだギフトが届いていません</strong>ギフトが届くと、多い順にここに並びます。` : `<strong>見つかりませんでした</strong>名前の一部だけでも探せます。`}</div>`;
+}
+
+let dirList = [], dirShown = 0, dirIO = null;
+function dirMore() {
+  const g = $("#dirGrid"); g.querySelector(".dir-more")?.remove();
+  const n = Math.min(dirList.length, dirShown + 60);
+  g.insertAdjacentHTML("beforeend", dirList.slice(dirShown, n).map((c, j) => (sortMode === "gift" ? miniCard(c, false, `${dirShown + j + 1}位・${coinFmt(GIFTM.get(c.id))}コイン`) : miniCard(c))).join(""));
+  dirShown = n;
+  if (dirShown >= dirList.length) return;
+  g.insertAdjacentHTML("beforeend", `<div class="dir-more" style="grid-column:1/-1;height:1px"></div>`);
+  dirIO ||= new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) dirMore(); }, { root: $("#v-dir"), rootMargin: "0px 0px 1200px 0px" });
+  dirIO.disconnect(); dirIO.observe(g.querySelector(".dir-more"));
 }
 
 /* ---------- DIRECTORY: 同期ランキング / コラボ相手 ---------- */
@@ -3480,7 +3495,7 @@ function refreshCurrent() {
   else if (tab === "discover") { if (!$("#v-discover .slide")) renderDiscover(); else { $("#v-discover").querySelectorAll("[data-fav]").forEach((b) => b.setAttribute("aria-pressed", favs.has(b.dataset.fav))); discSettle(); } }
   else if (tab === "dir") setDirSeg(dirSeg);
   else if (tab === "sched") renderSched();
-  else if (tab === "my") { renderMy(); if (authReady && viewAs() === "guest" && !isAdmin()) openJoin(null); }
+  else if (tab === "my") renderMy();   // 登録の案内はページにそのまま出ているので、同じ内容のポップアップは重ねない（2026-12-08）
 }
 
 document.addEventListener("click", (e) => {
