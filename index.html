@@ -1549,7 +1549,22 @@ function renderDir() {
   if (sortMode === "gift") { if (!GIFTM || Date.now() - giftmAt >= 60000) { loadGiftMonth().then(() => { if (sortMode === "gift") renderDir(); }); if (!GIFTM) { $("#dirCount").textContent = ""; $("#dirGrid").innerHTML = `<div class="empty" style="grid-column:1/-1">読み込み中…</div>`; return; } } list = list.filter((c) => GIFTM.get(c.id) > 0); }
   list = [...list].sort(by);
   $("#dirCount").textContent = sortMode === "live" ? `いま配信中 ${list.length}人 / 全${CH.length}人` : `${list.length}人 / 全${CH.length}人`;
-  $("#dirGrid").innerHTML = list.length ? list.map((c, i) => (sortMode === "gift" ? miniCard(c, false, `${i + 1}位・${coinFmt(GIFTM.get(c.id))}コイン`) : miniCard(c))).join("") : `<div class="empty" style="grid-column:1/-1">${sortMode === "live" ? `<strong>いま配信中の子はいません</strong>配信が始まると、ここに出ます。` : sortMode === "gift" ? `<strong>今月はまだギフトが届いていません</strong>ギフトが届くと、多い順にここに並びます。` : `<strong>見つかりませんでした</strong>名前の一部だけでも探せます。`}</div>`;
+  // 名鑑は1,000人を超えるので、最初は60人だけ描いて、下までスクロールしたら続きを足す（2026-12-08 開いた直後のカクつき対策）
+  dirList = list; dirShown = 0; dirIO?.disconnect();
+  if (list.length) { $("#dirGrid").innerHTML = ""; dirMore(); return; }
+  $("#dirGrid").innerHTML = `<div class="empty" style="grid-column:1/-1">${sortMode === "live" ? `<strong>いま配信中の子はいません</strong>配信が始まると、ここに出ます。` : sortMode === "gift" ? `<strong>今月はまだギフトが届いていません</strong>ギフトが届くと、多い順にここに並びます。` : `<strong>見つかりませんでした</strong>名前の一部だけでも探せます。`}</div>`;
+}
+
+let dirList = [], dirShown = 0, dirIO = null;
+function dirMore() {
+  const g = $("#dirGrid"); g.querySelector(".dir-more")?.remove();
+  const n = Math.min(dirList.length, dirShown + 60);
+  g.insertAdjacentHTML("beforeend", dirList.slice(dirShown, n).map((c, j) => (sortMode === "gift" ? miniCard(c, false, `${dirShown + j + 1}位・${coinFmt(GIFTM.get(c.id))}コイン`) : miniCard(c))).join(""));
+  dirShown = n;
+  if (dirShown >= dirList.length) return;
+  g.insertAdjacentHTML("beforeend", `<div class="dir-more" style="grid-column:1/-1;height:1px"></div>`);
+  dirIO ||= new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) dirMore(); }, { root: $("#v-dir"), rootMargin: "0px 0px 1200px 0px" });
+  dirIO.disconnect(); dirIO.observe(g.querySelector(".dir-more"));
 }
 
 /* ---------- DIRECTORY: 同期ランキング / コラボ相手 ---------- */
@@ -3480,7 +3495,7 @@ function refreshCurrent() {
   else if (tab === "discover") { if (!$("#v-discover .slide")) renderDiscover(); else { $("#v-discover").querySelectorAll("[data-fav]").forEach((b) => b.setAttribute("aria-pressed", favs.has(b.dataset.fav))); discSettle(); } }
   else if (tab === "dir") setDirSeg(dirSeg);
   else if (tab === "sched") renderSched();
-  else if (tab === "my") { renderMy(); if (authReady && viewAs() === "guest" && !isAdmin()) openJoin(null); }
+  else if (tab === "my") renderMy();   // 登録の案内はページにそのまま出ているので、同じ内容のポップアップは重ねない（2026-12-08）
 }
 
 document.addEventListener("click", (e) => {
@@ -3534,6 +3549,10 @@ function setupPTR(view, refresh) {
   (view.querySelector(":scope > .top") || view.firstElementChild).after(ptr);
   const lab = ptr.querySelector("span"), ic = ptr.querySelector("i");
   let y0 = null, x0 = 0, busy = false, on = false;
+  // 引っぱって更新で上の余白が伸び縮みする間も、再生中の動画をカードの位置に付いていかせる（2026-12-08 動画がずれて下のタイトルを隠していた）
+  const follow = () => PLAYERS.forEach((p) => p.target && p.place());
+  const followFor = (ms) => { const end = performance.now() + ms; const f = () => { follow(); if (performance.now() < end) requestAnimationFrame(f); }; requestAnimationFrame(f); };
+  ptr.addEventListener("transitionend", follow);
   view.addEventListener("touchstart", (e) => { if (busy || view.scrollTop > 0 || e.touches.length > 1) { y0 = null; return; } y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; on = false; }, { passive: true });
   view.addEventListener("touchmove", (e) => {
     if (y0 == null) return;
@@ -3542,17 +3561,17 @@ function setupPTR(view, refresh) {
     if (view.scrollTop > 0) { y0 = null; ptr.style.height = "0px"; return; }
     on = true; e.preventDefault();
     const h = Math.min(90, dy * 0.5);
-    ptr.style.transition = "none"; ptr.style.height = h + "px";
+    ptr.style.transition = "none"; ptr.style.height = h + "px"; follow();
     lab.textContent = h >= 60 ? "はなすと更新" : "引っぱって更新"; ic.style.transform = `rotate(${h * 4}deg)`;
   }, { passive: false });
   view.addEventListener("touchend", async () => {
     if (y0 == null || !on) { y0 = null; return; }
     y0 = null; on = false; ptr.style.transition = "";
     const h = parseFloat(ptr.style.height) || 0;
-    if (h < 60) { ptr.style.height = "0px"; return; }
-    busy = true; ptr.classList.add("spin"); ptr.style.height = "56px"; lab.textContent = "更新しています…"; ic.style.transform = "";
+    if (h < 60) { ptr.style.height = "0px"; followFor(600); return; }
+    busy = true; ptr.classList.add("spin"); ptr.style.height = "56px"; followFor(600); lab.textContent = "更新しています…"; ic.style.transform = "";
     let ok = true; try { await refresh(); } catch { ok = false; }
-    ptr.classList.remove("spin"); ptr.style.height = "0px"; busy = false;
+    ptr.classList.remove("spin"); ptr.style.height = "0px"; followFor(600); busy = false;
     toast(ok ? "最新の情報にしました" : "通信できませんでした。少し待ってからお試しください");
   });
 }
