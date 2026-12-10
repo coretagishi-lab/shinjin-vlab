@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /hq.html
+Disallow: /overlay.html
+
+Sitemap: https://vvbuibui.com/sitemap.xml
