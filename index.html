@@ -1670,7 +1670,7 @@ let myRole = store.get("myRole", "listener"), PREVIEW = "me";
 // 通しテスト（2026-12-10）：テスト役の4アカウントは、運営の機能を隠して一般の人と同じ画面にする。決済だけテスト用（本物のお金は動かない）
 //   テストが終わったら TEST_RUN を false にすると、運営の画面に戻る
 const TEST_RUN = true;
-const TESTERS = ["sinjin.vtuber.lab@gmail.com", "core.tagishi@gmail.com", "haziwoodjapam@gmail.com", "drivers.collection.jp@gmail.com"];
+const TESTERS = ["sinjin.vtuber.lab@gmail.com", "core.tagishi@gmail.com", "haziwoodjapan@gmail.com", "drivers.collection.jp@gmail.com"];
 const isTester = () => !!(SESSION && TESTERS.includes(String(SESSION.user?.email || "").toLowerCase()));
 const isAdmin = () => !!(SESSION && ADMINS.includes(SESSION.user?.email)) && !(TEST_RUN && isTester());
 // テスト役でログインしている間だけ、画面の端に小さく「テスト決済」と出す（本物の支払いと間違えないように）
