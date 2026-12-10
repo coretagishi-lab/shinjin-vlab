@@ -13,7 +13,7 @@ const STRIPE_KEY = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
 // 決済の鍵の使い分け（2026-12-10 通しテスト）：
 //   テスト役のアカウントだけ、Stripeのテスト用の鍵（本物のお金は動かない・テスト用カード 4242… で払える）
 //   それ以外の人は本番の鍵（sk_live / rk_live）があるときだけ払える。無ければ「準備中」
-const TESTERS = ["sinjin.vtuber.lab@gmail.com", "core.tagishi@gmail.com", "haziwoodjapam@gmail.com", "drivers.collection.jp@gmail.com"];
+const TESTERS = ["sinjin.vtuber.lab@gmail.com", "core.tagishi@gmail.com", "haziwoodjapan@gmail.com", "drivers.collection.jp@gmail.com"];
 const isTestKey = (k: string) => /^(sk|rk)_test_/.test(k), isLiveKey = (k: string) => /^(sk|rk)_live_/.test(k);
 const KEY_TEST = Deno.env.get("STRIPE_TEST_SECRET_KEY") || (isTestKey(STRIPE_KEY) ? STRIPE_KEY : "");
 const KEY_LIVE = Deno.env.get("STRIPE_LIVE_SECRET_KEY") || (isLiveKey(STRIPE_KEY) ? STRIPE_KEY : "");
