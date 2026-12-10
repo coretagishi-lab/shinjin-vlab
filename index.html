@@ -3590,8 +3590,14 @@ load().then(() => {
   if (id && byId.has(id)) openProfile(id, false);
   const wq = new URLSearchParams(location.search).get("w"), chg = new URLSearchParams(location.search).get("charged");
   // 決済から戻ってきたとき：見ていた配信がまだ配信中ならその視聴画面へ。終わっていたらその配信者のページ（なければトップ）
-  if (wq && chg) { const s0 = ST.find((x) => x.id === wq); if (s0 && (s0.status === "live" || s0.status === "upcoming")) openWatch(wq, false); else if (s0 && byId.has(s0.channel_id)) openProfile(s0.channel_id, false); }
-  else if (wq) openWatch(wq, false);
+  // 配信のリンク（?w=）：配信中・配信予定ならその配信を開く。もう終わっていたら、その配信者のカードを開く（2026-12-10 Xで紹介したリンクを後から開いた人向け）
+  if (wq) (async () => {
+    let s0 = ST.find((x) => x.id === wq);
+    if (s0 && (s0.status === "live" || s0.status === "upcoming") && s0.embeddable !== false) return openWatch(wq, false);
+    let cid = s0?.channel_id;
+    if (!cid) try { cid = (await rest(`streams?id=eq.${encodeURIComponent(wq)}&select=channel_id`))[0]?.channel_id; } catch {}
+    if (cid && byId.has(cid)) { try { history.replaceState({}, "", `?c=${encodeURIComponent(cid)}`); } catch {} openProfile(cid, false); }
+  })();
   authInit();
   setInterval(() => { if (tab === "home" && !curId && !HP?.target) renderHome(); }, 60000);
   // 1分ごとに「最近変わった配信」だけ取りに行く（配信が始まったら1〜2分でホームに出す）。
