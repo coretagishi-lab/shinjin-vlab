@@ -1667,7 +1667,22 @@ const ADMINS = ["sinjin.vtuber.lab@gmail.com", "core.tagishi@gmail.com"];
 let ytlMsg = false;
 let SESSION = null, PROFILE = null, MINE = [], SOS_TODAY = [], COLLAB = { incoming: [], outgoing: [] }, collabPending = 0, ownMsg = "", authBusy = false, authReady = false;
 let myRole = store.get("myRole", "listener"), PREVIEW = "me";
-const isAdmin = () => !!(SESSION && ADMINS.includes(SESSION.user?.email));
+// 通しテスト（2026-12-10）：テスト役の4アカウントは、運営の機能を隠して一般の人と同じ画面にする。決済だけテスト用（本物のお金は動かない）
+//   テストが終わったら TEST_RUN を false にすると、運営の画面に戻る
+const TEST_RUN = true;
+const TESTERS = ["sinjin.vtuber.lab@gmail.com", "core.tagishi@gmail.com", "haziwoodjapam@gmail.com", "drivers.collection.jp@gmail.com"];
+const isTester = () => !!(SESSION && TESTERS.includes(String(SESSION.user?.email || "").toLowerCase()));
+const isAdmin = () => !!(SESSION && ADMINS.includes(SESSION.user?.email)) && !(TEST_RUN && isTester());
+// テスト役でログインしている間だけ、画面の端に小さく「テスト決済」と出す（本物の支払いと間違えないように）
+function testBadge() {
+  let b = document.getElementById("testPay");
+  if (!isTester()) { b?.remove(); return; }
+  if (b) return;
+  b = document.createElement("div"); b.id = "testPay"; b.textContent = "🧪テスト決済";
+  b.style.cssText = "position:fixed;right:6px;top:calc(env(safe-area-inset-top,0px) + 4px);z-index:9999;font-size:10px;line-height:1;padding:3px 6px;border-radius:6px;background:rgba(120,90,0,.85);color:#fff;pointer-events:none;opacity:.85";
+  document.body.appendChild(b);
+}
+setInterval(testBadge, 2000);
 const loggedIn = () => !!(SESSION && PROFILE);
 const viewAs = () => (isAdmin() && PREVIEW !== "me" ? PREVIEW : loggedIn() ? (MINE.length ? "vtuber" : "listener") : "guest");
 const G_ICON = `<svg viewBox="0 0 24 24"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.8-5.5 3.8-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.2 14.6 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12s4.4 9.8 9.8 9.8c5.7 0 9.4-4 9.4-9.6 0-.6-.1-1.1-.2-1.6H12z"/></svg>`;
@@ -2584,7 +2599,7 @@ document.addEventListener("submit", async (e) => {
 // 押したらすぐ送る。3秒以内に続けて押すとコンボ（×N）。連打は数件ずつまとめてサーバーへ（100回押しても通信は数回）
 let GCAT = null, GWAL = null, gCh = null, gSid = null, gWait = false, gView = "list", gPay = null, gLocal = 0, gWhere = "sheet", gTab = "gift", DCAT = null, DCNT = {}, DGOLD = 100;
 // お試しモード：core.tagishi でログインした時だけ。お金もサーバーも動かさず、この端末の中だけで残高と演出を試す
-const gAdminDemo = () => !!(SESSION && SESSION.user?.email === "core.tagishi@gmail.com");
+const gAdminDemo = () => !!(SESSION && SESSION.user?.email === "core.tagishi@gmail.com") && !(TEST_RUN && isTester());   // 通しテスト中は出さない
 // お試しモード（運営だけ）。本物の決済を試すときは切れる（この端末だけ・あとで戻せる）
 const gDemo = () => gAdminDemo() && !store.get("gDemoOff", false);
 const G_DEMO_CAT = { ok: true, demo: true, coin: "Vコイン", packs: [500, 1000, 3000, 10000, 30000, 50000], pack_coins: { 500: 330, 1000: 660, 3000: 2020, 10000: 6996, 30000: 21384, 50000: 36300 }, yen_per_coin: 500 / 330, expire_months: 6, stripe: true, gifts: [
@@ -2652,7 +2667,7 @@ function giftHTML() {
       <div class="gp-packs">${cat.packs.map((y) => { const bo = gBonus(cat, y); return `<button data-gpack="${y}"${gPay === y ? ' aria-pressed="true"' : ""}>${bo ? `<em>＋${bo}%</em>` : ""}<b>${coinFmt(gCoins(cat, y))}</b><small>${esc(cat.coin)}</small><span>${coinFmt(y)}円</span></button>`; }).join("")}</div>${pay}
       ${demo ? `<button class="sbtn" data-gmax style="margin-top:10px;width:100%">🧪 お試し：コインを最大（999,999）にする</button>
       <button class="sbtn gray" data-greal style="margin-top:8px;width:100%">💳 本物の決済でチャージする（お試しを止める）</button>` : gAdminDemo() ? `<button class="sbtn gray" data-gdemo style="margin-top:10px;width:100%">🧪 お試しモードに戻す</button>` : ""}
-      <p class="gp-note">まとめて買うとボーナスつき・購入から${cat.expire_months}か月で使えなくなります${cat.stripe || demo ? "" : "。カード払いはただいま準備中です"}<br>購入後のキャンセル・払い戻しはできません。<a href="terms.html" target="_blank" rel="noopener">利用規約</a>・<a href="tokushoho.html" target="_blank" rel="noopener">特定商取引法にもとづく表記</a></p></div>`;   // チャージは推しの設定に関係なくできる（「設定待ち」で覆わない）
+      ${cat.test_pay ? `<p class="gp-note" style="color:#8a6a00">🧪 テスト決済です（本物のお金は動きません）。カード番号 4242 4242 4242 4242・期限は未来の日付・セキュリティコードは好きな3けた</p>` : ""}<p class="gp-note">まとめて買うとボーナスつき・購入から${cat.expire_months}か月で使えなくなります${cat.stripe || demo ? "" : "。カード払いはただいま準備中です"}<br>購入後のキャンセル・払い戻しはできません。<a href="terms.html" target="_blank" rel="noopener">利用規約</a>・<a href="tokushoho.html" target="_blank" rel="noopener">特定商取引法にもとづく表記</a></p></div>`;   // チャージは推しの設定に関係なくできる（「設定待ち」で覆わない）
   }
   // 着せ替えはいったん休止（2026-11-24 本人決定・導入予定）。DRESS_ON を true にすればタブが戻る
   if (!DRESS_ON) gTab = "gift";
