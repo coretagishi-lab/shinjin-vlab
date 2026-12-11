@@ -24,6 +24,7 @@
 .stk.t5{background:linear-gradient(90deg,#ffd25e,#ff7ab8);color:#3a2300}
 .mini .art .stk{position:absolute;left:6px;top:24px;font-family:var(--f-num);font-size:11px;background:rgba(0,0,0,.6)}
 .mini .art .stk.t5{background:linear-gradient(90deg,#ffd25e,#ff7ab8)}
+.er-bonus{background:var(--chip);border-radius:12px;padding:10px 12px;margin:6px 0;font-size:13px}.er-bonus p{margin:0 0 6px}.er-bonus ul{margin:0 0 6px;padding-left:18px;line-height:1.7}
 </style>
 <title>Vぶい（Vブイ・VV）｜新人VTuberを見つける場所</title>
 <link rel="canonical" href="https://vvbuibui.com/">
@@ -3080,14 +3081,20 @@ function earnRender() {
   const pays = (r.payouts || []).map((p) => `<div class="er-row"><span class="er-d">${String(p.period_month).slice(0, 7).replace("-", "年")}月分</span><span class="er-g">取り分 ${yen(p.gross)} − 振込手数料 ${yen(p.fee)}</span><b class="er-s">${yen(p.net)}</b><span class="er-p ${p.status === "paid" ? "paid" : ""}">${stTxt[p.status] || p.status}</span></div>`).join("");
   overlay("earn", `<div class="jn earn"><button class="jx" data-ex aria-label="閉じる">×</button>
     <div class="jh"><span class="jk">💰 収益・払い出し</span><b>${esc(r.channel?.title || "")}</b></div>
-    <div class="er-sum"><div><small>今月のコイン</small><b>${coinFmt(r.month_coins || 0)}<small>コイン</small></b></div><div><small>未払いの残高</small><b>${yen(r.unpaid)}</b></div><div><small>報酬の目安</small><b>約${pct(rewardPct(rf.rate_now, r))}</b></div></div>
+    <div class="er-sum"><div><small>今月のコイン</small><b>${coinFmt(r.month_coins || 0)}<small>コイン</small></b></div><div><small>未払いの残高</small><b>${yen(r.unpaid)}</b></div><div><small>${rf.bonus ? "今月の報酬の目安（暫定）" : "報酬の目安"}</small><b>約${rf.pct_now != null ? rf.pct_now + "%" : pct(rewardPct(rf.rate_now, r))}</b></div></div>
     <p class="note2">毎月末に締めて、未払いの残高が${yen(r.min_yen)}以上なら翌月${r.pay_day}日に口座へ振り込みます（振込手数料${yen(r.fee_yen)}は差し引き）。${yen(r.min_yen)}未満は翌月へ繰り越します。</p>
     <section class="sbox"><h4>獲得コイン（日ごと・今月）</h4>${days || `<p class="note2">今月はまだギフトが届いていません</p>`}</section>
     <section class="sbox"><h4>🏦 受け取り口座</h4>${acct}</section>
     <section class="sbox"><h4>🤝 紹介</h4>
-      <p class="note2">紹介リンクからVTuberが本人登録すると、紹介した人数として記録されます（還元率は変わりません）。</p>
+      ${(() => { const b = rf.bonus; if (!b) return `<p class="note2">紹介リンクからVTuberがVtuber登録すると、紹介した人数として記録されます。</p>`;
+        const inv = b.invites || 0, left = Math.max(0, 10 - inv), cd = b.code_on && b.code_until ? Math.max(0, Math.ceil((Date.parse(b.code_until) - Date.now()) / 864e5)) : 0;
+        return `<div class="er-bonus"><p>ベース <b>約${rf.pct_base}%</b>${b.total_pts > 0 ? ` ＋ 紹介ボーナス <b>+${Math.round(b.total_pts * 100)}%</b>` : ""} ＝ 今月の暫定 <b>約${rf.pct_now}%</b></p>
+          <ul><li>今月紹介した人：<b>${inv}人</b>（1人で+1%・上限+10%）${left ? `　あと1人で +1%` : "　上限に届きました"}</li>
+          <li>${inv >= 10 ? "🎉 今月10人紹介：+5%" : `今月あと${left}人で、さらに +5%`}（紹介コードの+5%とは重なりません）</li>
+          <li>${b.code_on ? `紹介コードのボーナス +5%：あと${cd}日` : "紹介コードのボーナス：なし"}</li></ul>
+          <p class="note2">ボーナスは合計+15%まで・報酬の目安は100%まで。紹介した人数は毎月1日にリセットされます。その月の最後に決まった割合を、その月に届いたギフト全部に当てます（月の途中の数字は暫定）。紹介した人がVtuber登録を終えたら1人と数えます。自分の別チャンネルや同じ受け取り口座は数えません。%は獲得コインの額面に対する割合です。</p></div>`; })()}
       <div class="er-ref"><span>紹介コード</span><b>${esc(rf.code || "—")}</b>${link ? `<button class="sbtn gray" data-ecopy="${esc(link)}">紹介リンクをコピー</button>` : ""}</div>
-      <p class="note2">紹介した人数：${rf.referred_total || 0}人</p>
+      <p class="note2">これまでに紹介した人数：${rf.referred_total || 0}人</p>
       ${!rf.referred_by && rf.can_enter ? `<div class="er-in"><b>紹介してくれた人のコード</b><div class="er-inrow"><input id="erCode" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="16" placeholder="例：AB12CD34"><button class="sbtn" data-erclaim>登録する</button></div><p class="note2">${rf.enter_until ? `${new Date(rf.enter_until).getMonth() + 1}月${new Date(rf.enter_until).getDate()}日まで` : "本人登録から30日以内"}に入力できます（1回だけ・あとから変更はできません）。</p></div>` : ""}</section>
     <section class="sbox"><h4>📤 払い出しの履歴</h4>${pays || `<p class="note2">まだありません</p>`}</section>
     <section class="sbox"><h4>🧾 明細</h4><div class="er-head"><span>日時</span><span>ギフト</span><span>金額</span><span>還元率</span><span>取り分</span><span>状態</span></div>${items || `<p class="note2">まだギフトは届いていません</p>`}</section></div>`);
