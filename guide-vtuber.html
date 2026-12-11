@@ -16,6 +16,7 @@
 <body>
 <div class="wrap">
 <header class="top">
+  <a class="hback" href="./" onclick="if(history.length>1&&document.referrer.indexOf(location.host)>=0){history.back();return false}">‹ 戻る</a>
   <a href="./"><img src="logo.png" alt="Vぶい"></a>
   <a class="app" href="./?tab=my">マイページへ</a>
 </header>
@@ -82,7 +83,12 @@
 <section class="guide" id="trouble">
   <h2>困ったとき</h2>
   <div class="faq">
-    <details><summary>「このアプリはGoogleで確認されていません」と出る</summary><p>いまGoogleの審査中のため表示されます。「詳細」→「Vぶい（安全ではないページ）に移動」で進んでください。審査が終わると出なくなります。</p></details>
+    <details id="t-fx"><summary>ギフトの演出が配信画面に出ない</summary><p>OBSの「ソース」の並び順を確認してください。<b>Vぶいのソースを、いちばん上</b>に置きます（下にあると、立ち絵や背景の裏に隠れて見えません）。ソース一覧でVぶいを選んで、上向きの矢印か、ドラッグでいちばん上に動かしてください。</p></details>
+    <details id="t-embed"><summary>Vぶいに配信が出ない・「YouTubeで見る」になる</summary><p>YouTubeの「埋め込み」がオフになっていると、Vぶいの中で配信を再生できません。YouTube Studio →「コンテンツ」→ 配信の「詳細」→ いちばん下の「すべて表示」→「ライセンス」の<b>「埋め込みを許可」</b>にチェックを入れて保存してください。配信のたびに設定が引き継がれるよう、「アップロード動画のデフォルト設定」でもオンにしておくと安心です。</p></details>
+    <details id="t-onecomme"><summary>わんコメにVぶいのコメントが出ない</summary><p>わんコメ側で、その日の配信（YouTube）の枠をつないでおく必要があります。わんコメの「枠」に、配信のURL（https://www.youtube.com/watch?v=… の形）を追加してください。あわせて、わんコメの設定 →「許可するホスト」に <b>vvbuibui.com</b> が入っているか確認してください（ここには配信のURLは入れません）。</p></details>
+    <details id="t-lag"><summary>ギフトの一覧・ランキングの反映が遅い</summary><p>ギフトの演出は届いてすぐ出ますが、ギフトの一覧やランキングの数字は、<b>20〜30秒ほど遅れて</b>反映されることがあります。故障ではないので、少し待ってから確認してください。</p></details>
+    <details id="t-push"><summary>救援（SOS）の通知が届かない</summary><p>スマホへの通知は、Vぶいを<b>ホーム画面に追加</b>して、そこから開いたVぶいで「通知をオンにする」を押すと届きます。<br>・iPhone：Safariで開いて「共有」→「ホーム画面に追加」（<a href="https://support.apple.com/ja-jp/guide/iphone/iph42ab2f3a7/ios" target="_blank" rel="noopener">Appleの説明</a>）<br>・Android：Chromeのメニュー（︙）→「ホーム画面に追加」（<a href="https://support.google.com/chrome/answer/9658361?hl=ja&co=GENIE.Platform%3DAndroid" target="_blank" rel="noopener">Googleの説明</a>）</p></details>
+    <details id="t-obs"><summary>OBSとつながらない・「接続できません」と出る</summary><p>①OBSを最新版にする ②OBSの「ツール」→「WebSocketサーバー設定」で「WebSocketサーバーを有効にする」にチェック ③Vぶいの設定画面の「自動で追加」をもう一度押す（押したあと、OBSに「Vぶい」のソースが増えるまで数秒待ってください）。それでもだめなときは、設定画面のURLをコピーして、OBSの「ソース」→「＋」→「ブラウザ」に手で貼り付けてください。</p></details>
     <details><summary>「YouTubeチャンネルがありませんでした」と出る</summary><p>ログインしたGoogleアカウントに、YouTubeチャンネルがありません。配信しているチャンネルのアカウントでログインし直してください。ブランドアカウントの場合は、Googleの画面でチャンネルを選ぶ画面が出るので、そこで選んでください。</p></details>
     <details><summary>「YouTubeの表示を許可してもらえなかった」と出る</summary><p>Googleの画面で「YouTube アカウントの表示」のチェックが外れていました。もう一度「本人登録」を押して、チェックを入れたまま進んでください。</p></details>
     <details><summary>Googleの画面で「500 エラー」が出る</summary><p>Google側の一時的なエラーです。数分おいてから、もう一度お試しください。ブラウザのシークレットウィンドウで試すとうまくいくことがあります。</p></details>
@@ -152,6 +158,7 @@
   <a href="reward.html">配信者の報酬について</a>
 </footer>
 </div>
+<div class="joinbar"><a class="b bb" href="./" onclick="if(history.length>1&&document.referrer.indexOf(location.host)>=0){history.back();return false}">‹ 戻る</a><a class="j" href="./?tab=my">マイページを開く</a></div>
 <script>
 (function(){var emb=window.parent!==window;if(emb)document.documentElement.classList.add("emb");
 document.addEventListener("click",function(e){var a=e.target.closest("a[href]");if(!a||!emb)return;var h=a.getAttribute("href");var m=h.match(/^\.\/\?go=(listener|vtuber)/);
@@ -160,5 +167,6 @@ if(h==="./"||h.indexOf("./?")===0){e.preventDefault();parent.postMessage({vbui:"
 if(/^(for-|guide-|privacy|terms)/.test(h)){return}
 },true);})();
 </script>
+<script>(function(){var d=location.hash&&document.querySelector(location.hash);if(d&&d.tagName==="DETAILS"){d.open=true;setTimeout(function(){d.scrollIntoView({block:"start"})},50)}})();</script>
 </body>
 </html>

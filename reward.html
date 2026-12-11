@@ -39,6 +39,7 @@
 <body>
 <div class="wrap">
 <header class="top">
+  <a class="hback" href="./" onclick="if(history.length>1&&document.referrer.indexOf(location.host)>=0){history.back();return false}">‹ 戻る</a>
   <a href="./"><img src="logo.png" alt="Vぶい"></a>
   <a class="app" href="./">サイトを見る</a>
 </header>
@@ -105,7 +106,7 @@
   <span>お問い合わせ：sinjin.vtuber.lab@gmail.com</span>
 </footer>
 </div>
-<div class="joinbar"><a class="b" href="./" onclick="if(history.length>1&&document.referrer.indexOf(location.host)>=0){history.back();return false}">‹ 戻る</a><a class="j" href="./?go=vtuber">無料で本人登録する</a></div>
+<div class="joinbar"><a class="b" href="./" onclick="if(history.length>1&&document.referrer.indexOf(location.host)>=0){history.back();return false}">‹ 戻る</a><a class="j" href="./?go=vtuber">無料でVtuber登録する</a></div>
 <script>
 (function(){var emb=window.parent!==window;if(emb)document.documentElement.classList.add("emb");
 document.addEventListener("click",function(e){var a=e.target.closest("a[href]");if(!a||!emb)return;var h=a.getAttribute("href");var m=h.match(/^\.\/\?go=(listener|vtuber)/);
