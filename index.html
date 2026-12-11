@@ -1155,7 +1155,7 @@ async function oshiToggle(id) {
     const { error } = await AUTH.from("oshi").insert(row);
     if (error) return toast("うまくいきませんでした。もう一度お試しください");
     favs.add(id); KOSAN[id] = { since: row.since, subs: row.subs_at, day: row.day_at, visits: [], rescues: [] };
-    toast(`🏅 推しリストに入れました！ 応援の記録${row.subs_at != null ? `「登録者${row.subs_at.toLocaleString("ja-JP")}人の頃から」` : ""}をゲット`);
+    toast("🏅 推しリストに入れました！ 今日から応援の記録が付きます");
   }
   oshiRefreshUI(id);
 }
@@ -1187,7 +1187,8 @@ function kosanMark(cid, { streamId = null, rescueId = null } = {}) {
   clearTimeout(kosanSaveT[cid]);
   kosanSaveT[cid] = setTimeout(() => AUTH.from("oshi").update({ visits: k.visits, rescues: k.rescues }).eq("channel_id", cid).then(() => {}), 500);
 }
-function kosanTitle(k) { return k.subs != null ? `登録者${k.subs.toLocaleString("ja-JP")}人の頃から` : k.day ? `デビュー${k.day}日目から` : `${jst(k.since, { year: "numeric", month: "numeric", day: "numeric" })}から`; }
+// 「登録者○人の頃から」はやめた（アカウントを2つ持つと数字が食い違うため・2026-12-11）。推しにした日だけ出す
+function kosanTitle(k) { return `${jst(k.since, { year: "numeric", month: "numeric", day: "numeric" })}から`; }
 function kosanShareUrl(c, k) {
   const text = `「${c.title}」を${kosanTitle(k)}応援してます！${k.rescues.length ? `🆘救援${k.rescues.length}回` : ""}\n#Vぶい #新人VTuber`;
   const url = `https://vvbuibui.com/?c=${encodeURIComponent(c.id)}`;
@@ -1637,10 +1638,29 @@ async function loadGiftMonth() {
   try { const r = await fetch(`${SB_URL}/rest/v1/rpc/gift_month_rank`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" }, body: "{}" }); const d = await r.json(); GIFTM = new Map((Array.isArray(d) ? d : []).map((x) => [x.channel_id, Number(x.coins)])); giftmAt = Date.now(); }
   catch { GIFTM = GIFTM || new Map(); }
 }
+// 名鑑の検索：ひらがな・カタカナ・全角半角・大文字小文字を区別しない。かなで打ったときはローマ字にもして、@ハンドルや英字の名前にも当てる（2026-12-11 テストの声）
+const qNorm = (v) => String(v || "").normalize("NFKC").toLowerCase().replace(/[\u30a1-\u30f6]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60)).replace(/\s+/g, " ");
+const KR = { きゃ:"kya",きゅ:"kyu",きょ:"kyo",しゃ:"sha",しゅ:"shu",しょ:"sho",ちゃ:"cha",ちゅ:"chu",ちょ:"cho",にゃ:"nya",にゅ:"nyu",にょ:"nyo",ひゃ:"hya",ひゅ:"hyu",ひょ:"hyo",みゃ:"mya",みゅ:"myu",みょ:"myo",りゃ:"rya",りゅ:"ryu",りょ:"ryo",ぎゃ:"gya",ぎゅ:"gyu",ぎょ:"gyo",じゃ:"ja",じゅ:"ju",じょ:"jo",びゃ:"bya",びゅ:"byu",びょ:"byo",ぴゃ:"pya",ぴゅ:"pyu",ぴょ:"pyo",
+  あ:"a",い:"i",う:"u",え:"e",お:"o",か:"ka",き:"ki",く:"ku",け:"ke",こ:"ko",さ:"sa",し:"shi",す:"su",せ:"se",そ:"so",た:"ta",ち:"chi",つ:"tsu",て:"te",と:"to",な:"na",に:"ni",ぬ:"nu",ね:"ne",の:"no",は:"ha",ひ:"hi",ふ:"fu",へ:"he",ほ:"ho",ま:"ma",み:"mi",む:"mu",め:"me",も:"mo",や:"ya",ゆ:"yu",よ:"yo",ら:"ra",り:"ri",る:"ru",れ:"re",ろ:"ro",わ:"wa",を:"wo",ん:"n",
+  が:"ga",ぎ:"gi",ぐ:"gu",げ:"ge",ご:"go",ざ:"za",じ:"ji",ず:"zu",ぜ:"ze",ぞ:"zo",だ:"da",ぢ:"ji",づ:"zu",で:"de",ど:"do",ば:"ba",び:"bi",ぶ:"bu",べ:"be",ぼ:"bo",ぱ:"pa",ぴ:"pi",ぷ:"pu",ぺ:"pe",ぽ:"po",ぁ:"a",ぃ:"i",ぅ:"u",ぇ:"e",ぉ:"o",ゃ:"ya",ゅ:"yu",ょ:"yo",ゔ:"vu" };
+function kanaRoma(q) {
+  if (!/^[\u3041-\u3096ー\s]+$/.test(q || "")) return "";
+  let out = "", dbl = false;
+  for (let i = 0; i < q.length; i++) {
+    const two = KR[q.slice(i, i + 2)], one = KR[q[i]];
+    if (q[i] === "っ") { dbl = true; continue; }
+    if (q[i] === "ー") { out += out.slice(-1); continue; }
+    let r = two || one || ""; if (two) i++;
+    if (dbl && r) { r = r[0] + r; dbl = false; }
+    out += r;
+  }
+  return out.replace(/\s/g, "");
+}
 function renderDir() {
   $("#sortChips").innerHTML = SORTS.map(([k, l]) => `<button class="chip" data-sort="${k}" aria-pressed="${sortMode === k}">${l}</button>`).join("");
-  const q = $("#q").value.trim().toLowerCase();
-  let list = CH.filter((c) => !q || (c.title || "").toLowerCase().includes(q) || (c.handle || "").toLowerCase().includes(q));
+  const q = qNorm($("#q").value.trim()), qr = kanaRoma(q);
+  let list = CH.filter((c) => { if (!q) return true; const t = qNorm((c.custom_title || "") + " " + (c.title || "")), h = qNorm(c.handle || "");
+    return t.includes(q) || h.includes(q) || (qr.length >= 2 && (h.replace(/[^a-z0-9]/g, "").includes(qr) || t.replace(/[^a-z0-9]/g, "").includes(qr))); });
   const by = {
     new: (a, b) => Date.parse(debutBase(b) || 0) - Date.parse(debutBase(a) || 0),
     time: (a, b) => b.total_stream_sec - a.total_stream_sec,
@@ -1802,7 +1822,13 @@ function navBadge() {
 async function refreshMine() {
   if (!SESSION) { MINE = []; return; }
   const r = await ownerApi({ action: "mine" });
-  MINE = r.mine || []; SOS_TODAY = r.sos_today || []; collabPending = r.collab_pending || 0;
+  if (!r || !Array.isArray(r.mine)) return;   // 通信に失敗したときは、前の状態のまま（空にしない）
+  MINE = r.mine; collabPending = r.collab_pending || 0;
+  // 今日使った救援：サーバーの記録に、この端末で覚えている分も足す（入り直しても「また押せる」ように見えないように・2026-12-11）
+  const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), mem = store.get("sosToday", null);
+  const local = mem && mem.d === day ? mem.list || [] : [];
+  SOS_TODAY = [...(r.sos_today || []), ...local.filter((x) => !(r.sos_today || []).some((y) => y.channel_id === x.channel_id))];
+  store.set("sosToday", { d: day, list: SOS_TODAY.map((x) => ({ channel_id: x.channel_id, expires_at: x.expires_at })) });
   MINE.forEach((m) => { const c = byId.get(m.id); if (c) Object.assign(c, { registered: m.registered, collab_open: m.collab_open, collab_genres: m.collab_genres, x_handle: m.x_handle }); });
   navBadge();
 }
@@ -1844,7 +1870,7 @@ function vtuberLogin() {
 
 /* 登録の案内シート（リスナー／VTuberを選ぶ → それぞれの説明 → 登録） */
 const JOIN_FEAT = {
-  listener: ["推しリストと★最推し（3人まで）", "応援の記録「登録者○人の頃から」が残る・𝕏でシェア", "推しの救援要請をスマホに通知"],
+  listener: ["推しリストと★最推し（3人まで）", "応援の記録が残る・𝕏でシェア", "推しの救援要請をスマホに通知"],
   vtuber: ["🎁 ギフトが届く・獲得ギフトの約7割が報酬に（登録者1,000人超えで約8.5割）", "本人登録バッジ・配信中の一覧でいちばん上に", "人が少ない時に🆘救援を呼べる（1日1回）", "同期とコラボ申請・同期ランキング"],
 };
 function joinPick(feature, inline) {
@@ -1876,6 +1902,7 @@ let joinFeature = null;
 function overlay(id, html) {
   let el = document.getElementById(id);
   if (!el) { el = document.createElement("div"); el.id = id; el.className = "ov"; document.body.appendChild(el); el.addEventListener("click", (e) => { if (e.target === el && id !== "nick") closeOv(id); }); }
+  if (el !== document.body.lastElementChild) document.body.appendChild(el);   // あとから開いたものをいちばん上に（口座登録から戻った後「収益を見る」が設定の裏に開いていた）
   el.innerHTML = `<div class="ovp">${html}</div>`; el.hidden = false; requestAnimationFrame(() => el.classList.add("on"));
 }
 function closeOv(id) { const el = document.getElementById(id); if (!el) return; el.classList.remove("on"); setTimeout(() => { el.hidden = true; }, 200); }
@@ -3015,7 +3042,9 @@ async function openEarn(ch, refresh) {
   if (!SESSION) return;
   overlay("earn", `<div class="jn"><button class="jx" data-ex aria-label="閉じる">×</button><p class="gp-load">読み込み中…</p></div>`);
   if (refresh) await earnApi({ action: "connect_refresh", channel_id: ch }).catch(() => {});
-  const r = await earnApi({ action: "earnings", channel_id: ch }).catch(() => ({}));
+  let r = await earnApi({ action: "earnings", channel_id: ch }).catch(() => ({}));
+  // 口座登録の途中・Stripeの確認中なら、開くたびにStripeに最新の状態を聞き直す
+  if (r.ok && !refresh && r.account && !r.account.payouts_enabled) { await earnApi({ action: "connect_refresh", channel_id: ch }).catch(() => {}); r = await earnApi({ action: "earnings", channel_id: ch }).catch(() => r); }
   if (!r.ok) return overlay("earn", `<div class="jn"><button class="jx" data-ex aria-label="閉じる">×</button><p>収益を読み込めませんでした。</p></div>`);
   EARN = r; earnRender();
 }
@@ -3051,7 +3080,8 @@ document.addEventListener("click", async (e) => {
   if ("ex" in t.dataset) return closeOv("earn");
   if ("eacct" in t.dataset) {
     t.disabled = true; const r = await earnApi({ action: "connect_onboard", channel_id: EARN?.channel?.id }).catch(() => ({}));
-    if (r.url) location.href = r.url; else { toast(r.error === "stripe_not_ready" ? "口座の登録はただいま準備中です" : "口座登録のページを開けませんでした"); t.disabled = false; }
+    // 口座登録は別の画面（新しいタブ）で開く。Vぶいに戻ってきたら状態を取り直す
+    if (r.url) { const w = window.open(r.url, "_blank"); if (!w) location.href = r.url; else { try { w.opener = null; } catch {} t.disabled = false; const ch = EARN?.channel?.id; addEventListener("focus", () => { if (ch && document.getElementById("earn")?.hidden === false) openEarn(ch, true); }, { once: true }); } } else { toast(r.error === "stripe_not_ready" ? "口座の登録はただいま準備中です" : "口座登録のページを開けませんでした"); t.disabled = false; }
     return;
   }
   // 紹介してくれた人のコードを手で入れる（本人登録から30日以内・1回だけ）
@@ -3155,7 +3185,7 @@ function kosanList() {
   const res = ids.reduce((n, id) => n + KOSAN[id].rescues.length, 0);
   return `<div class="sec-h">応援の記録<span>${ids.length}人${res ? `・🆘救援${res}回` : ""}</span></div>` + (ids.length
     ? `<div class="ksl">${ids.map((id) => { const c = byId.get(id), k = KOSAN[id]; return `<div class="ks"><div class="krow"><button class="av" data-open="${esc(id)}">${img(c.thumbnail_url, c)}</button><div style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${tops.has(id) ? "★ " : ""}${esc(c.title)}</b><span>${kosanTitle(k)}の古参・配信に${k.visits.length}回${k.rescues.length ? `・🆘${k.rescues.length}回` : ""}</span></div></div><a class="shr" href="${kosanShareUrl(c, k)}" target="_blank" rel="noopener">𝕏 シェア</a></div>`; }).join("")}</div>`
-    : `<div class="empty" style="padding:20px 8px"><strong>まだ応援の記録はありません</strong>気になった子のカードで「推しリスト登録」を押すと、その時の登録者数で「登録者○人の頃から」の証が残ります。</div>`);
+    : `<div class="empty" style="padding:20px 8px"><strong>まだ応援の記録はありません</strong>気になった子のカードで「推しリスト登録」を押すと、その日から応援の記録が残ります。</div>`);
 }
 const footLinks = `<p class="note"><a href="for-listener.html">Vぶいの楽しみ方</a>　<a href="for-vtuber.html">VTuberのかたへ</a>　<a href="reward.html">配信者の報酬について</a>　<a href="guide-vtuber.html">使い方ガイド</a><br><a href="privacy.html">プライバシーポリシー</a>　<a href="terms.html">利用規約</a>　<a href="tokushoho.html">特定商取引法にもとづく表記</a>　<a href="https://x.com/vv__buibui" target="_blank" rel="noopener">お問い合わせ（公式X）</a></p>`;
 function renderMy() {
@@ -3231,6 +3261,8 @@ document.addEventListener("click", async (e) => {
     b.disabled = true; b.textContent = "呼んでいます…";
     const r = await ownerApi({ action: "sos", channel_id: w.dataset.mine, message: w.querySelector('[data-own="sosmsg"]')?.value || "" });
     ownMsg = r.ok ? `🆘 救援を呼びました！ ホームのいちばん上に10分間表示されます${r.push?.sent ? `（${r.push.sent}人に通知しました）` : ""}` : r.error === "used_today" ? "今日の救援はもう使いました" : r.error === "not_live" ? "配信中だけ使えます。配信が始まってから数分待ってお試しください" : "うまくいきませんでした";
+    if (r.ok || r.error === "used_today") { const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), mem = store.get("sosToday", null), list = mem && mem.d === day ? mem.list || [] : [];
+      list.push({ channel_id: w.dataset.mine, expires_at: r.rescue?.expires_at || new Date().toISOString() }); store.set("sosToday", { d: day, list }); }
     await loadRescue(); await refreshMine(); return renderMy();
   }
   if (k === "unreg") {
