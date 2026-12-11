@@ -25,6 +25,23 @@
 .mini .art .stk{position:absolute;left:6px;top:24px;font-family:var(--f-num);font-size:11px;background:rgba(0,0,0,.6)}
 .mini .art .stk.t5{background:linear-gradient(90deg,#ffd25e,#ff7ab8)}
 .er-bonus{background:var(--chip);border-radius:12px;padding:10px 12px;margin:6px 0;font-size:13px}.er-bonus p{margin:0 0 6px}.er-bonus ul{margin:0 0 6px;padding-left:18px;line-height:1.7}
+.bs-mon{margin:14px 0 6px;font-size:15px;font-weight:800;font-family:var(--f-num)}
+.bs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:10px}
+.bs{position:relative;aspect-ratio:1;border:0;background:none;padding:0;cursor:pointer}
+.bs:not(.on){filter:grayscale(1);opacity:.35}
+.bs-img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.15))}
+.bs-tmp{width:100%;height:100%;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff;border:4px double #ff5fa8;box-shadow:0 2px 6px rgba(0,0,0,.12);color:#ff5fa8}
+.bs-tmp i{font-style:normal;font-size:30px;line-height:1.1}
+.bs-tmp small{font-size:9px;font-weight:800;max-width:84%;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bs-tmp.w-vtuber{border-color:#8b6cff;color:#8b6cff}.bs-tmp.w-special{border-color:#e9b949;color:#b9831a}
+.bs.sel::after{content:"";position:absolute;inset:-3px;border-radius:50%;box-shadow:0 0 0 2.5px #ff5fa8}
+.bs em{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);font-style:normal;font-size:9.5px;font-weight:800;color:#fff;background:#ff5fa8;border-radius:999px;padding:1px 6px;white-space:nowrap}
+.bdgv{text-align:center}
+.bv-big{width:min(64vw,260px);aspect-ratio:1;margin:8px auto 10px}
+.bv-big.off{filter:grayscale(1);opacity:.4}
+.bv-big .bs-tmp i{font-size:96px}.bv-big .bs-tmp small{font-size:16px}
+.bv-nm{display:block;font-size:20px;margin-bottom:4px}
+.bv-ds{margin:0 0 6px;color:var(--muted)}
 </style>
 <title>Vぶい（Vブイ・VV）｜新人VTuberを見つける場所</title>
 <link rel="canonical" href="https://vvbuibui.com/">
@@ -3225,6 +3242,7 @@ async function badgeLoad() {
     const [d, m, st] = await Promise.all([BDG.defs ? { data: BDG.defs } : AUTH.from("badge_defs").select("*").order("sort"), AUTH.rpc("badges_refresh"), AUTH.rpc("my_streaks")]);
     if (d.error || m.error) throw 0;
     BDG.defs = d.data || []; BDG.mine = new Set((m.data || []).map((x) => (typeof x === "string" ? x : x.badges_refresh)));
+    const { data: ub } = await AUTH.from("user_badges").select("badge,earned_at"); BDG.when = Object.fromEntries((ub || []).map((x) => [x.badge, x.earned_at]));
     BDG.streak = Object.fromEntries((st.data || []).map((x) => [x.channel_id, x.streak]));
     const { data: p } = await AUTH.from("profiles").select("badge_pick").maybeSingle(); if (PROFILE) PROFILE.badge_pick = p?.badge_pick || [];
     BDG.fail = false;
@@ -3233,6 +3251,10 @@ async function badgeLoad() {
   const box = $("#bdgBox"); if (box) box.outerHTML = badgeBox(BDG.role);
   document.querySelectorAll("#my .mini[data-cid]").forEach((b) => { const n = BDG.streak[b.dataset.cid]; const art = b.querySelector(".art"); if (art && n >= 2 && !art.querySelector(".stk")) art.insertAdjacentHTML("beforeend", `<span class="stk t${stkTier(n)}">🔥${n}</span>`); });
 }
+// バッジは「スタンプ帳」のように：もらった月ごとに丸いスタンプを並べ、押すと大きく出る（2026-12-11 田岸さん・エキタグのような見せ方）
+//   絵は badge_defs.image_url（ふわさんにデザインをお願い中）。絵が届くまでは仮のスタンプ（絵文字）
+const bStamp = (d, on) => d.image_url ? `<img class="bs-img" src="${esc(d.image_url)}" alt="${esc(d.name)}" loading="lazy">`
+  : `<span class="bs-tmp w-${esc(d.who)}"><i>${esc(d.icon)}</i><small>${esc(d.name)}</small></span>`;
 function badgeBox(role) {
   BDG.role = role;
   if (!SESSION || !PROFILE) return "";
@@ -3240,13 +3262,26 @@ function badgeBox(role) {
   if (!BDG.defs) return `<div id="bdgBox" class="bdgs">${BDG.fail ? "" : `<div class="sec-h">バッジ</div><p class="note2">読み込み中…</p>`}</div>`;
   const pick = (PROFILE.badge_pick || []).filter((x) => BDG.mine.has(x));
   const list = BDG.defs.filter((d) => d.who === role || (d.who === "special" && BDG.mine.has(d.id)));
-  const got = list.filter((d) => BDG.mine.has(d.id)).length;
-  const icons = pick.map((x) => BDG.defs.find((d) => d.id === x)?.icon || "").join("");
-  return `<div id="bdgBox" class="bdgs"><div class="sec-h">バッジ<span>${got}/${list.length}こ・名前の前に出す ${pick.length}/3</span></div>
-    <p class="note2">もらったバッジを押すと、コメントの名前の前に出せます（3つまで）。同じ子の配信に続けて来ると🔥の数字が増えます。<br>コメントでの見え方：<b>${nickHtml(`${icons}🔥3 `)}${esc(PROFILE.nickname || "")}</b></p>
-    <div class="bdg-grid">${list.map((d) => { const on = BDG.mine.has(d.id), sel = pick.includes(d.id);
-      return `<button class="bdg-it${on ? " on" : ""}${sel ? " sel" : ""}" data-bpick="${esc(d.id)}" ${on ? "" : 'aria-disabled="true"'}><span class="bi">${esc(d.icon)}</span><b>${esc(d.name)}</b><small>${esc(d.descr)}</small>${sel ? `<em>表示中</em>` : ""}</button>`; }).join("")}</div></div>`;
+  const got = list.filter((d) => BDG.mine.has(d.id)), yet = list.filter((d) => !BDG.mine.has(d.id));
+  const W = BDG.when || {}, months = new Map();
+  got.sort((a, b) => Date.parse(W[b.id] || 0) - Date.parse(W[a.id] || 0)).forEach((d) => { const t = new Date(W[d.id] || Date.now()), k = `${t.getFullYear()}年${t.getMonth() + 1}月`; if (!months.has(k)) months.set(k, []); months.get(k).push(d); });
+  const cell = (d, on) => `<button class="bs${on ? " on" : ""}${pick.includes(d.id) ? " sel" : ""}" data-bopen="${esc(d.id)}" aria-label="${esc(d.name)}">${bStamp(d, on)}${pick.includes(d.id) ? "<em>表示中</em>" : ""}</button>`;
+  return `<div id="bdgBox" class="bdgs"><div class="sec-h">バッジ<span>${got.length}/${list.length}こ・名前の前に出す ${pick.length}/3</span></div>
+    ${[...months].map(([k, arr]) => `<h5 class="bs-mon">${k}</h5><div class="bs-grid">${arr.map((d) => cell(d, true)).join("")}</div>`).join("") || `<p class="note2">まだバッジはありません。下のミッションをクリアすると、ここに集まります。</p>`}
+    ${yet.length ? `<h5 class="bs-mon">まだのバッジ</h5><div class="bs-grid">${yet.map((d) => cell(d, false)).join("")}</div>` : ""}</div>`;
 }
+// スタンプを押したら大きく出す。もらったバッジは、ここで名前の前に出す／外す
+function badgeOpen(id) {
+  const d = (BDG.defs || []).find((x) => x.id === id); if (!d) return;
+  const on = BDG.mine.has(id), sel = (PROFILE?.badge_pick || []).includes(id), w = BDG.when?.[id];
+  overlay("bdgv", `<div class="jn bdgv"><button class="jx" data-bclose aria-label="閉じる">×</button>
+    <div class="bv-big${on ? "" : " off"}">${bStamp(d, on)}</div><b class="bv-nm">${esc(d.name)}</b><p class="bv-ds">${esc(d.descr)}</p>
+    ${on ? `<p class="note2">${w ? `${new Date(w).toLocaleDateString("ja-JP")}にゲット` : ""}</p><button class="gbtn" data-bpick="${esc(id)}">${sel ? "名前の前から外す" : "名前の前に出す（3つまで）"}</button>` : `<p class="note2">まだもらっていません</p>`}</div>`);
+}
+document.addEventListener("click", (e) => {
+  const o = e.target.closest("[data-bopen]"); if (o) return badgeOpen(o.dataset.bopen);
+  if (e.target.closest("[data-bclose]")) closeOv("bdgv");
+});
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-bpick]"); if (!b || !PROFILE) return;
   const id = b.dataset.bpick; if (!BDG.mine.has(id)) return toast("まだもらっていないバッジです");
@@ -3255,7 +3290,9 @@ document.addEventListener("click", async (e) => {
   const { error } = await AUTH.from("profiles").update({ badge_pick: pick }).eq("user_id", SESSION.user.id);
   if (error) return toast("変えられませんでした");
   PROFILE.badge_pick = pick; const box = $("#bdgBox"); if (box) box.outerHTML = badgeBox(BDG.role);
+  closeOv("bdgv"); toast(pick.includes(id) ? "名前の前に出します" : "名前の前から外しました");
 });
+
 function renderMy() {
   const el = $("#my"); if (!el) return;
   const total = CH.length, got = CH.filter((c) => seen.has(c.id)).length, pct = total ? Math.round(got / total * 100) : 0;
