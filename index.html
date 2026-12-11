@@ -8,7 +8,8 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Vぶい">
 <link rel="icon" href="icon-192.png">
-<style>html{-webkit-text-size-adjust:100%}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
+<style>html{-webkit-text-size-adjust:100%}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}.jpick .jc{padding:22px 18px}.jpick .jc .ji{font-size:34px}.jpick .jc .jt b{font-size:20px}
+</style>
 <title>Vぶい（Vブイ・VV）｜新人VTuberを見つける場所</title>
 <link rel="canonical" href="https://vvbuibui.com/">
 <meta property="og:site_name" content="Vぶい">
@@ -1847,11 +1848,11 @@ const JOIN_FEAT = {
   vtuber: ["🎁 ギフトが届く・獲得ギフトの約7割が報酬に（登録者1,000人超えで約8.5割）", "本人登録バッジ・配信中の一覧でいちばん上に", "人が少ない時に🆘救援を呼べる（1日1回）", "同期とコラボ申請・同期ランキング"],
 };
 function joinPick(feature, inline) {
-  return `<div class="jn">
+  return `<div class="jn jpick">
     ${inline ? "" : `<button class="jx" data-join="close" aria-label="閉じる">×</button>`}
     <div class="jh">${feature ? `<span class="jk">🔒 ${esc(feature)}は登録すると使えます</span>` : `<span class="jk">Vぶいに登録しよう</span>`}<b>どちらで登録しますか？</b><span class="jf">基本利用は<b>無料</b>です。Googleのアカウントで1分で登録できます</span></div>
-    <button class="jc" data-join="listener"><span class="ji">🎧</span><span class="jt"><b>リスナーで登録</b>${JOIN_FEAT.listener.map((x) => `<span>✓ ${x}</span>`).join("")}</span><span class="ja">›</span></button>
-    <button class="jc v" data-join="vtuber"><span class="ji">🎙</span><span class="jt"><b>VTuberで登録</b>${JOIN_FEAT.vtuber.map((x) => `<span>✓ ${x}</span>`).join("")}</span><span class="ja">›</span></button>
+    <button class="jc" data-join="listener"><span class="ji">🎧</span><span class="jt"><b>リスナーで登録</b></span><span class="ja">›</span></button>
+    <button class="jc v" data-join="vtuber"><span class="ji">🎙</span><span class="jt"><b>VTuberで登録</b></span><span class="ja">›</span></button>
     <div class="jlogin">すでに登録している方は<button class="lnk2" data-join="login">こちらからログイン</button></div>
   </div>`;
 }
@@ -2108,11 +2109,11 @@ function settingsHTML() {
   const vt = setAsVtuber();
   const chs = MINE.map((m) => channelSettings(m) + obsBlock(m) + earnBlock(m) + closetBlock(m)).join("");
   const addCh = `<button class="sbox addch" data-own="login">＋ 別のチャンネルも本人登録する<small>Googleの画面で、登録したいチャンネルを選んでください</small></button>`;
-  const beVt = `<button class="sbox addch" data-own="login">🎙 VTuberとして本人登録する<small>YouTubeで本人確認すると、救援やコラボ申請が使えます</small></button>`;
+  const beVt = `<button class="sbox addch" data-own="login">🎙 VTuberとして配信を始めた方へ<small>YouTubeのアカウントでVtuber登録すると、ギフト・SOS・コラボ申請が使えます。登録が終わると、VTuberのマイページに切り替わります</small></button>`;
   return `<div class="jn"><button class="jx" data-set="close" aria-label="閉じる">×</button>
     <div class="jh"><span class="jk">⚙ 設定</span><b>${vt ? "VTuberの設定" : "リスナーの設定"}</b></div>
     ${setMsg ? `<p class="smsg">${esc(setMsg)}</p>` : ""}
-    ${vt ? chs + addCh + MINE.map(modBlock).join("") + accountSettings() : accountSettings()}
+    ${vt ? chs + addCh + MINE.map(modBlock).join("") + accountSettings() : accountSettings() + (MINE.length ? "" : beVt)}
     <div class="sfoot">${isAdmin() ? `<a href="hq.html">📊 HQ 分析</a>` : ""}<a href="guide-vtuber.html">使い方ガイド</a><a href="reward.html">報酬について</a><a href="privacy.html">プライバシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特商法の表記</a></div>
     <div class="sfoot end"><button data-set="switch">アカウントを切り替える</button><button data-set="logout">ログアウト</button></div></div>`;
 }
@@ -2638,7 +2639,8 @@ document.addEventListener("click", async (e) => {
     if (!OKEYS[ch]) await loadKeys();
     if (isMobileUA) { out.innerHTML = "📱 スマホからはOBSにつなげません。<b>OBSが入っているパソコン</b>でVぶいを開いて、このボタンを押してください。"; return; }
     out.textContent = "OBSにつないでいます…";
-    t.disabled = true;
+    // 押したのが分かるように：ボタンの文字を変えて、結果の欄を画面に出す（2026-12-11 連打されていた）
+    const lab0 = t.innerHTML; t.innerHTML = "⏳ つないでいます…"; t.disabled = true; out.scrollIntoView({ block: "nearest", behavior: "smooth" });
     try {
       let r, tries = 0;
       while (true) {
@@ -2657,8 +2659,9 @@ document.addEventListener("click", async (e) => {
         : m === "auth" ? "🔑 パスワードが違うようです。OBSの「WebSocketサーバー設定」→「接続情報を表示」で確認してください。"
         : m === "connect" || m === "timeout" ? "❌ OBSにつながりませんでした。次を見てください。<br>① OBSは開いていますか？<br>② OBSの「ツール」→「WebSocketサーバー設定」で「有効にする」にチェックを入れて、<b>「適用」</b>を押しましたか？<br>③ Chromeで「許可する」の確認が出た時に「ブロック」を押していませんか？（アドレス欄の左のマーク → 「このデバイス上の他のアプリ…」を「許可」に）<br>④ OBSと同じパソコンで開いていますか？<br>それでもだめな時は、下の「自分で追加する場合」の方法でも設定できます。"
         : "❌ 追加できませんでした（" + esc(m) + "）。下の「自分で追加する場合」の方法でも設定できます。";
+      out.insertAdjacentHTML("beforeend", `<br><a href="guide-vtuber.html#t-obs" style="color:var(--accent);font-weight:700">📖 つながらないときの対処法</a>`);
     }
-    t.disabled = false;
+    t.innerHTML = lab0; t.disabled = false;
   }
 });
 
@@ -3030,7 +3033,7 @@ function earnRender() {
   const pays = (r.payouts || []).map((p) => `<div class="er-row"><span class="er-d">${String(p.period_month).slice(0, 7).replace("-", "年")}月分</span><span class="er-g">取り分 ${yen(p.gross)} − 振込手数料 ${yen(p.fee)}</span><b class="er-s">${yen(p.net)}</b><span class="er-p ${p.status === "paid" ? "paid" : ""}">${stTxt[p.status] || p.status}</span></div>`).join("");
   overlay("earn", `<div class="jn earn"><button class="jx" data-ex aria-label="閉じる">×</button>
     <div class="jh"><span class="jk">💰 収益・払い出し</span><b>${esc(r.channel?.title || "")}</b></div>
-    <div class="er-sum"><div><small>今月のコイン</small><b>${coinFmt(r.month_coins || 0)}<small>コイン</small></b></div><div><small>未払いの残高</small><b>${yen(r.unpaid)}</b></div><div><small>報酬の目安</small><b>約${pct(rewardPct(rf.rate_now, r))}</b><small>還元率${pct(rf.rate_now)}</small></div></div>
+    <div class="er-sum"><div><small>今月のコイン</small><b>${coinFmt(r.month_coins || 0)}<small>コイン</small></b></div><div><small>未払いの残高</small><b>${yen(r.unpaid)}</b></div><div><small>報酬の目安</small><b>約${pct(rewardPct(rf.rate_now, r))}</b></div></div>
     <p class="note2">毎月末に締めて、未払いの残高が${yen(r.min_yen)}以上なら翌月${r.pay_day}日に口座へ振り込みます（振込手数料${yen(r.fee_yen)}は差し引き）。${yen(r.min_yen)}未満は翌月へ繰り越します。</p>
     <section class="sbox"><h4>獲得コイン（日ごと・今月）</h4>${days || `<p class="note2">今月はまだギフトが届いていません</p>`}</section>
     <section class="sbox"><h4>🏦 受け取り口座</h4>${acct}</section>
@@ -3175,7 +3178,7 @@ function renderMy() {
     <div class="sec-h">推しリスト<span>${fav.length}人・★最推し${tops.size}/3</span></div>
     ${fav.length ? `<div class="grid">${fav.map((c) => miniCard(c, false, null, true)).join("")}</div>` : `<div class="empty"><strong>まだ推しがいません</strong>気になった子のカードで「推しリスト登録」を押すと、ここに集まります。</div>`}
     ${stat}
-    ${v === "listener" && !isAdmin() ? `<div class="vtin"><b>🎙 VTuberのかたへ</b><span>YouTubeで本人確認すると、救援やコラボ申請が使えます。</span><button class="shr" data-own="login">本人登録する</button></div>` : ""}`;
+    `;
   const vtuberView = `${ownerBox()}${collabBox()}${partnersBox()}`;
   el.innerHTML = adm + head + seg + (role === "vtuber" ? vtuberView : listenerView) + footLinks;
   navBadge();
