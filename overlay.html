@@ -422,7 +422,8 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     try { const r = await fetch(SB + "/functions/v1/gift", { method: "POST", headers: { apikey: PK, Authorization: "Bearer " + PK, "Content-Type": "application/json" }, body: JSON.stringify({ action: "shown", key: KEY, ...b }) }); if (!r.ok) throw 0; ackTry = 0; }
     catch { if (++ackTry < 20) { ACK.shown.unshift(...b.shown); ACK.dropped.unshift(...b.dropped); } }
   }, 1500);
-  const gLine = (c, g, n) => { try { deliver({ ...c, id: (c.id || "x") + "-" + n }, { cls: "gf", text: `🎁 ${g.name}を贈りました${n > 1 ? ` ×${n}` : ""}` }); } catch {} };
+  // ギフトは右下の札だけで見せる（この画面のコメント欄には書かない）。わんコメを使っている人には、わんコメにだけ1行送る
+  const gLine = (c, g, n) => { try { if (showMode() !== "on") ocSend({ ...c, id: (c.id || "x") + "-" + n }, `🎁 ${g.name}を贈りました${n > 1 ? ` ×${n}` : ""}`); } catch {} };
   function gEl(html, cls, parent) { const el = document.createElement("div"); el.className = cls; el.innerHTML = html; (parent || $("#gfx")).appendChild(el); return el; }
   async function gEnd(els, ms) { await wait(ms); els.forEach((e) => e && e.classList.add("gout")); await wait(600); els.forEach((e) => e && e.remove()); }
   const lvOf = (n) => Math.min(9, Math.floor(n / 100));   // 100コンボごとに札が豪華になる
