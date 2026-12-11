@@ -71,6 +71,19 @@ async function liveStream(ch: string) {
   const { data } = await sb.from("streams").select("id").eq("channel_id", ch).eq("status", "live").limit(1);
   return data?.[0]?.id || null;
 }
+// 配信が終わったかをYouTubeで確かめて、終わっていたら記録する（同じ配信は30秒に1回まで・1回1単位）
+const YT_KEY = Deno.env.get("YOUTUBE_API_KEY") ?? "";
+const END_AT = new Map<string, number>();
+async function endCheck(sid: string) {
+  if (!YT_KEY || Date.now() - (END_AT.get(sid) || 0) < 30e3) return;
+  END_AT.set(sid, Date.now()); if (END_AT.size > 500) END_AT.clear();
+  try {
+    const r = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails&id=${encodeURIComponent(sid)}&key=${YT_KEY}`);
+    if (!r.ok) return;
+    const it = (await r.json()).items?.[0], ld = it?.liveStreamingDetails;
+    if (!it || ld?.actualEndTime) await sb.from("streams").update({ status: it ? "ended" : "none", actual_end_at: ld?.actualEndTime ?? null, updated_at: new Date().toISOString() }).eq("id", sid).eq("status", "live");
+  } catch (e) { console.log("endCheck", String(e)); }
+}
 async function notify(ch: string, event: string, payload: Record<string, unknown>) {
   try {
     const { data: k } = await sb.from("overlay_keys").select("key").eq("channel_id", ch).maybeSingle(); if (!k?.key) return;
@@ -249,6 +262,19 @@ Deno.serve(async (req) => {
       const sid = String(body.stream_id || "") || (await liveStream(ch)) || "";
       const { data } = await sb.rpc("gift_ranking", { p_channel: ch, p_stream: sid, p_days: 30 });
       return j({ ok: true, ...(data || { stream: [], days: [] }) });
+    }
+
+    // だれでも：視聴画面に重ねる「Vぶいから送られたコメント」。ついでに配信が終わっていないかYouTubeで確かめる（1配信30秒に1回まで）
+    if (body.action === "feed") {
+      const ch = String(body.channel_id || ""); if (!ch) return j({ error: "bad_channel" }, 400);
+      const sid = await liveStream(ch);
+      if (sid) await endCheck(sid);
+      const live = !!(sid && (await liveStream(ch)));
+      const after = Number.isInteger(body.after) ? body.after : 0;
+      if (!live) return j({ ok: true, live: false, last: after, items: [] });
+      if (!after) { const { data: mx } = await sb.from("vbui_comments").select("id").eq("channel_id", ch).order("id", { ascending: false }).limit(1); return j({ ok: true, live, last: mx?.[0]?.id || 0, items: [] }); }
+      const { data: items } = await sb.from("vbui_comments").select(COLS).eq("channel_id", ch).eq("stream_id", sid).eq("hidden", false).in("kind", ["comment", "gift", "rescue"]).gt("id", after).gte("created_at", new Date(Date.now() - 10 * 60e3).toISOString()).order("id", { ascending: true }).limit(30);
+      return j({ ok: true, live, last: items?.length ? items[items.length - 1].id : after, items: items || [] });
     }
 
     const user = await userOf(req);

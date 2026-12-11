@@ -77,7 +77,13 @@ a{color:inherit;text-decoration:none}
 
 /* home feed (YouTube-like) */
 .feed{display:flex;flex-direction:column;gap:18px}
-.vid{display:block}
+.vid{display:block;position:relative}
+.vid.vv .thumb{box-shadow:0 0 0 3px #ff5fa8;border-radius:12px}
+.vid.sos-on .thumb{box-shadow:0 0 0 4px #ff2d4a,0 0 18px rgba(255,45,74,.7);animation:sosb 1.2s ease-in-out infinite}
+@keyframes sosb{50%{box-shadow:0 0 0 4px #ff2d4a,0 0 4px rgba(255,45,74,.2)}}
+.vid .sostel{position:absolute;left:8px;top:8px;z-index:6;max-width:calc(100% - 16px);background:#ff2d4a;color:#fff;font-weight:900;font-size:13px;padding:4px 10px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.vvok{display:inline-flex;align-items:center;gap:3px;margin-right:6px;background:#ff5fa8;color:#fff;font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 6px 1px 2px;vertical-align:1px}
+.vvok b{background:#fff;color:#ff5fa8;border-radius:3px;padding:0 3px;font-weight:900}
 .altv{display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:4px 10px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
 .altv:active{transform:scale(.97)}
 .thumb{display:block;position:relative;aspect-ratio:16/9;width:100%;max-width:100%;border-radius:12px;overflow:hidden;background:var(--chip)}
@@ -172,7 +178,26 @@ a{color:inherit;text-decoration:none}
 .gp-demo.on{background:#6b5200;color:#fff6d6}
 .gp-x{width:34px;height:34px;border-radius:50%;border:0;background:#f1ecf5;color:#5d5370;font-size:20px;cursor:pointer}
 .gp-body{flex:1;min-height:0;overflow:auto;padding:12px}
-.gp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.gp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+/* パソコン・横長の画面：左に動画、右にチャットとコメント欄（下が切れないように） */
+@media (min-width:1000px) and (orientation:landscape){
+  .watch{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,30vw,440px);grid-template-rows:auto auto auto auto 1fr}
+  .watch>.w-grab{grid-column:1/-1;grid-row:1}
+  .watch>.w-top{grid-column:1/-1;grid-row:2}
+  .watch>.gtk{grid-column:1/-1;grid-row:3}
+  .watch>.w-player{grid-column:1;grid-row:4;justify-self:center;width:min(100%,calc((100dvh - 190px) * 16 / 9))}
+  .watch>.w-player.vert{width:auto;max-height:none;height:calc(100dvh - 190px)}
+  .watch>.w-bar{grid-column:1;grid-row:5;align-self:start}
+  .watch>#wLower{grid-column:2;grid-row:4/6;border-left:1px solid #2A2738}
+  #gp.side{left:auto;border-radius:16px 0 0 0}
+}
+/* Vぶいのコメント：YouTubeのチャットの上に重ねて流す */
+.w-vbf{position:absolute;left:8px;right:8px;bottom:8px;z-index:2;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+.w-vbf .vf{display:flex;gap:6px;align-items:flex-start;background:rgba(29,24,48,.92);color:#fff;border:1.5px solid #ff7ab8;border-radius:12px;padding:5px 9px;font-size:13px;line-height:1.45;animation:gwfade .25s ease both;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.w-vbf .vf img,.w-vbf .vf .av0{flex:none;width:22px;height:22px;border-radius:50%;object-fit:cover;background:#ff5fa8;display:grid;place-items:center;font-size:11px;font-weight:900}
+.w-vbf .vf b{color:#ffb3d6;margin-right:6px;font-size:12px}
+.w-vbf .vf i{font-style:normal;font-size:9.5px;background:#ff5fa8;color:#fff;border-radius:4px;padding:0 4px;margin-right:5px;vertical-align:1px}
+.w-vbf .vf.out{opacity:0;transition:opacity .5s}
 .gp-grid .gi{position:relative;border:2px solid #eee4f3;background:#fff;border-radius:14px;padding:10px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:1px;font:inherit;cursor:pointer;color:#2a2238}
 .gp-grid .gi:active{border-color:#ff5fa8;background:#fff2f8}
 .gp-grid .gi.hit .ic{animation:gihit .25s ease-out}
@@ -460,8 +485,10 @@ a{color:inherit;text-decoration:none}
 .mini .art img{width:100%;height:100%;object-fit:cover;display:block}
 .mini .art .ph{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--f-display);font-size:40px}
 .mini .art .n{position:absolute;left:6px;top:6px;font-family:var(--f-num);font-size:10px;font-weight:700;background:rgba(0,0,0,.55);padding:1px 5px;border-radius:3px}
-.mini .art .lv{position:absolute;right:6px;top:6px;font-family:var(--f-num);font-size:10px;font-weight:700;background:var(--live);padding:1px 5px;border-radius:3px}
+.mini .art .lv{position:absolute;left:6px;bottom:6px;font-size:11px!important;padding:2px 7px!important;box-shadow:0 0 0 2px rgba(255,255,255,.85);animation:lvp 1.6s ease-in-out infinite;font-family:var(--f-num);font-size:10px;font-weight:700;background:var(--live);padding:1px 5px;border-radius:3px}
 .mini .tx{padding:7px 8px 8px}
+@keyframes lvp{50%{opacity:.6}}
+.mini.onair{background:linear-gradient(145deg,#ff8aa8,#e5304f 45%,#ffb3c2 60%,#d92847)}
 .mini .tx .nm{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mini .tx .s{display:flex;justify-content:space-between;font-size:10.5px;opacity:.8;margin-top:3px;font-family:var(--f-num)}
 
@@ -1059,7 +1086,16 @@ async function loadBanned() {
 let RESCUE = [];
 async function loadRescue() {
   try { RESCUE = await rest(`rescue_calls?select=*&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&order=created_at.desc`); } catch { RESCUE = []; }
-  try { if (tab === "home" && !curId) renderRescue(); } catch {}
+  try { if (tab === "home" && !curId) { renderRescue(); markSosCards(); } } catch {}
+}
+const sosTel = (R) => `<div class="sostel">🆘 ${R.message ? esc(R.message) : "ヒーローどこだ〜！"}</div>`;
+// 救援が出た・終わったとき、ホームのカードの赤い枠とテロップだけを付け替える（動画は止めない）
+function markSosCards() {
+  document.querySelectorAll("#feed .vid[data-cid]").forEach((a) => {
+    const R = liveOf(a.dataset.cid) && rescueOf(a.dataset.cid), was = a.querySelector(".sostel");
+    a.classList.toggle("sos-on", !!R);
+    if (R && !was) a.insertAdjacentHTML("afterbegin", sosTel(R)); else if (!R && was) was.remove();
+  });
 }
 const rescueOf = (cid) => RESCUE.find((r) => r.channel_id === cid && Date.parse(r.expires_at) > Date.now());
 function renderRescue() {
@@ -1249,10 +1285,11 @@ function vidCard(s) {
   else if (s.status === "upcoming") { badge = `<span class="bdg time">${md(s.scheduled_start_at)} ${hm(s.scheduled_start_at)}</span>`; sub = `${rel(s.scheduled_start_at)}に開始`; }
   else { const dur = s.actual_end_at ? (Date.parse(s.actual_end_at) - Date.parse(s.actual_start_at)) / 1000 : 0; badge = dur ? `<span class="bdg time">${Math.floor(dur / 3600)}:${String(Math.floor(dur % 3600 / 60)).padStart(2, "0")}:${String(Math.floor(dur % 60)).padStart(2, "0")}</span>` : ""; sub = `${rel(s.actual_start_at)}${s.peak_viewers ? `・最大${s.peak_viewers}人` : ""}`; }
   const first = s.status !== "ended" && isFirstUpcoming(s) ? `<span class="bdg first">初配信</span>` : "";
-  return `<article class="vid">
-    <div class="thumb" role="link" tabindex="0" data-url="${ytWatch(s.id)}" data-cid="${esc(c.id)}" data-vid="${esc(s.id)}"${s.embeddable !== false || s.status === "live" ? ' data-canembed="1"' : ""}${s.status === "live" && s.embeddable !== false ? ' data-emb="1"' : ""}>${img(s.thumbnail_url, c)}${d ? `<span class="bdg debut">デビュー${d}日目</span>` : ""}${first}${badge}${s.status === "live" && vbuiOK(c.id) ? `<span class="bdg vbc"><b>VV</b>Vぶいでコメント可</span>` : ""}<button class="snd" hidden aria-label="音のオンオフ">🔇 タップで音を出す</button></div>
+  const vv = s.status === "live" && vbuiOK(c.id), R = s.status === "live" && rescueOf(c.id);
+  return `<article class="vid${vv ? " vv" : ""}${R ? " sos-on" : ""}" data-cid="${esc(c.id)}">${R ? sosTel(R) : ""}
+    <div class="thumb" role="link" tabindex="0" data-url="${ytWatch(s.id)}" data-cid="${esc(c.id)}" data-vid="${esc(s.id)}"${s.embeddable !== false || s.status === "live" ? ' data-canembed="1"' : ""}${s.status === "live" && s.embeddable !== false ? ' data-emb="1"' : ""}>${img(s.thumbnail_url, c)}${d ? `<span class="bdg debut">デビュー${d}日目</span>` : ""}${first}${badge}<button class="snd" hidden aria-label="音のオンオフ">🔇 タップで音を出す</button></div>
     <div class="meta"><button class="av" data-open="${esc(c.id)}" aria-label="${esc(c.title)}のカードを見る">${img(c.thumbnail_url, c)}</button>
-      <div><div class="t">${esc(s.title)}</div><div class="s"><button data-open="${esc(c.id)}">${esc(c.title)}</button>・${sub}</div>${s.status === "live" ? liveAlts(s).map((a) => `<button class="altv" data-wv="${esc(a.id)}" data-cid="${esc(c.id)}">${altLabel(s, a)}</button>`).join("") : ""}</div></div>
+      <div><div class="t">${esc(s.title)}</div><div class="s">${vv ? `<span class="vvok"><b>VV</b>認証</span>` : ""}<button data-open="${esc(c.id)}">${esc(c.title)}</button>・${sub}</div>${s.status === "live" ? liveAlts(s).map((a) => `<button class="altv" data-wv="${esc(a.id)}" data-cid="${esc(c.id)}">${altLabel(s, a)}</button>`).join("") : ""}</div></div>
   </article>`;
 }
 
@@ -1513,10 +1550,64 @@ function openWatch(vid, push = true) {
     WP?.stop();
     $("#wPlayer").insertAdjacentHTML("beforeend", `<a class="w-noemb" href="${ytWatch(vid)}" target="_blank" rel="noopener" data-watch="${esc(c.id)}">${s.thumbnail_url ? `<img src="${esc(s.thumbnail_url)}" alt="">` : ""}<span><b>▶ YouTubeで見る</b><small>この配信は、YouTubeでだけ再生できる設定です。<br>コメント・救援・推すは、このままVぶいで使えます</small></span></a>`);
   } else { if (!WP) WP = new Player("watch"); WP.exitFs(); WP.vert = isVert(s); WP.host($("#wPlayer")); WP.play($("#wPlayer"), vid, s.status === "live"); WP.ctl(); fsButtons(); WP.el.dataset.gok = s.status === "live" || gDemo() ? "1" : ""; fsPanel(null); }
+  if (vbOK && canChat) vbfStart(c.id); else vbfStop();
   if (push) try { history.pushState({ w: vid }, "", `?w=${encodeURIComponent(vid)}`); } catch {}
+}
+// 見ている配信が終わったら、最初から再生し直さないように止めて「終了しました」を出す（20秒ごとに確認）
+setInterval(async () => {
+  const vid = watchVid, s = vid && ST.find((x) => x.id === vid); if (!s || s.status !== "live") return;
+  try {
+    const f = await giftApi({ action: "feed", channel_id: s.channel_id, after: 0 });   // サーバーがYouTubeで終わったかを確かめる
+    if (!f.ok || f.live || watchVid !== vid) return;
+    const [r] = await rest(`streams?select=status,actual_end_at&id=eq.${encodeURIComponent(vid)}`).catch(() => []);
+    if (r?.status === "live") return;
+    s.status = r?.status || "ended"; s.actual_end_at = r?.actual_end_at || null; vbfStop(); WP?.stop();
+    $("#wPlayer").querySelector(".w-noemb")?.remove();
+    $("#wPlayer").insertAdjacentHTML("beforeend", `<a class="w-noemb" href="${ytWatch(vid)}" target="_blank" rel="noopener">${s.thumbnail_url ? `<img src="${esc(s.thumbnail_url)}" alt="">` : ""}<span><b>配信は終了しました</b><small>おつかれさまでした！ アーカイブはYouTubeで見られます ▶</small></span></a>`);
+    $("#wLower .w-bot")?.remove();
+  } catch {}
+}, 20000);
+// iPhone：コメントを打つとキーボードで画面全体が上にずれる → 見えている高さに視聴画面を合わせる
+if (window.visualViewport) {
+  const vv = visualViewport;
+  const fit = () => {
+    const w = $("#watch"); if (!w || w.hidden) return;
+    const typing = document.activeElement?.matches?.("#watch input, #watch textarea");
+    if (typing && innerHeight - vv.height > 80) { w.style.top = vv.offsetTop + "px"; w.style.bottom = "auto"; w.style.height = vv.height + "px"; }
+    else { w.style.top = ""; w.style.bottom = ""; w.style.height = ""; }
+    PLAYERS.forEach((p) => p.target && p.place());
+  };
+  vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit);
+  document.addEventListener("focusout", () => setTimeout(fit, 50));
+}
+// ---- 視聴画面：Vぶいから送られたコメントを、YouTubeのチャットの上に重ねて流す（2026-12-11 テストの声） ----
+const VBF = { cid: null, after: 0, t: 0, busy: false };
+function vbfStart(cid) {
+  vbfStop(); VBF.cid = cid; VBF.after = 0;
+  const tick = async () => {
+    if (!watchVid || VBF.cid !== cid || VBF.busy) return; VBF.busy = true;
+    try {
+      const r = await giftApi({ action: "feed", channel_id: cid, after: VBF.after });
+      if (r.ok) { const first = !VBF.after; VBF.after = r.last || VBF.after; if (!first) (r.items || []).forEach(vbfShow); }
+    } catch {}
+    VBF.busy = false;
+  };
+  tick(); VBF.t = setInterval(tick, 4000);
+}
+function vbfStop() { clearInterval(VBF.t); VBF.cid = null; }
+function vbfShow(c) {
+  const box = $("#wLower .w-chat"); if (!box) return;
+  let f = box.querySelector(".w-vbf"); if (!f) { box.insertAdjacentHTML("beforeend", `<div class="w-vbf" aria-live="polite"></div>`); f = box.querySelector(".w-vbf"); }
+  const gm = /^gift:([^:]+):(\d+)/.exec(String(c.body || "")), g = gm && (GCAT?.gifts || []).find((x) => x.id === gm[1]);
+  const text = c.kind === "gift" ? `🎁 ${g ? g.name : "ギフト"}を贈りました${gm && Number(gm[2]) > 1 ? ` ×${gm[2]}` : ""}` : String(c.body || "");
+  const el = document.createElement("div"); el.className = "vf";
+  el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av0">${esc([...(c.nickname || "V")][0])}</span>`}<span><i>Vぶい</i><b>${esc(c.nickname || "リスナー")}</b>${esc(text)}</span>`;
+  f.appendChild(el); while (f.children.length > 4) f.firstChild.remove();
+  setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 600); }, 20000);
 }
 function closeWatch(fromPop) {
   if (!watchVid) return;
+  vbfStop();
   fxClear();
   const w = $("#watch"); w.classList.remove("open"); watchVid = null; closeGift(); fsPanel(null);
   setTimeout(() => { if (!watchVid) { w.hidden = true; $("#wLower").innerHTML = ""; } }, 260);
@@ -1527,9 +1618,11 @@ function closeWatch(fromPop) {
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-wopen]"); if (!b) return; e.stopPropagation(); openProfile(b.dataset.wopen); }, true);
 
 /* ---------- MINI CARD ---------- */
-function miniCard(c, noLive, sub) {
-  const lv = !noLive && liveOf(c.id) ? `<span class="lv">LIVE</span>` : "";
-  return `<button class="mini" data-open="${esc(c.id)}"><div class="in"><div class="art">${img(c.thumbnail_url, c)}<span class="n">${noStr(c)}</span>${lv}${tops.has(c.id) ? `<span class="tp">★最推し</span>` : ""}</div>
+function miniCard(c, noLive, sub, liveGo) {
+  const L = !noLive && liveOf(c.id), lv = L ? `<span class="lv">LIVE</span>` : "";
+  // 推しリスト：配信中の子を押したら、カードではなくそのまま配信を開く
+  const act = liveGo && L ? `data-wv="${esc(L.id)}" data-cid="${esc(c.id)}"` : `data-open="${esc(c.id)}"`;
+  return `<button class="mini${L ? " onair" : ""}" ${act}><div class="in"><div class="art">${img(c.thumbnail_url, c)}<span class="n">${noStr(c)}</span>${lv}${tops.has(c.id) ? `<span class="tp">★最推し</span>` : ""}</div>
     <div class="tx"><div class="nm">${esc(c.title)}${c.registered ? `<span class="regm" title="本人登録">✓</span>` : ""}</div><div class="s"><span>登録 ${fmtSubs(c)}</span><span>${sub || `${c.stream_count}回・${hours(c.total_stream_sec)}h`}</span></div></div></div></button>`;
 }
 
@@ -2711,7 +2804,12 @@ async function gLoad(cid) {
 async function openGift(cid) {
   if (!gDemo() && vbuiOK(cid) && !needLogin("ギフト")) return;
   let el = $("#gp"); if (!el) { document.body.insertAdjacentHTML("beforeend", `<div id="gp" hidden><div class="gp-in"></div></div>`); el = $("#gp"); }
-  const who = $("#wBar .who"); el.style.top = who ? Math.max(0, who.getBoundingClientRect().bottom + 6) + "px" : "40%";
+  const who = $("#wBar .who"), lo = $("#wLower");
+  // パソコンの横長画面：右のチャット欄の場所にギフトを出す。スマホ：名前の下から
+  const side = matchMedia("(min-width:1000px) and (orientation:landscape)").matches && lo && lo.getBoundingClientRect().width > 0;
+  el.classList.toggle("side", !!side);
+  if (side) { const r = lo.getBoundingClientRect(); el.style.top = Math.max(0, r.top) + "px"; el.style.left = r.left + "px"; el.style.width = r.width + "px"; }
+  else { el.style.left = ""; el.style.width = ""; el.style.top = who ? Math.max(0, who.getBoundingClientRect().bottom + 6) + "px" : "40%"; }
   await gLoad(cid);
   el.hidden = false; requestAnimationFrame(() => el.classList.add("on")); giftRender();
 }
@@ -3075,7 +3173,7 @@ function renderMy() {
   const fav = CH.filter((c) => favs.has(c.id)).sort((a, b) => (tops.has(b.id) ? 1 : 0) - (tops.has(a.id) ? 1 : 0));
   const listenerView = `${pushBox()}${kosanList()}
     <div class="sec-h">推しリスト<span>${fav.length}人・★最推し${tops.size}/3</span></div>
-    ${fav.length ? `<div class="grid">${fav.map((c) => miniCard(c)).join("")}</div>` : `<div class="empty"><strong>まだ推しがいません</strong>気になった子のカードで「推しリスト登録」を押すと、ここに集まります。</div>`}
+    ${fav.length ? `<div class="grid">${fav.map((c) => miniCard(c, false, null, true)).join("")}</div>` : `<div class="empty"><strong>まだ推しがいません</strong>気になった子のカードで「推しリスト登録」を押すと、ここに集まります。</div>`}
     ${stat}
     ${v === "listener" && !isAdmin() ? `<div class="vtin"><b>🎙 VTuberのかたへ</b><span>YouTubeで本人確認すると、救援やコラボ申請が使えます。</span><button class="shr" data-own="login">本人登録する</button></div>` : ""}`;
   const vtuberView = `${ownerBox()}${collabBox()}${partnersBox()}`;
@@ -3598,6 +3696,21 @@ function setupPTR(view, refresh) {
     ptr.classList.remove("spin"); ptr.style.height = "0px"; followFor(600); busy = false;
     toast(ok ? "最新の情報にしました" : "通信できませんでした。少し待ってからお試しください");
   });
+  // パソコン：いちばん上でさらにホイールを上に回すと更新（2026-12-11 テストの声）
+  let wAcc = 0, wT = 0;
+  view.addEventListener("wheel", async (e) => {
+    if (busy || view.scrollTop > 0 || e.deltaY >= 0 || e.ctrlKey) { wAcc = 0; if (!busy && !on) ptr.style.height = "0px"; return; }
+    wAcc += -e.deltaY * (e.deltaMode === 1 ? 30 : 1); clearTimeout(wT);
+    const h = Math.min(90, wAcc * 0.25);
+    ptr.style.transition = "none"; ptr.style.height = h + "px"; follow();
+    lab.textContent = h >= 60 ? "更新します" : "上に回すと更新"; ic.style.transform = `rotate(${h * 4}deg)`;
+    if (h < 60) { wT = setTimeout(() => { wAcc = 0; ptr.style.transition = ""; ptr.style.height = "0px"; followFor(600); }, 350); return; }
+    wAcc = 0; busy = true; ptr.style.transition = ""; ptr.classList.add("spin"); ptr.style.height = "56px"; followFor(600); lab.textContent = "更新しています…"; ic.style.transform = "";
+    let ok = true; try { await refresh(); } catch { ok = false; }
+    ptr.classList.remove("spin"); ptr.style.height = "0px"; followFor(600);
+    setTimeout(() => (busy = false), 800);
+    toast(ok ? "最新の情報にしました" : "通信できませんでした。少し待ってからお試しください");
+  }, { passive: true });
 }
 async function ptrRefresh() {
   await load(true);
