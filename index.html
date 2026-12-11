@@ -9,6 +9,21 @@
 <meta name="apple-mobile-web-app-title" content="Vぶい">
 <link rel="icon" href="icon-192.png">
 <style>html{-webkit-text-size-adjust:100%}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}.jpick .jc{padding:22px 18px}.jpick .jc .ji{font-size:34px}.jpick .jc .jt b{font-size:20px}
+/* バッジ・連続視聴 */
+.bdgs{margin-top:14px}
+.bdg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:8px}
+.bdg-it{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;padding:10px 6px 8px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface,var(--bg));color:var(--ink);font:inherit;cursor:pointer}
+.bdg-it .bi{font-size:28px;line-height:1.2}
+.bdg-it b{font-size:12px}
+.bdg-it small{font-size:10px;color:var(--muted);line-height:1.4}
+.bdg-it:not(.on){opacity:.42;filter:grayscale(1)}
+.bdg-it.sel{border-color:#ff5fa8;box-shadow:0 0 0 2px rgba(255,95,168,.25)}
+.bdg-it em{position:absolute;top:-7px;right:-4px;font-style:normal;font-size:9.5px;font-weight:800;color:#fff;background:#ff5fa8;border-radius:999px;padding:1px 6px}
+.stk{font-weight:900;border-radius:5px;padding:0 4px;margin-right:2px}
+.stk.t1{color:#ffb347}.stk.t2{color:#ff7a3c}.stk.t3{color:#ff3c6e}.stk.t4{color:#b45cff}
+.stk.t5{background:linear-gradient(90deg,#ffd25e,#ff7ab8);color:#3a2300}
+.mini .art .stk{position:absolute;left:6px;top:24px;font-family:var(--f-num);font-size:11px;background:rgba(0,0,0,.6)}
+.mini .art .stk.t5{background:linear-gradient(90deg,#ffd25e,#ff7ab8)}
 </style>
 <title>Vぶい（Vブイ・VV）｜新人VTuberを見つける場所</title>
 <link rel="canonical" href="https://vvbuibui.com/">
@@ -1553,6 +1568,8 @@ function openWatch(vid, push = true) {
     $("#wPlayer").insertAdjacentHTML("beforeend", `<a class="w-noemb" href="${ytWatch(vid)}" target="_blank" rel="noopener" data-watch="${esc(c.id)}">${s.thumbnail_url ? `<img src="${esc(s.thumbnail_url)}" alt="">` : ""}<span><b>▶ YouTubeで見る</b><small>この配信は、YouTubeでだけ再生できる設定です。<br>コメント・救援・推すは、このままVぶいで使えます</small></span></a>`);
   } else { if (!WP) WP = new Player("watch"); WP.exitFs(); WP.vert = isVert(s); WP.host($("#wPlayer")); WP.play($("#wPlayer"), vid, s.status === "live"); WP.ctl(); fsButtons(); WP.el.dataset.gok = s.status === "live" || gDemo() ? "1" : ""; fsPanel(null); }
   if (vbOK && canChat) vbfStart(c.id); else vbfStop();
+  // 連続視聴の記録：ログインして配信を1分見たら「来た」ことにする
+  if (s.status === "live" && SESSION && AUTH) setTimeout(() => { if (watchVid === vid && SESSION) AUTH.from("stream_visits").upsert({ user_id: SESSION.user.id, stream_id: vid, channel_id: c.id }, { onConflict: "user_id,stream_id", ignoreDuplicates: true }).then(() => {}); }, 60e3);
   if (push) try { history.pushState({ w: vid }, "", `?w=${encodeURIComponent(vid)}`); } catch {}
 }
 // 見ている配信が終わったら、最初から再生し直さないように止めて「終了しました」を出す（20秒ごとに確認）
@@ -1603,7 +1620,7 @@ function vbfShow(c) {
   const gm = /^gift:([^:]+):(\d+)/.exec(String(c.body || "")), g = gm && (GCAT?.gifts || []).find((x) => x.id === gm[1]);
   const text = c.kind === "gift" ? `🎁 ${g ? g.name : "ギフト"}を贈りました${gm && Number(gm[2]) > 1 ? ` ×${gm[2]}` : ""}` : String(c.body || "");
   const el = document.createElement("div"); el.className = "vf";
-  el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av0">${esc([...(c.nickname || "V")][0])}</span>`}<span><i>Vぶい</i><b>${esc(c.nickname || "リスナー")}</b>${esc(text)}</span>`;
+  el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av0">${esc([...(c.nickname || "V")][0])}</span>`}<span><i>Vぶい</i><b>${nickHtml(c.nickname || "リスナー")}</b>${esc(text)}</span>`;
   f.appendChild(el); while (f.children.length > 4) f.firstChild.remove();
   setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 600); }, 20000);
 }
@@ -1623,8 +1640,9 @@ document.addEventListener("click", (e) => { const b = e.target.closest("[data-wo
 function miniCard(c, noLive, sub, liveGo) {
   const L = !noLive && liveOf(c.id), lv = L ? `<span class="lv">LIVE</span>` : "";
   // 推しリスト：配信中の子を押したら、カードではなくそのまま配信を開く
-  const act = liveGo && L ? `data-wv="${esc(L.id)}" data-cid="${esc(c.id)}"` : `data-open="${esc(c.id)}"`;
-  return `<button class="mini${L ? " onair" : ""}" ${act}><div class="in"><div class="art">${img(c.thumbnail_url, c)}<span class="n">${noStr(c)}</span>${lv}${tops.has(c.id) ? `<span class="tp">★最推し</span>` : ""}</div>
+  const act = liveGo && L ? `data-wv="${esc(L.id)}"` : `data-open="${esc(c.id)}"`;
+  const sk = liveGo && BDG.streak[c.id] >= 2 ? `<span class="stk t${stkTier(BDG.streak[c.id])}">🔥${BDG.streak[c.id]}</span>` : "";
+  return `<button class="mini${L ? " onair" : ""}" ${act} data-cid="${esc(c.id)}"><div class="in"><div class="art">${img(c.thumbnail_url, c)}${sk}<span class="n">${noStr(c)}</span>${lv}${tops.has(c.id) ? `<span class="tp">★最推し</span>` : ""}</div>
     <div class="tx"><div class="nm">${esc(c.title)}${c.registered ? `<span class="regm" title="本人登録">✓</span>` : ""}</div><div class="s"><span>登録 ${fmtSubs(c)}</span><span>${sub || `${c.stream_count}回・${hours(c.total_stream_sec)}h`}</span></div></div></div></button>`;
 }
 
@@ -3188,6 +3206,49 @@ function kosanList() {
     : `<div class="empty" style="padding:20px 8px"><strong>まだ応援の記録はありません</strong>気になった子のカードで「推しリスト登録」を押すと、その日から応援の記録が残ります。</div>`);
 }
 const footLinks = `<p class="note"><a href="for-listener.html">Vぶいの楽しみ方</a>　<a href="for-vtuber.html">VTuberのかたへ</a>　<a href="reward.html">配信者の報酬について</a>　<a href="guide-vtuber.html">使い方ガイド</a><br><a href="privacy.html">プライバシーポリシー</a>　<a href="terms.html">利用規約</a>　<a href="tokushoho.html">特定商取引法にもとづく表記</a>　<a href="https://x.com/vv__buibui" target="_blank" rel="noopener">お問い合わせ（公式X）</a></p>`;
+// ---- バッジ・ミッション・連続視聴（2026-12-11）：達成しても演出は出さず、ここに静かに増える。3つまで選んで名前の前に出せる ----
+const BDG = { defs: null, mine: new Set(), streak: {}, at: 0, busy: false, role: "listener", fail: false };
+const stkTier = (n) => (n >= 30 ? 5 : n >= 20 ? 4 : n >= 10 ? 3 : n >= 5 ? 2 : 1);
+// 名前の前の「🔥数字」を、数字が大きいほど色が変わるようにする
+const nickHtml = (n) => esc(n || "").replace(/🔥(\d+)/, (m, d) => `<span class="stk t${stkTier(+d)}">🔥${d}</span>`);
+async function badgeLoad() {
+  if (!SESSION || !AUTH || BDG.busy) return;
+  BDG.busy = true; BDG.at = Date.now();
+  try {
+    const [d, m, st] = await Promise.all([BDG.defs ? { data: BDG.defs } : AUTH.from("badge_defs").select("*").order("sort"), AUTH.rpc("badges_refresh"), AUTH.rpc("my_streaks")]);
+    if (d.error || m.error) throw 0;
+    BDG.defs = d.data || []; BDG.mine = new Set((m.data || []).map((x) => (typeof x === "string" ? x : x.badges_refresh)));
+    BDG.streak = Object.fromEntries((st.data || []).map((x) => [x.channel_id, x.streak]));
+    const { data: p } = await AUTH.from("profiles").select("badge_pick").maybeSingle(); if (PROFILE) PROFILE.badge_pick = p?.badge_pick || [];
+    BDG.fail = false;
+  } catch { BDG.fail = true; }
+  BDG.busy = false;
+  const box = $("#bdgBox"); if (box) box.outerHTML = badgeBox(BDG.role);
+  document.querySelectorAll("#my .mini[data-cid]").forEach((b) => { const n = BDG.streak[b.dataset.cid]; const art = b.querySelector(".art"); if (art && n >= 2 && !art.querySelector(".stk")) art.insertAdjacentHTML("beforeend", `<span class="stk t${stkTier(n)}">🔥${n}</span>`); });
+}
+function badgeBox(role) {
+  BDG.role = role;
+  if (!SESSION || !PROFILE) return "";
+  if (!BDG.busy && Date.now() - BDG.at > 60e3) setTimeout(badgeLoad, 0);
+  if (!BDG.defs) return `<div id="bdgBox" class="bdgs">${BDG.fail ? "" : `<div class="sec-h">バッジ</div><p class="note2">読み込み中…</p>`}</div>`;
+  const pick = (PROFILE.badge_pick || []).filter((x) => BDG.mine.has(x));
+  const list = BDG.defs.filter((d) => d.who === role || (d.who === "special" && BDG.mine.has(d.id)));
+  const got = list.filter((d) => BDG.mine.has(d.id)).length;
+  const icons = pick.map((x) => BDG.defs.find((d) => d.id === x)?.icon || "").join("");
+  return `<div id="bdgBox" class="bdgs"><div class="sec-h">バッジ<span>${got}/${list.length}こ・名前の前に出す ${pick.length}/3</span></div>
+    <p class="note2">もらったバッジを押すと、コメントの名前の前に出せます（3つまで）。同じ子の配信に続けて来ると🔥の数字が増えます。<br>コメントでの見え方：<b>${nickHtml(`${icons}🔥3 `)}${esc(PROFILE.nickname || "")}</b></p>
+    <div class="bdg-grid">${list.map((d) => { const on = BDG.mine.has(d.id), sel = pick.includes(d.id);
+      return `<button class="bdg-it${on ? " on" : ""}${sel ? " sel" : ""}" data-bpick="${esc(d.id)}" ${on ? "" : 'aria-disabled="true"'}><span class="bi">${esc(d.icon)}</span><b>${esc(d.name)}</b><small>${esc(d.descr)}</small>${sel ? `<em>表示中</em>` : ""}</button>`; }).join("")}</div></div>`;
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-bpick]"); if (!b || !PROFILE) return;
+  const id = b.dataset.bpick; if (!BDG.mine.has(id)) return toast("まだもらっていないバッジです");
+  let pick = (PROFILE.badge_pick || []).filter((x) => BDG.mine.has(x));
+  if (pick.includes(id)) pick = pick.filter((x) => x !== id); else { if (pick.length >= 3) return toast("名前の前に出せるのは3つまでです。どれかを外してください"); pick = [...pick, id]; }
+  const { error } = await AUTH.from("profiles").update({ badge_pick: pick }).eq("user_id", SESSION.user.id);
+  if (error) return toast("変えられませんでした");
+  PROFILE.badge_pick = pick; const box = $("#bdgBox"); if (box) box.outerHTML = badgeBox(BDG.role);
+});
 function renderMy() {
   const el = $("#my"); if (!el) return;
   const total = CH.length, got = CH.filter((c) => seen.has(c.id)).length, pct = total ? Math.round(got / total * 100) : 0;
@@ -3210,7 +3271,7 @@ function renderMy() {
     ${stat}
     `;
   const vtuberView = `${ownerBox()}${collabBox()}${partnersBox()}`;
-  el.innerHTML = adm + head + seg + (role === "vtuber" ? vtuberView : listenerView) + footLinks;
+  el.innerHTML = adm + head + seg + badgeBox(role) + (role === "vtuber" ? vtuberView : listenerView) + footLinks;
   navBadge();
 }
 document.addEventListener("click", async (e) => {

@@ -228,6 +228,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
 .hero.named .tag{opacity:1}
 .puff{position:absolute;width:140px;height:40px;border-radius:50%;background:radial-gradient(rgba(255,255,255,.9),rgba(255,255,255,0) 70%);animation:puff .5s ease-out both}
 @keyframes puff{from{opacity:1;transform:scale(.4)}to{opacity:0;transform:scale(1.6)}}
+.stk{font-weight:900;border-radius:5px;padding:0 3px}.stk.t1{color:#ffb347}.stk.t2{color:#ff7a3c}.stk.t3{color:#ff3c6e}.stk.t4{color:#c77dff}.stk.t5{background:linear-gradient(90deg,#ffd25e,#ff7ab8);color:#3a2300}
 </style>
 </head>
 <body>
@@ -320,21 +321,24 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
       onecomme = !!ocService;
     } catch { onecomme = false; }
   }
-  async function ocSend(c, text) {
+  async function ocSend(c, text, gift) {
     if (!onecomme) return false;
     try {
       const r = await fetch(OC_URL + "/api/comments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
         service: { id: ocService },
-        comment: { id: "vbui-" + c.id, userId: "vbui-" + (c.nickname || ""), name: (c.nickname || "Vぶい") + " ［Vぶい］", comment: text ?? c.body, profileImage: c.avatar_url || "https://vvbuibui.com/icon-192.png", badges: [{ label: "Vぶい", url: "https://vvbuibui.com/icon-192.png" }], hasGift: false, isOwner: false, timestamp: Date.parse(c.created_at) || Date.now() },
+        comment: { id: "vbui-" + c.id, userId: "vbui-" + (c.nickname || ""), name: (c.nickname || "Vぶい") + " ［Vぶい］", comment: text ?? c.body, profileImage: c.avatar_url || "https://vvbuibui.com/icon-192.png", badges: [{ label: "Vぶい", url: "https://vvbuibui.com/icon-192.png" }], hasGift: !!gift, ...(gift ? { price: gift.price, gift: { name: gift.name, count: gift.n } } : {}), isOwner: false, timestamp: Date.parse(c.created_at) || Date.now() },
       }) });
       return r.ok;
     } catch { onecomme = false; return false; }
   }
 
+  // 名前の前の「🔥数字」（連続視聴）は、数字が大きいほど色が変わる
+  const stkTier = (n) => (n >= 30 ? 5 : n >= 20 ? 4 : n >= 10 ? 3 : n >= 5 ? 2 : 1);
+  const nickHtml = (n) => esc(n || "").replace(/🔥(\d+)/, (m, d) => `<span class="stk t${stkTier(+d)}">🔥${d}</span>`);
   // ---- この画面に直接コメントを出す（わんコメを使っていない人向け／設定で「いつも出す」の人） ----
   function showComment(c, { cls = "", text, ms = 15000 } = {}) {
     const el = document.createElement("div"); el.className = "cm " + cls; if (c.id) el.dataset.id = c.id;
-    el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av">${esc([...(c.nickname || "V")][0])}</span>`}<div><b>${esc(c.nickname)}<i>Vぶい</i></b>${esc(text ?? c.body)}</div>`;
+    el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av">${esc([...(c.nickname || "V")][0])}</span>`}<div><b>${nickHtml(c.nickname)}<i>Vぶい</i></b>${esc(text ?? c.body)}</div>`;
     const st = $("#stack"); st.appendChild(el);
     while (st.children.length > 5) st.firstChild.remove();
     setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 600); }, ms);
@@ -423,7 +427,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     catch { if (++ackTry < 20) { ACK.shown.unshift(...b.shown); ACK.dropped.unshift(...b.dropped); } }
   }, 1500);
   // ギフトは右下の札だけで見せる（この画面のコメント欄には書かない）。わんコメを使っている人には、わんコメにだけ1行送る
-  const gLine = (c, g, n) => { try { if (showMode() !== "on") ocSend({ ...c, id: (c.id || "x") + "-" + n }, `🎁 ${g.name}を贈りました${n > 1 ? ` ×${n}` : ""}`); } catch {} };
+  const gLine = (c, g, n) => { try { if (showMode() !== "on") ocSend({ ...c, id: (c.id || "x") + "-" + n }, `🎁 ${g.name}を贈りました${n > 1 ? ` ×${n}` : ""}`, { name: g.name, n, price: Math.round((Number(g.price) || 0) * n * 500 / 330) }); } catch {} };
   function gEl(html, cls, parent) { const el = document.createElement("div"); el.className = cls; el.innerHTML = html; (parent || $("#gfx")).appendChild(el); return el; }
   async function gEnd(els, ms) { await wait(ms); els.forEach((e) => e && e.classList.add("gout")); await wait(600); els.forEach((e) => e && e.remove()); }
   const lvOf = (n) => Math.min(9, Math.floor(n / 100));   // 100コンボごとに札が豪華になる
@@ -478,7 +482,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     const on = [...SES.values()].filter((x) => x.chip);
     for (const s of SES.values()) {
       if (on.length >= CHIP_MAX) break; if (s.chip) continue;
-      s.chip = gEl(`<span class="gi">${gIc(s.g)}</span><span class="tx"><small>${esc(s.nick)} さんから</small>${esc(s.g.name)}</span><span class="cb"></span>`, "gchip", $("#gchips"));
+      s.chip = gEl(`<span class="gi">${gIc(s.g)}</span><span class="tx"><small>${nickHtml(s.nick)} さんから</small>${esc(s.g.name)}</span><span class="cb"></span>`, "gchip", $("#gchips"));
       s.paint(); ackIds(s.ids, "shown"); floatBurst(s); s.lastBurst = Date.now(); s.t = setTimeout(() => endSes(s), COMBO_GAP + 600); on.push(s);
     }
   }
