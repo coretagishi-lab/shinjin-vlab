@@ -3254,8 +3254,11 @@ async function badgeLoad() {
 }
 // バッジは「スタンプ帳」のように：もらった月ごとに丸いスタンプを並べ、押すと大きく出る（2026-12-11 田岸さん・エキタグのような見せ方）
 //   絵は badge_defs.image_url（ふわさんにデザインをお願い中）。絵が届くまでは仮のスタンプ（絵文字）
-const bStamp = (d, on) => d.image_url ? `<img class="bs-img" src="${esc(d.image_url)}" alt="${esc(d.name)}" loading="lazy">`
-  : `<span class="bs-tmp w-${esc(d.who)}"><i>${esc(d.icon)}</i><small>${esc(d.name)}</small></span>`;
+// ふわさんのスタンプ（2026-12-11 納品）は badges/<id>.webp。badge_defs.image_url があればそちらを優先。絵が読めなければ仮のスタンプ
+const BADGE_IMG = new Set(["oshi_1","comment_1","comment_100","gift_1","coins_10000","top_gifter","hero_1","hero_10","streak_5","streak_10","streak_30","vt_join","vt_obs","vt_sos","vt_gift_1","vt_coins_10000","vt_collab","test_run1","founder"]);
+const bStamp = (d, on) => { const src = d.image_url || (BADGE_IMG.has(d.id) ? `badges/${d.id}.webp` : "");
+  const tmp = `<span class="bs-tmp w-${esc(d.who)}"><i>${esc(d.icon)}</i><small>${esc(d.name)}</small></span>`;
+  return src ? `<img class="bs-img" src="${esc(src)}" alt="${esc(d.name)}" loading="lazy" onerror="const t=this.nextElementSibling;if(t)this.replaceWith(t.content.cloneNode(true))"><template>${tmp}</template>` : tmp; };
 function badgeBox(role) {
   BDG.role = role;
   if (!SESSION || !PROFILE) return "";
