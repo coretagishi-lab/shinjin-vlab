@@ -42,6 +42,7 @@
 .bv-big .bs-tmp i{font-size:96px}.bv-big .bs-tmp small{font-size:16px}
 .bv-nm{display:block;font-size:20px;margin-bottom:4px}
 .bv-ds{margin:0 0 6px;color:var(--muted)}
+.newsbar{display:flex;align-items:center;gap:8px;background:linear-gradient(90deg,#ff5fa8,#8b6cff);border-radius:12px;padding:8px 8px 8px 14px;margin:0 0 12px}.newsbar a{flex:1;color:#fff;font-weight:800;font-size:13.5px;text-decoration:none}.newsbar button{border:0;background:rgba(255,255,255,.25);color:#fff;width:28px;height:28px;border-radius:50%;font-size:16px;cursor:pointer}
 </style>
 <title>Vぶい（Vブイ・VV）｜新人VTuberを見つける場所</title>
 <link rel="canonical" href="https://vvbuibui.com/">
@@ -907,7 +908,7 @@ body.dark-nav .nav button[aria-current="page"]{color:#fff}
     <div id="rescueBar"></div>
     <div class="chips" id="homeChips" role="toolbar" aria-label="表示の切り替え"></div>
     <div class="feed" id="feed"><div class="boot" aria-live="polite"><div class="sk"></div><div class="sk"></div><div class="sk"></div><p>新人さんの配信を読み込んでいます…</p></div></div>
-    <footer class="sitefoot"><h1>Vぶい（Vブイ・VV）｜新人VTuberを見つける場所</h1><p>デビューしたての個人勢VTuberを毎日自動で集めて、いま配信中の子・これから初配信の子がひと目でわかる無料の新人VTuber名鑑です。</p><nav><a href="for-listener.html">Vぶいの楽しみ方</a><a href="for-vtuber.html">VTuberのかたへ</a><a href="reward.html">配信者の報酬について</a><a href="guide-vtuber.html">使い方ガイド</a><a href="terms.html">利用規約</a><a href="privacy.html">プライバシー</a><a href="tokushoho.html">特定商取引法にもとづく表記</a></nav></footer>
+    <footer class="sitefoot"><h1>Vぶい（Vブイ・VV）｜新人VTuberを見つける場所</h1><p>デビューしたての個人勢VTuberを毎日自動で集めて、いま配信中の子・これから初配信の子がひと目でわかる無料の新人VTuber名鑑です。</p><nav><a href="for-listener.html">Vぶいの楽しみ方</a><a href="for-vtuber.html">VTuberのかたへ</a><a href="reward.html">配信者の報酬について</a><a href="guide-vtuber.html">使い方ガイド</a><a href="news.html">お知らせ</a><a href="terms.html">利用規約</a><a href="privacy.html">プライバシー</a><a href="tokushoho.html">特定商取引法にもとづく表記</a></nav></footer>
   </section>
 
   <!-- DISCOVER -->
@@ -2177,7 +2178,7 @@ function settingsHTML() {
     <div class="jh"><span class="jk">⚙ 設定</span><b>${vt ? "VTuberの設定" : "リスナーの設定"}</b></div>
     ${setMsg ? `<p class="smsg">${esc(setMsg)}</p>` : ""}
     ${vt ? chs + addCh + MINE.map(modBlock).join("") + accountSettings() : accountSettings() + (MINE.length ? "" : beVt)}
-    <div class="sfoot">${isAdmin() ? `<a href="hq.html">📊 HQ 分析</a>` : ""}<a href="guide-vtuber.html">使い方ガイド</a><a href="reward.html">報酬について</a><a href="privacy.html">プライバシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特商法の表記</a></div>
+    <div class="sfoot">${isAdmin() ? `<a href="hq.html">📊 HQ 分析</a>` : ""}<a href="guide-vtuber.html">使い方ガイド</a><a href="reward.html">報酬について</a><a href="privacy.html">プライバシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特商法の表記</a><a href="news.html">お知らせ</a></div>
     <div class="sfoot end"><button data-set="switch">アカウントを切り替える</button><button data-set="logout">ログアウト</button></div></div>`;
 }
 function openSettings(focusCh) {
@@ -3293,6 +3294,13 @@ document.addEventListener("click", async (e) => {
   closeOv("bdgv"); toast(pick.includes(id) ? "名前の前に出します" : "名前の前から外しました");
 });
 
+// お知らせ：新しいものがあれば、マイページの上に帯で出す（×で消すと、この端末では次のお知らせまで出ない）
+const NEWS = { id: "n20261211", text: "🎉 紹介ボーナスを始めました（利用規約を改定）", vt: true };
+function newsBar(isVt) {
+  if (!NEWS || (NEWS.vt && !isVt) || store.get("newsSeen", "") === NEWS.id) return "";
+  return `<div class="newsbar"><a href="news.html#${NEWS.id}">${esc(NEWS.text)} ›</a><button data-newsx aria-label="閉じる">×</button></div>`;
+}
+document.addEventListener("click", (e) => { if (e.target.closest("[data-newsx]")) { store.set("newsSeen", NEWS.id); e.target.closest(".newsbar")?.remove(); } });
 function renderMy() {
   const el = $("#my"); if (!el) return;
   const total = CH.length, got = CH.filter((c) => seen.has(c.id)).length, pct = total ? Math.round(got / total * 100) : 0;
@@ -3315,7 +3323,7 @@ function renderMy() {
     ${stat}
     `;
   const vtuberView = `${ownerBox()}${collabBox()}${partnersBox()}`;
-  el.innerHTML = adm + head + seg + badgeBox(role) + (role === "vtuber" ? vtuberView : listenerView) + footLinks;
+  el.innerHTML = adm + newsBar(MINE.length > 0) + head + seg + badgeBox(role) + (role === "vtuber" ? vtuberView : listenerView) + footLinks;
   navBadge();
 }
 document.addEventListener("click", async (e) => {
