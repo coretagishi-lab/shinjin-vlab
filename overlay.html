@@ -322,12 +322,16 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
       onecomme = !!ocService;
     } catch { onecomme = false; }
   }
+  // わんコメ：名前の前のバッジは、YouTubeのメンバーバッジと同じ欄（badges）にスタンプの絵で渡す。名前は絵文字なしの名前＋🔥連続記録（2026-12-12）
+  //   バッジが無い古いコメント（plain_nick が無い）は今まで通り、絵文字つきの名前のまま
+  const ocName = (c) => c.plain_nick != null ? `${c.streak >= 2 ? `🔥${c.streak} ` : ""}${c.plain_nick || "リスナー"}` : (c.nickname || "Vぶい");
+  const ocBadges = (c) => [...(c.plain_nick != null ? (c.badges || []).slice(0, 3).filter((id) => /^[A-Za-z0-9_-]+$/.test(id)).map((id) => ({ label: id, url: `https://vvbuibui.com/badges/${id}.webp` })) : []), { label: "Vぶい", url: "https://vvbuibui.com/icon-192.png" }];
   async function ocSend(c, text, gift) {
     if (!onecomme) return false;
     try {
       const r = await fetch(OC_URL + "/api/comments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
         service: { id: ocService },
-        comment: { id: "vbui-" + c.id, userId: "vbui-" + (c.nickname || ""), name: (c.nickname || "Vぶい") + " ［Vぶい］", comment: text ?? c.body, profileImage: c.avatar_url || "https://vvbuibui.com/icon-192.png", badges: [{ label: "Vぶい", url: "https://vvbuibui.com/icon-192.png" }], hasGift: !!gift, ...(gift ? { price: gift.price, gift: { name: gift.name, count: gift.n } } : {}), isOwner: false, timestamp: Date.parse(c.created_at) || Date.now() },
+        comment: { id: "vbui-" + c.id, userId: "vbui-" + (c.plain_nick ?? c.nickname ?? ""), name: ocName(c) + " ［Vぶい］", comment: text ?? c.body, profileImage: c.avatar_url || "https://vvbuibui.com/icon-192.png", badges: ocBadges(c), hasGift: !!gift, ...(gift ? { price: gift.price, gift: { name: gift.name, count: gift.n } } : {}), isOwner: false, timestamp: Date.parse(c.created_at) || Date.now() },
       }) });
       return r.ok;
     } catch { onecomme = false; return false; }
