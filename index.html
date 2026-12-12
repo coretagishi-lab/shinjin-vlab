@@ -50,6 +50,7 @@
 .bs-pvl small{color:var(--muted);font-size:11px}
 .bs-tmp.lux{background:radial-gradient(circle at 35% 30%,#fff6d6,#f6d77a 55%,#d9a92c);border:4px solid #b9831a;color:#6b4a00;box-shadow:0 0 0 3px #fff3c4,0 3px 10px rgba(185,131,26,.45)}
 .bs-tmp small{font-size:8px}
+.nbdg{width:1.35em;height:1.35em;vertical-align:-0.3em;margin-right:2px;object-fit:contain}
 </style>
 <title>Vぶい（Vブイ・VV）｜新人VTuberを見つける場所</title>
 <link rel="canonical" href="https://vvbuibui.com/">
@@ -1646,7 +1647,7 @@ function vbfShow(c) {
   const gm = /^gift:([^:]+):(\d+)/.exec(String(c.body || "")), g = gm && (GCAT?.gifts || []).find((x) => x.id === gm[1]);
   const text = c.kind === "gift" ? `🎁 ${g ? g.name : "ギフト"}を贈りました${gm && Number(gm[2]) > 1 ? ` ×${gm[2]}` : ""}` : String(c.body || "");
   const el = document.createElement("div"); el.className = "vf";
-  el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av0">${esc([...(c.nickname || "V")][0])}</span>`}<span><i>Vぶい</i><b>${nickHtml(c.nickname || "リスナー")}</b>${esc(text)}</span>`;
+  el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av0">${esc([...(c.nickname || "V")][0])}</span>`}<span><i>Vぶい</i><b>${nickFull(c)}</b>${esc(text)}</span>`;
   f.appendChild(el); while (f.children.length > 4) f.firstChild.remove();
   setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 600); }, 20000);
 }
@@ -3243,6 +3244,9 @@ const BDG = { defs: null, mine: new Set(), streak: {}, at: 0, busy: false, role:
 const stkTier = (n) => (n >= 30 ? 5 : n >= 20 ? 4 : n >= 10 ? 3 : n >= 5 ? 2 : 1);
 // 名前の前の「🔥数字」を、数字が大きいほど色が変わるようにする
 const nickHtml = (n) => esc(n || "").replace(/🔥(\d+)/, (m, d) => `<span class="stk t${stkTier(+d)}">🔥${d}</span>`);
+// コメントの名前：バッジがIDで届いていればスタンプの絵で、無ければ今まで通り（絵文字つきの名前）
+const bImgs = (ids) => (ids || []).slice(0, 3).map((id) => /^[A-Za-z0-9_-]+$/.test(id) ? `<img class="nbdg" src="badges/${id}.webp" alt="" onerror="this.remove()">` : "").join("");
+const nickFull = (c) => c && c.plain_nick != null ? `${bImgs(c.badges)}${c.streak >= 2 ? `<span class="stk t${stkTier(c.streak)}">🔥${c.streak}</span> ` : ""}${esc(c.plain_nick)}` : nickHtml(c?.nickname || "リスナー");
 async function badgeLoad() {
   if (!SESSION || !AUTH || BDG.busy) return;
   BDG.busy = true; BDG.at = Date.now();
@@ -3262,8 +3266,8 @@ async function badgeLoad() {
 // バッジは「スタンプ帳」のように：もらった月ごとに丸いスタンプを並べ、押すと大きく出る（2026-12-11 田岸さん・エキタグのような見せ方）
 //   絵は badge_defs.image_url（ふわさんにデザインをお願い中）。絵が届くまでは仮のスタンプ（絵文字）
 // ふわさんのスタンプ（2026-12-11 納品）は badges/<id>.webp。badge_defs.image_url があればそちらを優先。絵が読めなければ仮のスタンプ
-const BADGE_IMG = new Set(["oshi_1","comment_1","comment_100","gift_1","coins_10000","top_gifter","hero_1","hero_10","streak_5","streak_10","streak_30","vt_join","vt_obs","vt_sos","vt_gift_1","vt_coins_10000","vt_collab","test_run1","founder"]);
-const bStamp = (d, on) => { const src = d.image_url || (BADGE_IMG.has(d.id) ? `badges/${d.id}.webp` : "");
+// ふわさんのスタンプ201種（2026-12-12）。どのバッジも badges/<id>.webp。badge_defs.image_url があれば優先、読めなければ仮のスタンプ
+const bStamp = (d, on) => { const src = d.image_url || `badges/${d.id}.webp`;
   const tmp = `<span class="bs-tmp w-${esc(d.who)}${d.grade === "lux" ? " lux" : ""}"><i>${esc(d.icon)}</i><small>${esc(d.name)}</small></span>`;
   return src ? `<img class="bs-img" src="${esc(src)}" alt="${esc(d.name)}" loading="lazy" onerror="const t=this.nextElementSibling;if(t)this.replaceWith(t.content.cloneNode(true))"><template>${tmp}</template>` : tmp; };
 function badgeBox(role) {
@@ -3279,7 +3283,7 @@ function badgeBox(role) {
   const cell = (d, on) => `<button class="bs${on ? " on" : ""}${pick.includes(d.id) ? " sel" : ""}" data-bopen="${esc(d.id)}" aria-label="${esc(d.name)}">${bStamp(d, on)}${pick.includes(d.id) ? "<em>表示中</em>" : ""}</button>`;
   // 名前の前にどう出るかのプレビュー（選んだバッジのスタンプ＋コメントでの見え方）
   const pv = `<div class="bs-pv"><div class="bs-pvs">${pick.length ? pick.map((x) => { const d = BDG.defs.find((y) => y.id === x); return d ? `<button class="bs on" data-bopen="${esc(d.id)}">${bStamp(d, true)}</button>` : ""; }).join("") : `<p class="note2">スタンプを押して「名前の前に出す」を選ぶと、ここに並びます（3つまで）</p>`}</div>
-    <p class="bs-pvl"><small>コメントでの見え方</small><b>${nickHtml(pick.map((x) => BDG.defs.find((d) => d.id === x)?.icon || "").join("") + "🔥3 ")}${esc(PROFILE.nickname || "")}</b></p></div>`;
+    <p class="bs-pvl"><small>コメントでの見え方</small><b>${bImgs(pick)}<span class="stk t1">🔥3</span> ${esc(PROFILE.nickname || "")}</b></p></div>`;
   return `<div id="bdgBox" class="bdgs"><div class="sec-h">バッジ<span>${got.length}/${list.length}こ・名前の前に出す ${pick.length}/3</span></div>${pv}
     ${[...months].map(([k, arr]) => `<h5 class="bs-mon">${k}</h5><div class="bs-grid">${arr.map((d) => cell(d, true)).join("")}</div>`).join("") || `<p class="note2">まだバッジはありません。下のミッションをクリアすると、ここに集まります。</p>`}
     ${yet.length ? `<h5 class="bs-mon">まだのバッジ</h5><div class="bs-grid">${yet.map((d) => cell(d, false)).join("")}</div>` : ""}</div>`;
