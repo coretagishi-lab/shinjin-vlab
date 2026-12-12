@@ -13,7 +13,7 @@
 create table if not exists public.base_grandfather (channel_id text primary key, subs int, at timestamptz not null default now());
 alter table public.base_grandfather enable row level security;
 insert into public.base_grandfather (channel_id, subs)
-  select id, subscriber_count from public.channels where subscriber_count > 1000
+  select channel_id, subscriber_count from public.channel_daily where day = date '2026-12-11' and subscriber_count > 1000
   on conflict do nothing;
 
 -- VVをつないだ状態での配信の記録（1配信1行）
