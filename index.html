@@ -3282,7 +3282,7 @@ function badgeOpen(id) {
   const on = BDG.mine.has(id), sel = (PROFILE?.badge_pick || []).includes(id), w = BDG.when?.[id];
   overlay("bdgv", `<div class="jn bdgv"><button class="jx" data-bclose aria-label="閉じる">×</button>
     <div class="bv-big${on ? "" : " off"}">${bStamp(d, on)}</div><b class="bv-nm">${esc(d.name)}</b><p class="bv-ds">${esc(d.descr)}</p>
-    ${on ? `<p class="note2">${w ? `${new Date(w).toLocaleDateString("ja-JP")}にゲット` : ""}</p><button class="gbtn" data-bpick="${esc(id)}">${sel ? "名前の前から外す" : "名前の前に出す（3つまで）"}</button>` : `<p class="note2">まだもらっていません</p>`}</div>`);
+    ${on ? `<p class="note2">${w ? `${new Date(w).toLocaleDateString("ja-JP")}にゲット` : ""}</p><button class="gbtn" data-bpick="${esc(id)}">${sel ? "名前の前から外す" : "名前の前に出す"}</button>` : `<p class="note2">まだもらっていません</p>`}</div>`);
 }
 document.addEventListener("click", (e) => {
   const o = e.target.closest("[data-bopen]"); if (o) return badgeOpen(o.dataset.bopen);
@@ -3292,11 +3292,14 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-bpick]"); if (!b || !PROFILE) return;
   const id = b.dataset.bpick; if (!BDG.mine.has(id)) return toast("まだもらっていないバッジです");
   let pick = (PROFILE.badge_pick || []).filter((x) => BDG.mine.has(x));
-  if (pick.includes(id)) pick = pick.filter((x) => x !== id); else { if (pick.length >= 3) return toast("名前の前に出せるのは3つまでです。どれかを外してください"); pick = [...pick, id]; }
+  // 3つ出しているときに4つ目を選んだら、いちばん前に選んだものを外して入れ替える（2026-12-12 田岸さん）
+  let out = null;
+  if (pick.includes(id)) pick = pick.filter((x) => x !== id); else { if (pick.length >= 3) out = pick[0]; pick = [...pick.slice(pick.length >= 3 ? 1 : 0), id]; }
   const { error } = await AUTH.from("profiles").update({ badge_pick: pick }).eq("user_id", SESSION.user.id);
   if (error) return toast("変えられませんでした");
   PROFILE.badge_pick = pick; const box = $("#bdgBox"); if (box) box.outerHTML = badgeBox(BDG.role);
-  closeOv("bdgv"); toast(pick.includes(id) ? "名前の前に出します" : "名前の前から外しました");
+  closeOv("bdgv"); const od = out && BDG.defs.find((y) => y.id === out);
+  toast(!pick.includes(id) ? "名前の前から外しました" : od ? `名前の前に出します（いちばん古い「${od.name}」を外しました）` : "名前の前に出します");
 });
 
 // お知らせ：新しいものがあれば、マイページの上に帯で出す（×で消すと、この端末では次のお知らせまで出ない）
