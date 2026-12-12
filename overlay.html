@@ -229,6 +229,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
 .puff{position:absolute;width:140px;height:40px;border-radius:50%;background:radial-gradient(rgba(255,255,255,.9),rgba(255,255,255,0) 70%);animation:puff .5s ease-out both}
 @keyframes puff{from{opacity:1;transform:scale(.4)}to{opacity:0;transform:scale(1.6)}}
 .stk{font-weight:900;border-radius:5px;padding:0 3px}.stk.t1{color:#ffb347}.stk.t2{color:#ff7a3c}.stk.t3{color:#ff3c6e}.stk.t4{color:#c77dff}.stk.t5{background:linear-gradient(90deg,#ffd25e,#ff7ab8);color:#3a2300}
+.nbdg{width:1.3em;height:1.3em;vertical-align:-0.28em;margin-right:2px;object-fit:contain}
 </style>
 </head>
 <body>
@@ -335,10 +336,13 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   // 名前の前の「🔥数字」（連続視聴）は、数字が大きいほど色が変わる
   const stkTier = (n) => (n >= 30 ? 5 : n >= 20 ? 4 : n >= 10 ? 3 : n >= 5 ? 2 : 1);
   const nickHtml = (n) => esc(n || "").replace(/🔥(\d+)/, (m, d) => `<span class="stk t${stkTier(+d)}">🔥${d}</span>`);
+  // バッジがIDで届いていれば、名前の前をスタンプの絵で出す（無ければ絵文字つきの名前のまま）
+  const bImgs = (ids) => (ids || []).slice(0, 3).map((id) => /^[A-Za-z0-9_-]+$/.test(id) ? `<img class="nbdg" src="badges/${id}.webp" alt="" onerror="this.remove()">` : "").join("");
+  const nickFull = (c) => c && c.plain_nick != null ? `${bImgs(c.badges)}${c.streak >= 2 ? `<span class="stk t${stkTier(c.streak)}">🔥${c.streak}</span> ` : ""}${esc(c.plain_nick)}` : nickHtml(c?.nickname);
   // ---- この画面に直接コメントを出す（わんコメを使っていない人向け／設定で「いつも出す」の人） ----
   function showComment(c, { cls = "", text, ms = 15000 } = {}) {
     const el = document.createElement("div"); el.className = "cm " + cls; if (c.id) el.dataset.id = c.id;
-    el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av">${esc([...(c.nickname || "V")][0])}</span>`}<div><b>${nickHtml(c.nickname)}<i>Vぶい</i></b>${esc(text ?? c.body)}</div>`;
+    el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av">${esc([...(c.nickname || "V")][0])}</span>`}<div><b>${nickFull(c)}<i>Vぶい</i></b>${esc(text ?? c.body)}</div>`;
     const st = $("#stack"); st.appendChild(el);
     while (st.children.length > 5) st.firstChild.remove();
     setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 600); }, ms);
@@ -454,7 +458,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
       const old = [...SES.values()].find((x) => !x.chip); if (old) { ackIds(old.ids, "dropped"); SES.delete(old.key); }
       else { ackIds([id], "dropped"); return; }
     }
-    const s = session(key, g, nick, id, combo); SES.set(key, s);
+    const s = session(key, g, nick, id, combo); s.c = c; SES.set(key, s);
     gLine(c, g, combo);                                            // コメント欄：始まりに1回、連打なら終わりに「×N」でもう1回
     // 真ん中に出すのは今は鳳凰だけ。それ以外は右下の札（〇〇さんから△△ ×N）だけ
     if (isCenter(g)) { FXQ.push(s); if (!fxBusy) fxNext(); }
@@ -482,7 +486,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     const on = [...SES.values()].filter((x) => x.chip);
     for (const s of SES.values()) {
       if (on.length >= CHIP_MAX) break; if (s.chip) continue;
-      s.chip = gEl(`<span class="gi">${gIc(s.g)}</span><span class="tx"><small>${nickHtml(s.nick)} さんから</small>${esc(s.g.name)}</span><span class="cb"></span>`, "gchip", $("#gchips"));
+      s.chip = gEl(`<span class="gi">${gIc(s.g)}</span><span class="tx"><small>${s.c ? nickFull(s.c) : nickHtml(s.nick)} さんから</small>${esc(s.g.name)}</span><span class="cb"></span>`, "gchip", $("#gchips"));
       s.paint(); ackIds(s.ids, "shown"); floatBurst(s); s.lastBurst = Date.now(); s.t = setTimeout(() => endSes(s), COMBO_GAP + 600); on.push(s);
     }
   }

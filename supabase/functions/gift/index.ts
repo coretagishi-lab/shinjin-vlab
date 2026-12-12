@@ -24,7 +24,7 @@ const STRIPE_WHS = [Deno.env.get("STRIPE_WEBHOOK_SECRET"), Deno.env.get("STRIPE_
 const SITE = "https://vvbuibui.com/";
 const ADMINS = ["sinjin.vtuber.lab@gmail.com", "core.tagishi@gmail.com"];
 const LIVE_SEC = 90;
-const COLS = "id,nickname,avatar_url,body,kind,created_at";
+const COLS = "id,nickname,avatar_url,body,kind,created_at,badges,streak,plain_nick";   // badges・streak・plain_nick は 20261212_comment_badge_images.sql のあとで使える
 // 決済のあと「見ていた配信」に戻すための印（配信のIDだけ。形が合わないものは付けない）
 const backQ = (b: any) => (/^[A-Za-z0-9_-]{1,40}$/.test(String(b?.back || "")) ? `&w=${b.back}` : "");
 
