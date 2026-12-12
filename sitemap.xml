@@ -9,4 +9,7 @@
   <url><loc>https://vvbuibui.com/privacy.html</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
   <url><loc>https://vvbuibui.com/tokushoho.html</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
   <url><loc>https://vvbuibui.com/news.html</loc></url>
+  <!-- vtubers:start -->
+  <url><loc>https://vvbuibui.com/v/UCb1mQUGY3CHz_fGHYwBpXsQ/</loc><lastmod>2026-12-12</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>
+  <!-- vtubers:end -->
 </urlset>

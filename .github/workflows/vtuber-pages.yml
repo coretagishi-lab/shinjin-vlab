@@ -1,0 +1,33 @@
+# Vぶいに本人登録したVTuberの「検索に出るページ」（/v/<チャンネルID>/）と sitemap.xml を作り直す
+# 3時間ごと＋手動。変わったときだけ main に入れる（GitHub Pages がそのまま公開する）
+name: VTuberのページを作り直す
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/build-vtuber-pages.mjs", ".github/workflows/vtuber-pages.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: vtuber-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/build-vtuber-pages.mjs
+      - name: 変わっていれば入れる
+        run: |
+          git add -A v sitemap.xml
+          if git diff --cached --quiet; then echo "変更なし"; exit 0; fi
+          git config user.name "vbui-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "VTuberのページを自動で更新"
+          git pull --rebase origin main
+          git push origin HEAD:main
