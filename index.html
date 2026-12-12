@@ -3270,9 +3270,9 @@ function badgeBox(role) {
   // 名前の前にどう出るかのプレビュー（選んだバッジのスタンプ＋コメントでの見え方）
   const pv = `<div class="bs-pv"><div class="bs-pvs">${pick.length ? pick.map((x) => { const d = BDG.defs.find((y) => y.id === x); return d ? `<button class="bs on" data-bopen="${esc(d.id)}">${bStamp(d, true)}</button>` : ""; }).join("") : `<p class="note2">スタンプを押して「名前の前に出す」を選ぶと、ここに並びます（3つまで）</p>`}</div>
     <p class="bs-pvl"><small>コメントでの見え方</small><b>${bImgs(pick)}<span class="stk t1">🔥3</span> ${esc(PROFILE.nickname || "")}</b></p></div>`;
-  return `<div id="bdgBox" class="bdgs"><div class="sec-h">バッジ<span>${got.length}/${list.length}こ・名前の前に出す ${pick.length}/3</span></div>${pv}
+  return `<div id="bdgBox" class="bdgs"><div class="sec-h">バッジ<span>${got.length}/${list.length}個・名前の前に出す ${pick.length}/3</span></div>${pv}
     <h5 class="bs-mon">獲得済みバッジ</h5>${got.length ? `<div class="bs-grid">${got.map((d) => cell(d, true)).join("")}</div>` : `<p class="note2">まだバッジはありません。下のまだのバッジの条件をクリアすると、ここに集まります。</p>`}
-    ${yet.length ? `<details class="bs-yet" data-byet${BDG.yetOpen ? " open" : ""}><summary>まだのバッジ<span>${yet.length}こ</span></summary><div class="bs-grid">${yet.map((d) => cell(d, false)).join("")}</div></details>` : ""}</div>`;
+    ${yet.length ? `<details class="bs-yet" data-byet${BDG.yetOpen ? " open" : ""}><summary>まだのバッジ<span>${yet.length}個</span></summary><div class="bs-grid">${yet.map((d) => cell(d, false)).join("")}</div></details>` : ""}</div>`;
 }
 // まだのバッジの開け閉めは、描き直しても覚えておく
 document.addEventListener("toggle", (e) => { if (e.target.matches?.("[data-byet]")) BDG.yetOpen = e.target.open; }, true);
