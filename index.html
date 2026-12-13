@@ -1355,7 +1355,9 @@ addEventListener("message", (e) => {
   let d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch { return; }
   const info = d && d.info; if (!info) return;
   if (typeof info.muted === "boolean") pl.muted = info.muted;
-  if (typeof info.playerState === "number") { pl.state = info.playerState; if (info.playerState === 1) pl.loaded(); }
+  if (typeof info.playerState === "number") { pl.state = info.playerState; if (info.playerState === 1) pl.loaded();
+    // 一時停止ボタンが無いので、見ている画面の動画が何かの拍子に止まったら（2＝一時停止）、自分で再生し直す
+    if (info.playerState === 2 && pl.kind === "watch" && pl.target && !document.hidden) setTimeout(() => { if (pl.state === 2 && pl.target && !document.hidden) ytCmd(pl.fr, "playVideo"); }, 400); }
   pl.paint();
 });
 class Player {
@@ -1363,11 +1365,11 @@ class Player {
     this.kind = kind; this.fr = null; this.vid = null; this.target = null; this.muted = true; this.state = -1; this.loadT = 0; this.ctlT = 0;
     const el = document.createElement("div"); el.className = "pl pl-" + kind + " hush"; el.hidden = true;
     const extra = kind === "watch" ? `<button class="pl-ib pl-x" aria-label="全画面をやめる">${IC.down}</button><button class="pl-ib pl-mute" aria-label="音のオンオフ"></button><button class="pl-ib pl-fs" aria-label="全画面"></button>` : "";
-    el.innerHTML = `<div class="pl-tap"></div><span class="pl-live">LIVE</span><div class="pl-ctl" hidden><button class="pl-pp" aria-label="再生・一時停止"></button>${extra}</div><button class="snd pl-snd" aria-label="音のオンオフ"></button>`;
+    el.innerHTML = `<div class="pl-tap"></div><span class="pl-live">LIVE</span><div class="pl-ctl" hidden>${extra}</div><button class="snd pl-snd" aria-label="音のオンオフ"></button>`;
     this.fs = false; this.vert = false;
     el.querySelector(".pl-snd").addEventListener("click", (ev) => { ev.stopPropagation(); soundOn = this.muted; store.set("sound", soundOn); this.sound(soundOn);
       PLAYERS.forEach((o) => { if (o !== this && o.kind !== "watch" && o.fr) { ytCmd(o.fr, soundOn ? "unMute" : "mute"); o.muted = !soundOn; o.paint(); if (!o.target) ytCmd(o.fr, "pauseVideo"); } }); });
-    el.querySelector(".pl-pp").addEventListener("click", (ev) => { ev.stopPropagation(); const on = this.state === 1 || this.state === 3; ytCmd(this.fr, on ? "pauseVideo" : "playVideo"); this.state = on ? 2 : 1; this.paint(); this.ctl(); });
+    // 一時停止はなし（2026-12-13 田岸さん）：止めるとYouTubeのシェア矢印や透かしがまた出るため。操作は音と全画面の2つだけ
     el.querySelector(".pl-tap").addEventListener("click", (ev) => { ev.stopPropagation(); if (this.ctlOn) this.hideCtl(); else this.ctl(); });
     if (kind === "watch") {
       el.querySelector(".pl-mute").addEventListener("click", (ev) => { ev.stopPropagation(); soundOn = this.muted; store.set("sound", soundOn); this.sound(soundOn); this.ctl(); });
@@ -1380,12 +1382,11 @@ class Player {
     this.el.querySelector(".pl-snd").textContent = this.muted ? "🔇 タップで音を出す" : "🔊 音あり（タップで消す）";
     const m = this.el.querySelector(".pl-mute"); if (m) m.innerHTML = this.muted ? IC.muted : IC.vol;
     const f = this.el.querySelector(".pl-fs"); if (f) f.innerHTML = this.fs ? IC.fsOut : IC.fsIn;
-    this.el.querySelector(".pl-pp").innerHTML = this.state === 1 || this.state === 3 ? `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>` : `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`;
   }
-  // YouTubeと同じ：タップで出す／もう一度タップで消す。再生中は3秒で自動で消える、一時停止中は出たまま
+  // タップで音と全画面のボタンを出す／もう一度タップで消す。3秒で自動で消える
   ctl() {
     const c = this.el.querySelector(".pl-ctl"); c.hidden = false; this.ctlOn = true; clearTimeout(this.ctlT);
-    if (this.state === 1 || this.state === 3 || this.state === -1) this.ctlT = setTimeout(() => this.hideCtl(), 3000);
+    this.ctlT = setTimeout(() => this.hideCtl(), 3000);
   }
   hideCtl() { clearTimeout(this.ctlT); this.el.querySelector(".pl-ctl").hidden = true; this.ctlOn = false; }
   enterFs(byRotate = false) {
@@ -1452,7 +1453,7 @@ function flushWatch() {
   fetch(`${SB_URL}/rest/v1/watch_log`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${uid ? SESSION.access_token : SB_KEY}`, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify(rows), keepalive: true }).catch(() => {});
 }
 setInterval(flushWatch, 60000);
-document.addEventListener("visibilitychange", () => { if (document.hidden) flushWatch(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) flushWatch(); else PLAYERS.forEach((p) => { if (p.kind === "watch" && p.target && p.fr && p.state === 2) ytCmd(p.fr, "playVideo"); }); });   // 戻ってきたら止まっていた動画を再生し直す（一時停止ボタンが無いため）
 addEventListener("pagehide", flushWatch);
 addEventListener("resize", () => PLAYERS.forEach((p) => p.place()));
 setInterval(() => PLAYERS.forEach((p) => p.target && p.place()), 1000);
