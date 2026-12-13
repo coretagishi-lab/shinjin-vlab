@@ -437,19 +437,19 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     try { const r = await fetch(SB + "/functions/v1/gift", { method: "POST", headers: { apikey: PK, Authorization: "Bearer " + PK, "Content-Type": "application/json" }, body: JSON.stringify({ action: "shown", key: KEY, ...b }) }); if (!r.ok) throw 0; ackTry = 0; }
     catch { if (++ackTry < 20) { ACK.shown.unshift(...b.shown); ACK.dropped.unshift(...b.dropped); } }
   }, 1500);
-  // ギフトはコメント欄にも「〇〇さん：🎁 △△を贈りました」を出す（2026-12-13 田岸さん：OBSの配置を間違えても、贈ったことが配信に残るように）
+  // ギフトはコメント欄にも「〇〇が△△を贈りました！」（絵文字なし・2026-12-13）を出す（2026-12-13 田岸さん：OBSの配置を間違えても、贈ったことが配信に残るように）
   //   この画面のコメント欄：贈った瞬間に1行。連打（コンボ）は終わったときに、その行の横に「×N」を付ける
   //   わんコメ：あとから行を書き換えられないので、コンボが終わったときに「×N」付きで1行だけ送る（連打でなければ数秒後に1行）
   const ocOn = () => showMode() !== "on" && onecomme === true;
-  const gText = (g) => `🎁 ${g.name}を贈りました`;
-  const gLineStart = (s) => { try { const mode = showMode(); if (mode === "off" && onecomme !== true) return; if (!ocOn() && (mode === "on" || mode === "auto")) s.line = showComment(s.c || { nickname: s.nick }, { cls: "gl", text: gText(s.g), ms: 20000 }); } catch {} };
+  const gText = (s) => `${(s.c && s.c.plain_nick) || s.nick || "リスナー"}が${s.g.name}を贈りました！`;
+  const gLineStart = (s) => { try { const mode = showMode(); if (mode === "off" && onecomme !== true) return; if (!ocOn() && (mode === "on" || mode === "auto")) s.line = showComment(s.c || { nickname: s.nick }, { cls: "gl", text: gText(s), ms: 20000 }); } catch {} };
   const gLineEnd = (s) => { try {
     const n = s.combo, c = s.c || { id: s.ids[0], nickname: s.nick };
-    if (ocOn()) { ocSend({ ...c, id: (c.id || s.ids[0] || "x") + "-g" }, `${gText(s.g)}${n > 1 ? ` ×${n}` : ""}`, { name: s.g.name, n, price: Math.round((Number(s.g.price) || 0) * n * 500 / 330) }); return; }
+    if (ocOn()) { ocSend({ ...c, id: (c.id || s.ids[0] || "x") + "-g" }, `${gText(s)}${n > 1 ? ` ×${n}` : ""}`, { name: s.g.name, n, price: Math.round((Number(s.g.price) || 0) * n * 500 / 330) }); return; }
     if (n <= 1) return;
     const el = s.line;
     if (el && el.isConnected && !el.classList.contains("out")) { el.querySelector("div").insertAdjacentHTML("beforeend", `<span class="gx">×${n.toLocaleString("ja-JP")}</span>`); clearTimeout(el._t); el._t = setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 600); }, 15000); }
-    else if (showMode() !== "off") { const e2 = showComment(c, { cls: "gl", text: gText(s.g), ms: 15000 }); e2.querySelector("div").insertAdjacentHTML("beforeend", `<span class="gx">×${n.toLocaleString("ja-JP")}</span>`); }
+    else if (showMode() !== "off") { const e2 = showComment(c, { cls: "gl", text: gText(s), ms: 15000 }); e2.querySelector("div").insertAdjacentHTML("beforeend", `<span class="gx">×${n.toLocaleString("ja-JP")}</span>`); }
   } catch {} };
   function gEl(html, cls, parent) { const el = document.createElement("div"); el.className = cls; el.innerHTML = html; (parent || $("#gfx")).appendChild(el); return el; }
   async function gEnd(els, ms) { await wait(ms); els.forEach((e) => e && e.classList.add("gout")); await wait(600); els.forEach((e) => e && e.remove()); }
@@ -556,7 +556,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     if (cur) { cur.bump(combo); return; }
     // 箱が開くのは、その配信者にこのアイテムが初めて届いた1個目だけ。2個目からはハートなどと同じく右下の札
     const tot = Number(d.total), first = Number.isFinite(tot) && tot > 0 ? tot - qty < 1 : combo <= qty;
-    if (combo <= qty) try { deliver({ id: "d" + Date.now(), nickname: nick }, { cls: "gf", text: `👗 ${g.name}を贈りました（着せ替え）` }); } catch {}
+    if (combo <= qty) try { deliver({ id: "d" + Date.now(), nickname: nick }, { cls: "gf", text: `${nick}が${g.name}を贈りました！（着せ替え）` }); } catch {}
     if (first) { FXQ.push({ dress: { name: g.name, thumb }, nick }); if (!fxBusy) fxNext(); }
     if (combo >= 2 || !first) { const s2 = session(key, g, nick, NaN, combo); SES.set(key, s2); chips(); }   // 2個目から「×N」
   }

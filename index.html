@@ -1652,12 +1652,12 @@ function vbfShow(c) {
   const box = $("#wLower .w-chat"); if (!box) return;
   let f = box.querySelector(".w-vbf"); if (!f) { box.insertAdjacentHTML("beforeend", `<div class="w-vbf" aria-live="polite"></div>`); f = box.querySelector(".w-vbf"); }
   const gm = /^gift:([^:]+):(\d+)/.exec(String(c.body || "")), g = gm && (GCAT?.gifts || []).find((x) => x.id === gm[1]);
-  const text = c.kind === "gift" ? `🎁 ${g ? g.name : "ギフト"}を贈りました${gm && Number(gm[2]) > 1 ? ` ×${gm[2]}` : ""}` : String(c.body || "");
+  const text = String(c.body || "");
   // ギフトの連打（コンボ）は1行にまとめて、横の「×N」だけ増やす（2026-12-13）
   const gk = c.kind === "gift" && gm ? `${c.user_id || c.plain_nick || c.nickname}|${gm[1]}` : "";
   if (gk) { const old = [...f.children].find((x) => x.dataset.gk === gk && !x.classList.contains("out")); if (old) { old.querySelector(".gx").textContent = Number(gm[2]) > 1 ? `×${Number(gm[2]).toLocaleString("ja-JP")}` : ""; return; } }
   const el = document.createElement("div"); el.className = "vf"; if (gk) el.dataset.gk = gk;
-  const gtext = c.kind === "gift" ? `🎁 ${g ? g.name : "ギフト"}を贈りました` : text;
+  const gtext = c.kind === "gift" ? `${c.plain_nick || c.nickname || "リスナー"}が${g ? g.name : "ギフト"}を贈りました！` : text;
   el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av0">${esc([...(c.nickname || "V")][0])}</span>`}<span><i>Vぶい</i><b>${nickFull(c)}</b>${esc(gtext)}${gk ? `<em class="gx">${gm && Number(gm[2]) > 1 ? `×${Number(gm[2]).toLocaleString("ja-JP")}` : ""}</em>` : ""}</span>`;
   f.appendChild(el); while (f.children.length > 4) f.firstChild.remove();
   setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 600); }, 20000);
