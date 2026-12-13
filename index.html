@@ -168,6 +168,11 @@ a{color:inherit;text-decoration:none}
 .w-bar{flex-wrap:wrap;row-gap:8px}
 .w-bar .who{display:flex;gap:10px;align-items:center;flex:1 0 100%;min-width:0}
 .w-bar .nm{min-width:0;flex:1;font-size:13px;line-height:1.35}
+/* 視聴画面（全画面でないとき）：音と全画面のボタンは動画の上に重ねず、動画のすぐ下（名前の右）に出す（2026-12-13 YouTubeの規約：プレーヤーの上に重ねない） */
+.w-bar .wctl{display:flex;gap:6px;flex:none}
+.w-bar .wcb{width:40px;height:40px;border-radius:50%;border:0;background:#24212f;color:#fff;display:grid;place-items:center;cursor:pointer}
+.w-bar .wcb svg{width:22px;height:22px}
+.pl-watch:not(.fs) .pl-ctl{display:none!important}
 .w-bar .acts{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;flex:1 0 100%}
 .w-bar .nm b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .w-bar .nm span{color:#B8B4CC;font-size:11.5px}
@@ -1382,6 +1387,7 @@ class Player {
     this.el.querySelector(".pl-snd").textContent = this.muted ? "🔇 タップで音を出す" : "🔊 音あり（タップで消す）";
     const m = this.el.querySelector(".pl-mute"); if (m) m.innerHTML = this.muted ? IC.muted : IC.vol;
     const f = this.el.querySelector(".pl-fs"); if (f) f.innerHTML = this.fs ? IC.fsOut : IC.fsIn;
+    if (this.kind === "watch") document.querySelectorAll("#wBar [data-wmute]").forEach((b) => { b.innerHTML = this.muted ? IC.muted : IC.vol; });
   }
   // タップで音と全画面のボタンを出す／もう一度タップで消す。3秒で自動で消える
   ctl() {
@@ -1453,6 +1459,12 @@ function flushWatch() {
   fetch(`${SB_URL}/rest/v1/watch_log`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${uid ? SESSION.access_token : SB_KEY}`, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify(rows), keepalive: true }).catch(() => {});
 }
 setInterval(flushWatch, 60000);
+// 動画の下の音・全画面ボタン（視聴画面）
+document.addEventListener("click", (e) => {
+  if (!WP) return;
+  if (e.target.closest("#wBar [data-wmute]")) { soundOn = WP.muted; store.set("sound", soundOn); WP.sound(soundOn); }
+  else if (e.target.closest("#wBar [data-wfs]")) WP.enterFs();
+});
 document.addEventListener("visibilitychange", () => { if (document.hidden) flushWatch(); else PLAYERS.forEach((p) => { if (p.kind === "watch" && p.target && p.fr && p.state === 2) ytCmd(p.fr, "playVideo"); }); });   // 戻ってきたら止まっていた動画を再生し直す（一時停止ボタンが無いため）
 addEventListener("pagehide", flushWatch);
 addEventListener("resize", () => PLAYERS.forEach((p) => p.place()));
@@ -1562,7 +1574,7 @@ function openWatch(vid, push = true) {
   $("#wPlayer").classList.toggle("vert", isVert(s));
   const sub = s.status === "live" ? `${s.last_viewers != null ? s.last_viewers + "人が視聴中" : "配信中"}` : s.status === "upcoming" ? `${md(s.scheduled_start_at)} ${hm(s.scheduled_start_at)}開始` : "アーカイブ";
   $("#wBar").innerHTML = `<div class="who"><button class="av" data-wopen="${esc(c.id)}" aria-label="カードを見る">${img(c.thumbnail_url, c)}</button>
-    <div class="nm"><b>${esc(c.title)}</b><span>${sub}</span>${s.status === "live" ? liveAlts(s).map((a) => `<button class="altv" data-wv="${esc(a.id)}" data-cid="${esc(c.id)}">${altLabel(s, a)}</button>`).join("") : ""}</div></div><div class="acts">
+    <div class="nm"><b>${esc(c.title)}</b><span>${sub}</span>${s.status === "live" ? liveAlts(s).map((a) => `<button class="altv" data-wv="${esc(a.id)}" data-cid="${esc(c.id)}">${altLabel(s, a)}</button>`).join("") : ""}</div><span class="wctl"><button class="wcb" data-wmute aria-label="音のオンオフ">${WP && !WP.muted ? IC.vol : IC.muted}</button><button class="wcb" data-wfs aria-label="全画面">${IC.fsIn}</button></span></div><div class="acts">
     <a class="wb sub" href="${ytChan(c.id)}?sub_confirmation=1" target="_blank" rel="noopener" data-sub="${esc(c.id)}">＋ 登録</a>
     <button class="wb" data-fav="${esc(c.id)}" aria-pressed="${favs.has(c.id)}">♡ 推す</button>
     <button class="wb" data-wopen="${esc(c.id)}">カード</button>
