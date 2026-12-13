@@ -40,6 +40,8 @@ html{-webkit-text-size-adjust:none;text-size-adjust:none}
 .gvid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .gvid canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .cm.gf b i{background:#ff5fa8}
+.cm.gl{border-color:#ffd25e}.cm.gl .gx{display:inline-block;margin-left:10px;color:#ffd25e;font-weight:900;animation:gxin .35s ease both}
+@keyframes gxin{from{transform:scale(1.8);opacity:0}to{transform:scale(1);opacity:1}}
 #gchips{position:absolute;right:40px;bottom:200px;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:14px}
 #gtop{position:absolute;inset:0}
 #labw{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;background:#0b0a12;pointer-events:auto}
@@ -349,7 +351,8 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av">${esc([...(c.nickname || "V")][0])}</span>`}<div><b>${nickFull(c)}<i>Vぶい</i></b>${esc(text ?? c.body)}</div>`;
     const st = $("#stack"); st.appendChild(el);
     while (st.children.length > 5) st.firstChild.remove();
-    setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 600); }, ms);
+    el._t = setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 600); }, ms);
+    return el;
   }
   // わんコメ優先、なければこの画面に（設定に従う）
   async function deliver(c, opt = {}) {
@@ -434,8 +437,20 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     try { const r = await fetch(SB + "/functions/v1/gift", { method: "POST", headers: { apikey: PK, Authorization: "Bearer " + PK, "Content-Type": "application/json" }, body: JSON.stringify({ action: "shown", key: KEY, ...b }) }); if (!r.ok) throw 0; ackTry = 0; }
     catch { if (++ackTry < 20) { ACK.shown.unshift(...b.shown); ACK.dropped.unshift(...b.dropped); } }
   }, 1500);
-  // ギフトは右下の札だけで見せる（この画面のコメント欄には書かない）。わんコメを使っている人には、わんコメにだけ1行送る
-  const gLine = (c, g, n) => { try { if (showMode() !== "on") ocSend({ ...c, id: (c.id || "x") + "-" + n }, `🎁 ${g.name}を贈りました${n > 1 ? ` ×${n}` : ""}`, { name: g.name, n, price: Math.round((Number(g.price) || 0) * n * 500 / 330) }); } catch {} };
+  // ギフトはコメント欄にも「〇〇さん：🎁 △△を贈りました」を出す（2026-12-13 田岸さん：OBSの配置を間違えても、贈ったことが配信に残るように）
+  //   この画面のコメント欄：贈った瞬間に1行。連打（コンボ）は終わったときに、その行の横に「×N」を付ける
+  //   わんコメ：あとから行を書き換えられないので、コンボが終わったときに「×N」付きで1行だけ送る（連打でなければ数秒後に1行）
+  const ocOn = () => showMode() !== "on" && onecomme === true;
+  const gText = (g) => `🎁 ${g.name}を贈りました`;
+  const gLineStart = (s) => { try { const mode = showMode(); if (mode === "off" && onecomme !== true) return; if (!ocOn() && (mode === "on" || mode === "auto")) s.line = showComment(s.c || { nickname: s.nick }, { cls: "gl", text: gText(s.g), ms: 20000 }); } catch {} };
+  const gLineEnd = (s) => { try {
+    const n = s.combo, c = s.c || { id: s.ids[0], nickname: s.nick };
+    if (ocOn()) { ocSend({ ...c, id: (c.id || s.ids[0] || "x") + "-g" }, `${gText(s.g)}${n > 1 ? ` ×${n}` : ""}`, { name: s.g.name, n, price: Math.round((Number(s.g.price) || 0) * n * 500 / 330) }); return; }
+    if (n <= 1) return;
+    const el = s.line;
+    if (el && el.isConnected && !el.classList.contains("out")) { el.querySelector("div").insertAdjacentHTML("beforeend", `<span class="gx">×${n.toLocaleString("ja-JP")}</span>`); clearTimeout(el._t); el._t = setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 600); }, 15000); }
+    else if (showMode() !== "off") { const e2 = showComment(c, { cls: "gl", text: gText(s.g), ms: 15000 }); e2.querySelector("div").insertAdjacentHTML("beforeend", `<span class="gx">×${n.toLocaleString("ja-JP")}</span>`); }
+  } catch {} };
   function gEl(html, cls, parent) { const el = document.createElement("div"); el.className = cls; el.innerHTML = html; (parent || $("#gfx")).appendChild(el); return el; }
   async function gEnd(els, ms) { await wait(ms); els.forEach((e) => e && e.classList.add("gout")); await wait(600); els.forEach((e) => e && e.remove()); }
   const lvOf = (n) => Math.min(9, Math.floor(n / 100));   // 100コンボごとに札が豪華になる
@@ -463,7 +478,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
       else { ackIds([id], "dropped"); return; }
     }
     const s = session(key, g, nick, id, combo); s.c = c; SES.set(key, s);
-    gLine(c, g, combo);                                            // コメント欄：始まりに1回、連打なら終わりに「×N」でもう1回
+    gLineStart(s);                                                 // コメント欄：贈った瞬間に1行（コンボの「×N」は終わったときに横へ）
     // 真ん中に出すのは今は鳳凰だけ。それ以外は右下の札（〇〇さんから△△ ×N）だけ
     if (isCenter(g)) { FXQ.push(s); if (!fxBusy) fxNext(); }
     chips();
@@ -482,7 +497,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   }
   function endSes(s) {
     SES.delete(s.key);
-    if (s.combo > 1) gLine({ id: s.ids[0], nickname: s.nick }, s.g, s.combo);
+    gLineEnd(s);
     const el = s.chip; s.chip = null; if (el) { el.classList.add("gout"); setTimeout(() => { el.remove(); chips(); }, 600); } else chips();
   }
   // 右下の札：同時に4枚まで。空いたら順番待ちのものを出す
@@ -823,7 +838,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     const id = Number(c.id), nick = c.nickname || "リスナー";
     if (!code) code = localResult(gid);
     if (Number.isFinite(id)) ackIds([id], "shown");                 // 結果はもう決まっているので、受け取ったらすぐ「出ました」
-    gLine(c, g, 1);
+    { const s1 = { c, g, nick, ids: [id], combo: 1 }; gLineStart(s1); gLineEnd(s1); }
     FXQ.push({ rand: { gid, code }, g, nick, ids: [id] }); if (!fxBusy) fxNext();
   }
   async function randFinish(s, label, big) {

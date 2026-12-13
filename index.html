@@ -248,6 +248,7 @@ a{color:inherit;text-decoration:none}
 .w-vbf .vf b{color:#ffb3d6;margin-right:6px;font-size:12px}
 .w-vbf .vf i{font-style:normal;font-size:9.5px;background:#ff5fa8;color:#fff;border-radius:4px;padding:0 4px;margin-right:5px;vertical-align:1px}
 .w-vbf .vf.out{opacity:0;transition:opacity .5s}
+.w-vbf .vf .gx{font-style:normal;font-weight:900;color:#ffd25e;margin-left:6px}
 .gp-grid .gi{position:relative;border:2px solid #eee4f3;background:#fff;border-radius:14px;padding:10px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:1px;font:inherit;cursor:pointer;color:#2a2238}
 .gp-grid .gi:active{border-color:#ff5fa8;background:#fff2f8}
 .gp-grid .gi.hit .ic{animation:gihit .25s ease-out}
@@ -1652,8 +1653,12 @@ function vbfShow(c) {
   let f = box.querySelector(".w-vbf"); if (!f) { box.insertAdjacentHTML("beforeend", `<div class="w-vbf" aria-live="polite"></div>`); f = box.querySelector(".w-vbf"); }
   const gm = /^gift:([^:]+):(\d+)/.exec(String(c.body || "")), g = gm && (GCAT?.gifts || []).find((x) => x.id === gm[1]);
   const text = c.kind === "gift" ? `🎁 ${g ? g.name : "ギフト"}を贈りました${gm && Number(gm[2]) > 1 ? ` ×${gm[2]}` : ""}` : String(c.body || "");
-  const el = document.createElement("div"); el.className = "vf";
-  el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av0">${esc([...(c.nickname || "V")][0])}</span>`}<span><i>Vぶい</i><b>${nickFull(c)}</b>${esc(text)}</span>`;
+  // ギフトの連打（コンボ）は1行にまとめて、横の「×N」だけ増やす（2026-12-13）
+  const gk = c.kind === "gift" && gm ? `${c.user_id || c.plain_nick || c.nickname}|${gm[1]}` : "";
+  if (gk) { const old = [...f.children].find((x) => x.dataset.gk === gk && !x.classList.contains("out")); if (old) { old.querySelector(".gx").textContent = Number(gm[2]) > 1 ? `×${Number(gm[2]).toLocaleString("ja-JP")}` : ""; return; } }
+  const el = document.createElement("div"); el.className = "vf"; if (gk) el.dataset.gk = gk;
+  const gtext = c.kind === "gift" ? `🎁 ${g ? g.name : "ギフト"}を贈りました` : text;
+  el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av0">${esc([...(c.nickname || "V")][0])}</span>`}<span><i>Vぶい</i><b>${nickFull(c)}</b>${esc(gtext)}${gk ? `<em class="gx">${gm && Number(gm[2]) > 1 ? `×${Number(gm[2]).toLocaleString("ja-JP")}` : ""}</em>` : ""}</span>`;
   f.appendChild(el); while (f.children.length > 4) f.firstChild.remove();
   setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 600); }, 20000);
 }
