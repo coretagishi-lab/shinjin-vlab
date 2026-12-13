@@ -184,6 +184,17 @@ a{color:inherit;text-decoration:none}
 /* YouTubeチャットの上の「トップチャット・メニュー」の帯（約49px）は使わないので、上にずらして隠す */
 .w-chat iframe{position:absolute;left:0;right:0;top:-49px;width:100%;height:calc(100% + 49px + 96px);border:0}
 .w-chat .w-rank{position:absolute;inset:0;overflow:auto;background:#14121c;color:#fff;padding:10px 12px}
+/* Vぶいのコメント欄（OBSとつながっている配信では、開いたときはこちら。さかのぼって読める）2026-12-14 */
+.w-chat .w-vv{position:absolute;inset:0;overflow:auto;background:#14121c;color:#fff;padding:10px 12px 14px;display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain}
+.w-vv .vr{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5}
+.w-vv .vr img,.w-vv .vr .av0{flex:none;width:28px;height:28px;border-radius:50%;object-fit:cover;background:#ff5fa8;display:grid;place-items:center;font-size:12px;font-weight:900;color:#fff}
+.w-vv .vr b{display:block;color:#ffb3d6;font-size:12px;font-weight:700}
+.w-vv .vr.g .tx{color:#ffd25e;font-weight:700}
+.w-vv .vr.r .tx{color:#8be3ff;font-weight:700}
+.w-vv .vr .gx{font-style:normal;font-weight:900;color:#ffd25e;margin-left:6px}
+.w-vv .vr .tx{overflow-wrap:anywhere}
+.w-chat .w-vv[hidden]{display:none}
+.w-vv .vv0{margin:auto;text-align:center;color:#8d86a0;font-size:13px;line-height:1.7;padding:16px}
 .wtabs{flex:none;display:flex;gap:6px;padding:6px 10px;background:#14121c;border-top:1px solid #2A2738}
 .wtabs button{flex:1;border:0;border-radius:10px;padding:8px 6px;font:inherit;font-size:13px;font-weight:700;font-feature-settings:"palt";letter-spacing:.02em;white-space:nowrap;background:#221f2e;color:#b9b2c9;cursor:pointer}
 .wtabs button[aria-pressed="true"]{background:#fff;color:#14121c}
@@ -1601,7 +1612,10 @@ function openWatch(vid, push = true) {
   // いちばん下：コメント欄＋🎁（配信中。お試しモードはアーカイブでも🎁だけ出す）
   const wBot = s.status === "live" || gDemo() ? `<div class="w-bot">${s.status !== "live" ? `<span class="w-wait">🧪 お試しモード：🎁からギフトを試せます</span>` : vbOK ? vbuiCommentBar(c.id) : `<div class="w-wait" aria-disabled="true">コメント欄：VTuberの設定待ち💤</div>`}<button class="gfb" data-gift="${esc(c.id)}" aria-label="ギフト">🎁</button></div>` : "";
   $("#wLower").innerHTML = (R0 ? `<div class="w-sos">🦸 <b>ヒーローどこだ〜！</b>${R0.message ? `「${esc(R0.message)}」` : ""}　来てくれてありがとう！ コメントで「救援きたよ」って伝えてあげてね${heroNote}</div>` : "") + (canChat
-    ? `<div class="wtabs"><button data-wtab="chat" aria-pressed="true">💬 チャット</button><button data-wtab="rank" aria-pressed="false" data-ch="${esc(c.id)}">🏆 ギフトランキング</button></div><div class="w-chat"><iframe src="https://www.youtube.com/live_chat?v=${encodeURIComponent(vid)}&embed_domain=${encodeURIComponent(location.hostname)}" title="チャット"></iframe><div class="w-rank" hidden></div></div>${wBot}`
+    ? (vbOK
+      // OBSとつながっている配信：開いたときはVぶいのコメント欄。YouTubeのチャットは押したときだけ読み込む（2026-12-14 田岸さん）
+      ? `<div class="wtabs"><button data-wtab="vv" aria-pressed="true">💬 Vぶい</button><button data-wtab="yt" aria-pressed="false">YouTube</button><button data-wtab="rank" aria-pressed="false" data-ch="${esc(c.id)}">🏆 ランキング</button></div><div class="w-chat" data-ytsrc="https://www.youtube.com/live_chat?v=${encodeURIComponent(vid)}&embed_domain=${encodeURIComponent(location.hostname)}"><div class="w-vv" aria-live="polite"><p class="vv0">読み込み中…</p></div><div class="w-rank" hidden></div></div>${wBot}`
+      : `<div class="wtabs"><button data-wtab="chat" aria-pressed="true">💬 チャット</button><button data-wtab="rank" aria-pressed="false" data-ch="${esc(c.id)}">🏆 ギフトランキング</button></div><div class="w-chat"><iframe src="https://www.youtube.com/live_chat?v=${encodeURIComponent(vid)}&embed_domain=${encodeURIComponent(location.hostname)}" title="チャット"></iframe><div class="w-rank" hidden></div></div>${wBot}`)
     : chatOff ? `<div class="w-off">この配信はチャットがオフになっています。<br>映像と音声だけ楽しめます。</div>${wBot}` : `<div class="w-note"><b>アーカイブを再生中</b><br>配信中の枠では、ここにチャットが出て、そのままコメントできます。</div>${wBot}`);
   const w = $("#watch"); w.hidden = false; requestAnimationFrame(() => w.classList.add("open"));
   HP?.stop(); DP?.stop();
@@ -1647,15 +1661,42 @@ if (window.visualViewport) {
 const VBF = { cid: null, after: 0, t: 0, busy: false };
 function vbfStart(cid) {
   vbfStop(); VBF.cid = cid; VBF.after = 0;
+  const ytOn = () => !$("#wLower [data-wtab='vv']") || $("#wLower [data-wtab='yt']")?.getAttribute("aria-pressed") === "true";
   const tick = async () => {
     if (!watchVid || VBF.cid !== cid || VBF.busy) return; VBF.busy = true;
     try {
+      if (!VBF.after && $("#wLower .w-vv")) {   // はじめに、この配信でこれまでに届いた分をさかのぼって出す
+        const h = await fetch(`${SB_URL}/functions/v1/vfeed`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ channel_id: cid }) }).then((x) => x.json()).catch(() => ({}));
+        if (VBF.cid !== cid) { VBF.busy = false; return; }
+        vvReset(); (h.items || []).forEach((c) => vvAdd(c));
+        if (h.last) VBF.after = h.last;
+      }
       const r = await giftApi({ action: "feed", channel_id: cid, after: VBF.after });
-      if (r.ok) { const first = !VBF.after; VBF.after = r.last || VBF.after; if (!first) (r.items || []).forEach(vbfShow); }
+      if (r.ok) { const first = !VBF.after; VBF.after = r.last || VBF.after; if (!first) (r.items || []).forEach((c) => { vvAdd(c); if (ytOn()) vbfShow(c); }); }
+      if (first0) { first0 = false; vvEmpty(); }
     } catch {}
     VBF.busy = false;
   };
+  let first0 = true;
   tick(); VBF.t = setInterval(tick, 4000);
+}
+// Vぶいのコメント欄：1行ずつ足す。同じ人の同じギフトの連打は1行にまとめて「×N」だけ増やす。いちばん下を見ているときだけ自動で下へ
+const VV_SEEN = new Set();
+function vvReset() { VV_SEEN.clear(); const b = $("#wLower .w-vv"); if (b) b.innerHTML = ""; }
+function vvEmpty() { const b = $("#wLower .w-vv"); if (b && !b.querySelector(".vr")) b.innerHTML = `<p class="vv0">まだVぶいからのコメントはありません。<br>下の欄からコメントすると、配信画面に映ります。</p>`; }
+function vvAdd(c) {
+  const b = $("#wLower .w-vv"); if (!b || (c.id && VV_SEEN.has(c.id))) return; if (c.id) VV_SEEN.add(c.id);
+  b.querySelector(".vv0")?.remove();
+  const near = b.scrollHeight - b.scrollTop - b.clientHeight < 60;
+  const gm = /^gift:([^:]+):(\d+)/.exec(String(c.body || "")), g = gm && (GCAT?.gifts || []).find((x) => x.id === gm[1]);
+  const gk = c.kind === "gift" && gm ? `${c.plain_nick || c.nickname}|${gm[1]}` : "";
+  const nX = gm && Number(gm[2]) > 1 ? `×${Number(gm[2]).toLocaleString("ja-JP")}` : "";
+  if (gk) { const last = b.lastElementChild; if (last && last.dataset.gk === gk && Date.now() - Number(last.dataset.t) < 15000) { last.querySelector(".gx").textContent = nX; last.dataset.t = Date.now(); if (near) b.scrollTop = b.scrollHeight; return; } }
+  const el = document.createElement("div"); el.className = "vr" + (c.kind === "gift" ? " g" : c.kind === "rescue" ? " r" : ""); if (c.id) el.dataset.id = c.id; if (gk) { el.dataset.gk = gk; el.dataset.t = Date.now(); }
+  const text = c.kind === "gift" ? `${c.plain_nick || c.nickname || "リスナー"}が${g ? g.name : "ギフト"}を贈りました！` : String(c.body || "");
+  el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av0">${esc([...(c.plain_nick || c.nickname || "V")][0])}</span>`}<div><b>${nickFull(c)}</b><span class="tx">${esc(text)}</span>${gk ? `<em class="gx">${nX}</em>` : ""}</div>`;
+  b.appendChild(el); while (b.children.length > 300) b.firstElementChild.remove();
+  if (near) b.scrollTop = b.scrollHeight;
 }
 function vbfStop() { clearInterval(VBF.t); VBF.cid = null; }
 function vbfShow(c) {
@@ -3219,6 +3260,14 @@ document.addEventListener("click", (e) => {
   const rank = t.dataset.wtab === "rank";
   document.querySelectorAll("#wLower [data-wtab]").forEach((b) => b.setAttribute("aria-pressed", String(b === t)));
   const box = $("#wLower .w-rank"); if (box) box.hidden = !rank;
+  // Vぶい ⇔ YouTube の切り替え（OBSとつながっている配信だけ）。Vぶいに戻したらYouTubeのチャットは消す
+  const ch = $("#wLower .w-chat"), vv = ch?.querySelector(".w-vv");
+  if (vv && t.dataset.wtab !== "rank") {
+    const yt = t.dataset.wtab === "yt"; vv.hidden = yt;
+    let fr = ch.querySelector("iframe");
+    if (yt && !fr) ch.insertAdjacentHTML("afterbegin", `<iframe src="${esc(ch.dataset.ytsrc)}" title="YouTubeのチャット"></iframe>`);
+    if (!yt) { fr?.remove(); ch.querySelector(".w-vbf")?.remove(); vv.scrollTop = vv.scrollHeight; }
+  }
   clearInterval(rkTimer); if (rank) { rankLoad(); rkTimer = setInterval(() => { if (!watchVid) clearInterval(rkTimer); else rankLoad(); }, 20e3); }
 });
 
