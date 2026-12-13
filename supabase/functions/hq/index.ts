@@ -97,12 +97,17 @@ Deno.serve(async (req) => {
         all("channels", "id,title,thumbnail_url,custom_icon_url,subscriber_count,subscriber_hidden,first_stream_at,channel_created_at,registered,status,created_at", (q) => q.neq("status", "removed")),
         all("streams", "id,channel_id,title,status,scheduled_start_at,actual_start_at,actual_end_at,peak_viewers,last_viewers,view_count,like_count,comment_count,is_first_stream,is_vertical", (q) => q.not("actual_start_at", "is", null)),
         all("channel_daily", "channel_id,day,subscriber_count,view_count"),
-        all("events", "channel_id,kind,session_id,created_at"),
+        all("events", "channel_id,kind,session_id,created_at,meta"),   // meta：どこから来たか・入口・端末など（2026-12-14）
         all("oshi", "channel_id,is_top"),
         all("vbui_comments", "channel_id,kind,created_at,hidden", (q) => q.in("kind", ["comment", "rescue"])),
       ]);
       const { data: listen } = await sb.rpc("hq_listen");
-      return j({ ok: true, at: new Date().toISOString(), channels, streams, daily, events, oshi, vbc, listen: listen || {} });
+      // アクセス・動きのページ用（2026-12-14）：登録した日と、ギフトの記録（日時・金額・状態だけ）
+      const [signups, gifts] = await Promise.all([
+        all("profiles", "created_at").catch(() => []),
+        all("gift_sends", "created_at,yen,status,qty").catch(() => []),
+      ]);
+      return j({ ok: true, at: new Date().toISOString(), channels, streams, daily, events, oshi, vbc, listen: listen || {}, signups, gifts });
     }
     return j({ error: "bad_action" }, 400);
   } catch (e) {

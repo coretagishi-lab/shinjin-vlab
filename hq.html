@@ -220,7 +220,7 @@ function prep(d) {
 
 /* ---------- 各ページ ---------- */
 const TABS = [
-  ["grow", "伸びる子の共通点"], ["length", "配信の長さ・回数"], ["time", "時間帯・曜日"], ["genre", "ゲーム・ジャンル"],
+  ["access", "アクセス・動き"], ["grow", "伸びる子の共通点"], ["length", "配信の長さ・回数"], ["time", "時間帯・曜日"], ["genre", "ゲーム・ジャンル"],
   ["title", "タイトル・告知"], ["first", "デビュー直後"], ["fans", "リスナーの動き"], ["vv", "Vぶいの効果"], ["list", "VTuber一覧"], ["next", "データの集め方"],
 ];
 let tab = "grow";
@@ -474,6 +474,53 @@ function pageFans() {
     ${lkRows.length ? `<div class="cmp" style="grid-template-columns:1fr auto auto"><div class="h">　</div><div class="h n">Vぶいに入る前</div><div class="h n">入った後</div><div>1回の配信あたりのスパチャ（平均）</div><div class="n">${fmt(per(preJ))}円</div><div class="n ${per(postJ) > per(preJ) ? "up" : ""}">${fmt(per(postJ))}円</div><div>記録された配信の数</div><div class="n">${fmt(preJ.length)}</div><div class="n">${fmt(postJ.length)}</div></div>` : `<p class="note">まだデータがありません。つないだリスナーが、本人登録した子の配信でコメントすると出てきます。</p>`}
   </section>`;
 }
+/* ---------- アクセス・動き（2026-12-14）：Vぶいに来た人と、Vぶいの中でしたこと ---------- */
+const jday = (t) => new Date(Date.parse(t) + 9 * 3600e3).toISOString().slice(0, 10);
+const refName = (h) => !h || h === "direct" ? "直接（ブックマーク・アプリ・入力）" : /(^|\.)google\./.test(h) ? "Google検索" : /yahoo/.test(h) ? "Yahoo!検索" : /bing\./.test(h) ? "Bing検索" : /^(x\.com|t\.co|twitter\.com)$/.test(h) ? "X（旧Twitter）" : /youtube\.com|youtu\.be/.test(h) ? "YouTube" : /instagram/.test(h) ? "Instagram" : /tiktok/.test(h) ? "TikTok" : /discord/.test(h) ? "Discord" : h;
+function pageAccess() {
+  const DAYS = 30, now = Date.now(), from = now - DAYS * 864e5;
+  const ev = (D.events || []).filter((e) => Date.parse(e.created_at) >= from);
+  const visits = ev.filter((e) => e.kind === "visit");
+  const devs = (arr) => new Set(arr.map((e) => e.session_id)).size;
+  const since = (ms) => (e) => Date.parse(e.created_at) >= now - ms;
+  const days = []; for (let i = DAYS - 1; i >= 0; i--) days.push(jday(new Date(now - i * 864e5).toISOString()));
+  const last14 = days.slice(-14);   // グラフは直近14日（スマホの幅に収まるように）
+  const dlab = (d, i) => (i === 0 || d.endsWith("-01") ? `${+d.slice(5, 7)}/${+d.slice(8)}` : String(+d.slice(8)));   // 日付は日だけ（最初と月の変わり目だけ「月/日」）
+  const byDay = new Map(days.map((d) => [d, new Set()])), newByDay = new Map(days.map((d) => [d, 0]));
+  for (const e of visits) { const d = jday(e.created_at); byDay.get(d)?.add(e.session_id); if (e.meta?.first) newByDay.set(d, (newByDay.get(d) || 0) + 1); }
+  const cnt = (arr, key) => { const m = new Map(); for (const e of arr) { const k = key(e); if (k == null) continue; m.set(k, (m.get(k) || 0) + 1); } return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([label, value]) => ({ label, value })); };
+  // 参照元・入口・端末は「端末ごとにその日の最初の1回」で数える
+  const firstOfDay = new Map(); for (const e of [...visits].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))) { const k = e.session_id + "|" + jday(e.created_at); if (!firstOfDay.has(k)) firstOfDay.set(k, e); }
+  const fv = [...firstOfDay.values()];
+  const refs = cnt(fv, (e) => refName(e.meta?.ref)).slice(0, 12);
+  const lands = cnt(fv, (e) => ({ home: "トップ", card: "VTuberのカード（共有リンク）", watch: "配信を見る画面（共有リンク）", ref: "紹介リンク", charge_back: "チャージから戻った" }[e.meta?.land] || "不明"));
+  const devsplit = cnt(fv, (e) => ({ phone: "スマホ", tablet: "タブレット", pc: "パソコン" }[e.meta?.dev] || "不明"));
+  const tabs = cnt(ev.filter((e) => e.kind === "tab"), (e) => ({ home: "ホーム", discover: "発掘", dir: "名鑑", sched: "予定", my: "マイページ" }[e.meta?.t] || e.meta?.t || "不明"));
+  // 30日間で、それぞれの行動をした端末の数（入口から順に）
+  const did = (k) => devs(ev.filter((e) => (Array.isArray(k) ? k.includes(e.kind) : e.kind === k)));
+  const funnel = [["Vぶいに来た", devs(visits)], ["配信を見に行った", did(["click_watch", "watch_open"])], ["推しリストに入れた", did("oshi_add")], ["ログインした（新しい端末）", did("login")], ["Vぶいでコメントした", did("comment")], ["ギフトを贈った", did("gift")]].map(([label, value]) => ({ label, value }));
+  const su = (D.signups || []).filter((r) => Date.parse(r.created_at) >= from).length;
+  const gs = (D.gifts || []).filter((r) => Date.parse(r.created_at) >= from);
+  const gYen = gs.filter((r) => r.status === "shown").reduce((a, r) => a + (Number(r.yen) || 0), 0), gRef = gs.filter((r) => r.status === "refunded").length;
+  const firstVisit = visits.length ? visits.reduce((a, e) => (Date.parse(e.created_at) < Date.parse(a.created_at) ? e : a)).created_at : null;
+  return `<section class="card"><h2>Vぶいに来た人（直近${DAYS}日）</h2>
+    <p class="lead">同じ端末は1人として数えています（ログインしていなくても数えます）。名前・メール・IPアドレスなど、個人が分かる情報は記録していません。${firstVisit ? `記録は${esc(jday(firstVisit).slice(5).replace("-", "/"))}から。` : "記録は2026/12/14から始まります。"}</p>
+    <div class="sum"><div><b>${fmt(devs(visits.filter(since(864e5))))}人</b><span>きょう（24時間）</span></div><div><b>${fmt(devs(visits.filter(since(7 * 864e5))))}人</b><span>7日間</span></div><div><b>${fmt(devs(visits))}人</b><span>${DAYS}日間</span></div><div><b>${fmt(visits.filter((e) => e.meta?.first).length)}人</b><span>初めて来た端末</span></div><div><b>${fmt(su)}人</b><span>アカウント登録</span></div><div><b>${fmt(gs.length)}回</b><span>ギフト（表示 ${fmt(gYen)}円・お戻し ${fmt(gRef)}回）</span></div></div>
+    <h3>日ごとの人数（直近14日）</h3>${vbars(last14.map((d, i) => ({ label: dlab(d, i), value: byDay.get(d).size })), { unit: "人", digits: 0 })}
+    <h3>そのうち初めて来た端末（直近14日）</h3>${vbars(last14.map((d, i) => ({ label: dlab(d, i), value: newByDay.get(d) || 0 })), { unit: "人", digits: 0 })}
+  </section>
+  <section class="card"><h2>どこから来たか</h2>
+    <p class="lead">リンク元のサイト（ドメインだけ）です。Google検索から来た人が多いほど、検索に出ています。</p>
+    ${hbars(hiTop(refs), { unit: "回", digits: 0 })}
+    <h3>入口</h3>${hbars(lands, { unit: "回", digits: 0 })}
+    <h3>端末</h3>${hbars(devsplit, { unit: "回", digits: 0 })}
+  </section>
+  <section class="card"><h2>Vぶいの中でしたこと（${DAYS}日間・端末の数）</h2>
+    ${hbars(funnel, { unit: "人", digits: 0 })}
+    <h3>よく開かれるタブ</h3>${hbars(tabs, { unit: "回", digits: 0 })}
+    <p class="note">アカウント登録・ギフトはデータベースの記録から、それ以外はVぶいの画面からの記録です。テスト環境・広告ブロックをしている端末の分は入りません。</p>
+  </section>`;
+}
 function pageNext() {
   return `<section class="card"><h2>データの集め方</h2>
     <p class="lead">YouTubeの1日の利用枠（10,000）は「人を増やす」ことを優先して、分析にはなるべく使わない方針です。</p>
@@ -492,7 +539,7 @@ function pageNext() {
 function render() {
   try { localStorage.setItem("hqTab", tab); } catch {}
   $("#tabs").innerHTML = TABS.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("");
-  const P = { fans: pageFans, grow: pageGrow, length: pageLength, time: pageTime, genre: pageGenre, title: pageTitle, first: pageFirst, vv: pageVV, list: pageList, next: pageNext }[tab] || pageGrow;
+  const P = { access: pageAccess, fans: pageFans, grow: pageGrow, length: pageLength, time: pageTime, genre: pageGenre, title: pageTitle, first: pageFirst, vv: pageVV, list: pageList, next: pageNext }[tab] || pageGrow;
   $("#view").innerHTML = (tab === "grow" ? summary() : "") + P();
 }
 document.addEventListener("click", (e) => {

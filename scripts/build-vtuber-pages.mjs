@@ -129,7 +129,9 @@ ${recent.length ? `<h2>最近の配信</h2><ul class="st">${recent.map((s) => `<
 }
 
 const { channels, streams } = await load();
-const list = channels.filter((c) => validId(c.id));
+// Vぶい公式（運営のテスト用チャンネル）は作らない：「Vブイ」で検索したときにトップページと取り合わないように（2026-12-14）
+const SKIP = new Set(["UCb1mQUGY3CHz_fGHYwBpXsQ"]);
+const list = channels.filter((c) => validId(c.id) && !SKIP.has(c.id));
 fs.mkdirSync(OUT, { recursive: true });
 const keep = new Set();
 for (const c of list) {
