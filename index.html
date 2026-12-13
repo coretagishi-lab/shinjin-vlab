@@ -1004,7 +1004,14 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 let SID = store.get("sid", null);
+const FIRST_VISIT = !SID;
 if (!SID) { SID = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)); store.set("sid", SID); }
+// 開いたときに1回：どこから来たか（参照元はドメインだけ）・入口・端末の種類・初めての端末か
+setTimeout(() => { try {
+  const q = new URLSearchParams(location.search), rh = (() => { try { const h = new URL(document.referrer).hostname; return h && h !== location.hostname ? h.replace(/^www\./, "").slice(0, 60) : ""; } catch { return ""; } })();
+  const land = q.get("w") ? "watch" : q.get("c") ? "card" : q.get("ref") ? "ref" : q.get("charged") ? "charge_back" : "home";
+  logEvent("visit", q.get("c") || null, { ref: rh || "direct", src: (q.get("utm_source") || "").slice(0, 40) || undefined, land, dev: /iPhone|Android.+Mobile|Mobile/i.test(navigator.userAgent) ? "phone" : /iPad|Android/i.test(navigator.userAgent) ? "tablet" : "pc", pwa: matchMedia("(display-mode: standalone)").matches || undefined, first: FIRST_VISIT || undefined });
+} catch {} }, 0);
 const favs = new Set(), tops = new Set(); // ログインすると推しリストが入る
 const seen = new Set(store.get("seen", []));
 
@@ -1028,12 +1035,15 @@ async function restAll(path, maxPages = 20) {
   }
   return out;
 }
-function logEvent(kind, channel_id) {
-  if (!live) return;
+// アクセス・動きの記録（2026-12-14）：ACT のものはデータを読み込む前でも記録する。meta はおまけの情報（個人を特定しないものだけ）
+const ACT = new Set(["visit", "tab", "login", "signup", "gift", "charge", "comment", "oshi_add", "watch_open"]);
+function logEvent(kind, channel_id, meta) {
+  if (!live && !ACT.has(kind)) return;
+  if (IS_TEST) return;   // テスト環境は記録しない
   fetch(`${SB_URL}/rest/v1/events`, {
     method: "POST",
     headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json", Prefer: "return=minimal" },
-    body: JSON.stringify({ kind, channel_id, session_id: SID }),
+    body: JSON.stringify({ kind, channel_id: channel_id || null, session_id: SID, ...(meta ? { meta } : {}) }),
     keepalive: true,
   }).catch(() => {});
 }
@@ -1205,7 +1215,7 @@ async function oshiToggle(id) {
     const { error } = await AUTH.from("oshi").insert(row);
     if (error) return toast("うまくいきませんでした。もう一度お試しください");
     favs.add(id); KOSAN[id] = { since: row.since, subs: row.subs_at, day: row.day_at, visits: [], rescues: [] };
-    toast("🏅 推しリストに入れました！");
+    toast("🏅 推しリストに入れました！"); logEvent("oshi_add", id);
   }
   oshiRefreshUI(id);
 }
@@ -1976,7 +1986,7 @@ async function saveNick() {
   const { error } = await q; if (error) return toast("保存できませんでした。もう一度お試しください");
   const first = !PROFILE; PROFILE = { ...(PROFILE || {}), user_id: SESSION.user.id, nickname: v };
   closeOv("nick");
-  if (first) { await oshiLoad(); await oshiMigrate(); toast(`🎉 登録完了！ ようこそ、${v}さん`); } else toast("ニックネームを変えました");
+  if (first) { logEvent("signup", null, { role: myRole }); await oshiLoad(); await oshiMigrate(); toast(`🎉 登録完了！ ようこそ、${v}さん`); } else toast("ニックネームを変えました");
   renderMy(); if (curId) renderProfile();
 }
 async function logout(quiet) {
@@ -1993,12 +2003,13 @@ async function authInit() {
   const go = q.get("go");
   if (go) try { history.replaceState({}, "", location.pathname); } catch {}
   const { data } = await AUTH.auth.getSession(); SESSION = data.session;
-  AUTH.auth.onAuthStateChange((_e, s) => { if (s) SESSION = s; });
+  AUTH.auth.onAuthStateChange((_e, s) => { if (s) SESSION = s; if (_e === "SIGNED_IN" && s && !store.get("loggedOnce_" + s.user.id, false)) { store.set("loggedOnce_" + s.user.id, true); logEvent("login", null, { new_device: true }); } });
   // 紹介リンク（?ref=コード）から来たら覚えておき、本人登録が終わったときに自動で結びつける（30日間有効）
   const refc = (q.get("ref") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
   if (refc) store.set("vbuiRef", { code: refc, at: Date.now() });
   const payoutBack = q.get("payout");
   const charged = q.get("charged");
+  if (charged) logEvent("charge", null, { ok: charged === "1" });
   if (charged) setTimeout(() => toast(charged === "1" ? "チャージありがとうございます！ 反映まで少しかかることがあります" : "チャージをやめました"), 800);
   if (claim || reg || login || ytl || charged || refc || payoutBack) try { history.replaceState({}, "", location.pathname); } catch {}
   if (!SESSION && go === "listener") return listenerLogin();
@@ -2777,7 +2788,7 @@ document.addEventListener("submit", async (e) => {
   const b = f.querySelector("button"); b.disabled = true;
   try {
     const r = await overlayApi({ action: "comment", channel_id: f.dataset.vbc, body: v, device: DEVICE });
-    if (r.ok) { inp.value = ""; toast("送信しました！ 配信画面に映ります"); }
+    if (r.ok) { inp.value = ""; toast("送信しました！ 配信画面に映ります"); logEvent("comment", f.dataset.vbc); }
     else toast({ too_fast: "少し待ってから送ってください", not_connected: "いまは配信画面とつながっていません", not_live: "配信が終わっています", no_profile: "先にニックネームを決めてください", banned: "この配信にはコメントできません" }[r.error] || "送れませんでした");
   } catch { toast("送れませんでした"); }
   b.disabled = false;
@@ -2932,6 +2943,7 @@ async function gFlush() {
   if (r.error === "too_fast") { GP.pend.set(gid, (GP.pend.get(gid) || 0) + qty); setTimeout(gFlush, 1500); return; }
   if (r.ok) {
     const sent = r.qty || 0;
+    if (sent) logEvent("gift", gCh, { g: gid, n: sent });
     if (r.refunded) toast("配信画面に届けられなかったため、送らずにコインを戻しました");
     else if (sent < qty) toast(`コインが足りず、${qty - sent}回分は送っていません`);
     gLocal = r.balance - gPendCost();
@@ -3768,6 +3780,7 @@ setTimeout(gtkStart, 1500);
 
 let tab = "home";
 function setTab(t) {
+  if (tab !== t) logEvent("tab", null, { t });
   tab = t;
   document.querySelectorAll(".view").forEach((v) => (v.hidden = v.id !== "v-" + t));
   document.querySelectorAll(".nav button").forEach((b) => b.dataset.tab === t ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
