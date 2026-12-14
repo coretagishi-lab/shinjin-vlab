@@ -3679,7 +3679,7 @@ function spark(id) {
 }
 // よく配信している時間帯：直近30回の配信の「始まった時刻」（日本時間）を、1時間ごとに数える
 function hoursBox(ss) {
-  const L = ss.slice(0, 30); if (L.length < 2) return `<p class="hr0">まだ配信が少ないので、もう少し配信すると出ます</p>`;
+  const L = ss.slice(0, 30); if (L.length < 5) return `<p class="hr0">配信5回で表示されます（いま${L.length}回・あと${5 - L.length}回）</p>`;   // 5回以上で出す（2026-12-14 田岸さん）
   const n = Array(24).fill(0); L.forEach((s) => { n[(new Date(Date.parse(s.actual_start_at) + 9 * 3600e3)).getUTCHours()]++; });
   const mx = Math.max(...n);
   // いちばん多い2時間の幅（隣どうしを足して最大のところ）
