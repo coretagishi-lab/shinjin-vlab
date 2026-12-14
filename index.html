@@ -107,7 +107,7 @@ a{color:inherit;text-decoration:none}
 .pad{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 
 /* top bar */
-.top{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:10px;padding-block:10px}
+.top{position:sticky;top:0;z-index:5;cursor:pointer;-webkit-tap-highlight-color:transparent;background:var(--bg);display:flex;align-items:center;gap:10px;padding-block:10px}
 .logo{font-family:var(--f-display);font-size:19px;letter-spacing:.02em;display:flex;align-items:center;gap:6px}
 .logo .mk{width:26px;height:26px;border-radius:7px;background:var(--card-navy);display:grid;place-items:center;color:var(--card-gold);font-size:14px}
 .logo .lg{height:36px;width:auto;display:block}
@@ -212,7 +212,8 @@ a{color:inherit;text-decoration:none}
 .dm-n{min-width:20px;height:20px;border-radius:10px;background:var(--live);color:#fff;font-size:11.5px;font-weight:700;display:grid;place-items:center;padding:0 5px}
 .dm-ac{display:flex;gap:6px}.cb-btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .dm-h{margin:14px 0 2px;font-weight:800;font-size:13px;color:var(--muted)}
-.dm-set{margin-top:18px;background:var(--chip);border-radius:14px;padding:10px 12px;font-size:13px}.dm-set small{display:block;color:var(--muted);margin-top:6px;line-height:1.6}
+.dm-setlink{display:block;margin:22px auto 0;font-size:12.5px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;padding:8px}
+.dm-acc{margin:8px 0 0}.dm-bl{margin-top:10px;font-size:13px}.dm-bl .dm-row{padding:8px 0}
 #dmThread .ovp{height:calc(100% - env(safe-area-inset-top,0px) - 12px);display:flex;flex-direction:column;padding:0}
 .dm-th{display:flex;flex-direction:column;height:100%}
 .dm-top{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}.dm-top b{flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -561,7 +562,6 @@ a{color:inherit;text-decoration:none}
 .rk-row .val small{font-size:11px;color:var(--muted);font-weight:500;margin-left:2px}
 .rk-row.me{background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:10px}
 .tag.reg{background:var(--ok);color:#fff;font-size:10px;border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:2px}
-.lock{margin-top:16px;border:1.5px dashed var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .lock h4{margin:0;font-size:14px}
 .lock .items{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .lock .it{background:var(--chip);border-radius:10px;padding:10px;font-size:12.5px;color:var(--muted);line-height:1.5}
@@ -1853,19 +1853,6 @@ function setDirSeg(k) {
   $("#dirList").hidden = k !== "list"; $("#dirRank").hidden = k !== "rank"; $("#dirSched").hidden = k !== "sched";
   if (k === "list") renderDir(); else if (k === "rank") renderRank(); else renderSched();   // 予定は名鑑の中へ引っ越し（2026-12-14）
 }
-function lockBox() {
-  return `<div class="lock"><h4>🔒 本人登録＋OBS設定でひらく項目</h4>
-    <div class="items">
-      <div class="it"><b>コメント数</b>同期の中で何位か</div>
-      <div class="it"><b>盛り上がりグラフ</b>配信のどこで盛り上がったか</div>
-      <div class="it"><b>話題一覧</b>何分ごろに何を話したか。切り抜きにご活用ください</div>
-    </div>
-    <details><summary>見られるようにする方法（無料・5分）</summary><ol>
-      <li>このサイトにYouTubeのアカウントでログインして「本人登録」</li>
-      <li>OBSに「演出画面」を追加（URLを貼るだけ）。わんコメを使っている人はわんコメ連携でもOK</li>
-      <li>「設定確認」ボタンで、ちゃんとつながったかチェック</li>
-    </ol><button class="chip" style="margin-top:8px" data-tab="my">本人登録はマイページから →</button></details></div>`;
-}
 function renderRank() {
   const groups = new Map();
   CH.forEach((c) => { const k = cohortOf(c); if (!k) return; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); });
@@ -1895,7 +1882,7 @@ function renderRank() {
       <div class="sm">${c.stream_count}回・${hours(c.total_stream_sec)}h・登録 ${fmtSubs(c)}</div></span><span class="val">${fmt(v)}</span></button>`).join("")
       : rkMetric === "gift" ? `<div class="empty"><strong>${GIFTM ? "今月はまだギフトが届いていません" : "読み込み中…"}</strong>${GIFTM ? "ギフトが届くと、多い順にここに並びます。" : ""}</div>`
       : `<div class="empty"><strong>この項目のデータがまだありません</strong>毎日のデータがたまると表示されます。</div>`}
-    ${lockBox()}`;
+    `;
 }
 document.addEventListener("click", (e) => {
   const s = e.target.closest("[data-dseg]"); if (s) return setDirSeg(s.dataset.dseg);
@@ -2262,6 +2249,19 @@ function accountSettings() {
     <small class="note2">${esc(SESSION?.user?.email || "")} でログイン中</small>
   </section>${setAsVtuber() ? "" : ytBox()}`;
 }
+// メッセージの設定（受け取る相手・ブロック中）：マイの設定の中（2026-12-14）
+function msgSettings() {
+  if (!DM.on) return "";
+  const acc = DM.acc || "all", bl = DM.blocked || [];
+  const row = (w) => `<div class="dm-row"><span class="dm-av">${dmAv(w)}</span><span class="dm-bd"><b>${esc(dmName(w))}</b></span><button class="cb-btn ghost" data-dmunblock="${esc(w.uid)}">解除</button></div>`;
+  return `<section class="sbox">
+    <h4>✉️ メッセージ</h4>
+    <label class="sl" style="margin-top:0">リクエストを受け取る相手</label>
+    <div class="seg dm-acc">${[["all", "全員から"], ["vtuber", "VTuberだけ"], ["none", "受け取らない"]].map(([k, l]) => `<button data-dmacc="${k}" aria-selected="${acc === k}">${l}</button>`).join("")}</div>
+    <small class="note2">既読は付きません（読んだかどうかは相手に分かりません）。VTuberが「受け取らない」にすると、コラボ相手の一覧にも出なくなります。</small>
+    ${bl.length ? `<details class="dm-bl"><summary>ブロック中（${bl.length}人）</summary>${bl.map(row).join("")}</details>` : ""}
+  </section>`;
+}
 // Googleの審査が通るまでは、リスナー向けの「YouTubeとつなぐ」は運営だけに出す（審査前の権限を本番で使わないため）
 const YT_LINK_OPEN = false;
 function ytBox() {
@@ -2283,7 +2283,7 @@ function settingsHTML() {
   return `<div class="jn"><button class="jx" data-set="close" aria-label="閉じる">×</button>
     <div class="jh"><span class="jk">⚙ 設定</span><b>${vt ? "VTuberの設定" : "リスナーの設定"}</b></div>
     ${setMsg ? `<p class="smsg">${esc(setMsg)}</p>` : ""}
-    ${vt ? chs + addCh + MINE.map(modBlock).join("") + accountSettings() : accountSettings() + (MINE.length ? "" : beVt)}
+    ${vt ? chs + addCh + MINE.map(modBlock).join("") + accountSettings() + msgSettings() : accountSettings() + msgSettings() + (MINE.length ? "" : beVt)}
     <div class="sfoot">${isAdmin() ? `<a href="hq.html">📊 HQ 分析</a>` : ""}<a href="guide-vtuber.html">使い方ガイド</a><a href="reward.html">報酬について</a><a href="privacy.html">プライバシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特商法の表記</a><a href="news.html">お知らせ</a></div>
     <div class="sfoot end"><button data-set="switch">アカウントを切り替える</button><button data-set="logout">ログアウト</button></div></div>`;
 }
@@ -2292,6 +2292,7 @@ function openSettings(focusCh) {
   GED = {}; ICON_PEND = {}; MINE.forEach((m) => { GED[m.id] = [...(m.collab_genres || [])]; });
   overlay("settings", settingsHTML());
   if (MINE.length) Promise.all([loadKeys(), loadOverlayStatus(), loadMods()]).then(() => rerenderSettings());
+  if (DM.on && AUTH) AUTH.rpc("dm_list").then(({ data }) => { if (data?.ok) { DM.acc = data.accept; DM.blocked = data.blocked || []; rerenderSettings(); } }).catch(() => {});
   if (focusCh) setTimeout(() => document.querySelector(`#settings [data-chset="${CSS.escape(focusCh)}"]`)?.scrollIntoView({ block: "start" }), 60);
 }
 function rerenderSettings() {
@@ -3412,18 +3413,15 @@ async function renderMsg() {
   DM.list = data;
   const fr = data.friends || [], inc = data.incoming || [], out = data.outgoing || [];
   const row = (w, right, sub) => `<div class="dm-row" ${w._open ? `data-dmopen="${esc(w.uid)}"` : ""}><span class="dm-av">${dmAv(w)}</span><span class="dm-bd"><b>${esc(dmName(w))}${w.channel ? `<span class="tag reg">VTuber</span>` : ""}</b><small>${sub || ""}</small></span>${right || ""}</div>`;
-  el.innerHTML = `${isAdmin() ? `<div class="dm-note">🔒 いまは運営だけに見えています（電気通信事業の届出が受理されたら、みんなに公開します）</div>` : ""}
-    <div class="seg" style="margin:6px 0 10px"><button data-dmseg="friends" aria-selected="${DM.seg === "friends"}">フレンド</button><button data-dmseg="req" aria-selected="${DM.seg === "req"}">リクエスト${inc.length ? `<i class="segn">${inc.length}</i>` : ""}</button></div>
+  DM.acc = data.accept; DM.blocked = data.blocked || [];
+  el.innerHTML = `<div class="seg" style="margin:6px 0 10px"><button data-dmseg="friends" aria-selected="${DM.seg === "friends"}">フレンド</button><button data-dmseg="req" aria-selected="${DM.seg === "req"}">リクエスト${inc.length ? `<i class="segn">${inc.length}</i>` : ""}</button></div>
     ${DM.seg === "friends"
       ? (fr.length ? fr.map((w) => row({ ...w, _open: 1 }, w.unread ? `<span class="dm-n">${w.unread > 99 ? "99+" : w.unread}</span>` : "", w.last_body ? `${w.last_mine ? "あなた：" : ""}${esc(w.last_body)}` : (w.via === "collab" ? "コラボ申請が成立しました" : "フレンドになりました"))).join("")
         : `<div class="empty"><strong>まだフレンドはいません</strong>カードの「✉️ メッセージ」から最初の1通を送れます。相手が返信すると、ここに出ます。</div>`)
       : `<p class="dm-note" style="margin-top:0">「承認」を押すか、届いたメッセージに返信すると、フレンドになってやりとりが始まります。興味がなければ、そのままで大丈夫です（相手には知らせません）。</p>
          ${inc.length ? `<p class="dm-h">届いたリクエスト</p>` + inc.map((w) => row({ ...w, _open: 1 }, `${w.unread ? `<span class="dm-n">${w.unread}</span>` : ""}<button class="cb-btn" data-dmok="${esc(w.uid)}">承認</button>`, `${w.via === "collab" ? "🤝 コラボ申請：" : ""}${esc(w.message || "")}`)).join("") : `<div class="empty"><strong>届いたリクエストはありません</strong></div>`}
          ${out.length ? `<p class="dm-h">送ったリクエスト</p>` + out.map((w) => row({ ...w, _open: 1 }, "", `${w.via === "collab" ? "🤝 コラボ申請・" : ""}返事を待っています`)).join("") : ""}`}
-    <div class="dm-set"><b>メッセージのリクエストを受け取る相手</b>
-      <div class="chips" style="position:static;padding:6px 0 0">${[["all", "全員から"], ["vtuber", "VTuberからだけ"], ["none", "受け取らない"]].map(([k, l]) => `<button class="chip" data-dmacc="${k}" aria-pressed="${data.accept === k}">${l}</button>`).join("")}</div>
-      <small>既読は付きません（読んだかどうかは相手に分かりません）。VTuberが「受け取らない」にすると、コラボ相手の一覧にも出なくなります。</small>
-      ${(data.blocked || []).length ? `<details><summary>ブロック中（${data.blocked.length}人）</summary>${data.blocked.map((w) => row(w, `<button class="cb-btn ghost" data-dmunblock="${esc(w.uid)}">解除</button>`, "")).join("")}</details>` : ""}</div>`;
+    <button class="dm-setlink" data-set="open">⚙ 受け取る相手・ブロックの設定は「マイ」の設定から</button>`;
 }
 async function dmRpc(fn, args, okMsg) { const { data, error } = await AUTH.rpc(fn, args); if (error || data?.error) { toast(DM_ERR[data?.error] || "うまくいきませんでした"); return null; } if (okMsg) toast(okMsg); return data; }
 const DM_ERR = { wait_reply: "相手の返信を待っています（返信が来るまで2通目は送れません）", empty: "ひとことを入れてください", closed: "この人はいまリクエストを受け付けていません", too_many: "今日はこれ以上リクエストを送れません（1日20件まで）", not_open: "メッセージはまだ準備中です", no_profile: "先にニックネームを決めてください", not_friend: "フレンドではないので送れません", too_fast: "少し待ってから送ってください", not_registered: "この子はまだ本人登録していません", bad_target: "送れない相手です" };
@@ -3464,8 +3462,8 @@ document.addEventListener("click", async (e) => {
   const ok = t.closest("[data-dmok]"); if (ok) { if (await dmRpc("dm_respond", { p_from: ok.dataset.dmok, p_accept: true }, "フレンドになりました")) { DM.seg = "friends"; renderMsg(); dmPoll(); } return; }
   const no = t.closest("[data-dmno]"); if (no) { if (await dmRpc("dm_respond", { p_from: no.dataset.dmno, p_accept: false }, "見送りました（相手には知らせません）")) { renderMsg(); dmPoll(); } return; }
   const cc = t.closest("[data-dmcancel]"); if (cc) { if (await dmRpc("dm_unlink", { p_peer: cc.dataset.dmcancel }, "取り消しました")) renderMsg(); return; }
-  const ac = t.closest("[data-dmacc]"); if (ac) { if (await dmRpc("dm_set_accept", { p_accept: ac.dataset.dmacc }, "変えました")) { CMETA = null; renderMsg(); } return; }
-  const ub = t.closest("[data-dmunblock]"); if (ub) { if (await dmRpc("dm_block", { p_peer: ub.dataset.dmunblock, p_on: false }, "ブロックを解除しました")) renderMsg(); return; }
+  const ac = t.closest("[data-dmacc]"); if (ac) { if (await dmRpc("dm_set_accept", { p_accept: ac.dataset.dmacc }, "変えました")) { CMETA = null; DM.acc = ac.dataset.dmacc; rerenderSettings(); } return; }
+  const ub = t.closest("[data-dmunblock]"); if (ub) { if (await dmRpc("dm_block", { p_peer: ub.dataset.dmunblock, p_on: false }, "ブロックを解除しました")) { DM.blocked = (DM.blocked || []).filter((w) => w.uid !== ub.dataset.dmunblock); rerenderSettings(); } return; }
   if (t.closest("[data-dmreqx]")) return closeOv("dmReq");
   const rq = t.closest("[data-dmreqgo]"); if (rq) { const v = ($("#dmReqMsg")?.value || "").trim(); if (!v) return toast("ひとことを入れてください");
     const d = await dmRpc("dm_request_channel", { p_channel: rq.dataset.dmreqgo, p_msg: v, p_via: null });
