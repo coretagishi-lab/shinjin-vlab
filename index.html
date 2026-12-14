@@ -214,6 +214,8 @@ a{color:inherit;text-decoration:none}
 .dm-n{min-width:20px;height:20px;border-radius:10px;background:var(--live);color:#fff;font-size:11.5px;font-weight:700;display:grid;place-items:center;padding:0 5px}
 .dm-ac{display:flex;gap:6px}.cb-btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .dm-h{margin:14px 0 2px;font-weight:800;font-size:13px;color:var(--muted)}
+.pn-test{font-size:12px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:3px;padding:2px 0}
+.pn-a2{font-size:12.5px;color:var(--muted);margin-top:6px}.pn-a2 summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.pn-a2 ol{margin:6px 0 0;padding-left:20px;line-height:1.7}
 .dm-acc{margin:8px 0 0}.dm-bl{margin-top:10px;font-size:13px}.dm-bl .dm-row{padding:8px 0}
 #dmThread .ovp{height:calc(100% - env(safe-area-inset-top,0px) - 12px);display:flex;flex-direction:column;padding:0}
 .dm-th{display:flex;flex-direction:column;height:100%}
@@ -2288,7 +2290,7 @@ function settingsHTML() {
   return `<div class="jn"><button class="jx" data-set="close" aria-label="閉じる">×</button>
     <div class="jh"><span class="jk">⚙ 設定</span><b>${vt ? "VTuberの設定" : "リスナーの設定"}</b></div>
     ${setMsg ? `<p class="smsg">${esc(setMsg)}</p>` : ""}
-    ${vt ? chs + addCh + MINE.map(modBlock).join("") + accountSettings() + msgSettings(true) : accountSettings() + msgSettings(false) + (MINE.length ? "" : beVt)}
+    ${vt ? chs + addCh + MINE.map(modBlock).join("") + accountSettings() + pushSettings() + msgSettings(true) : accountSettings() + pushSettings() + msgSettings(false) + (MINE.length ? "" : beVt)}
     <div class="sfoot">${isAdmin() ? `<a href="hq.html">📊 HQ 分析</a>` : ""}<a href="guide-vtuber.html">使い方ガイド</a><a href="reward.html">報酬について</a><a href="privacy.html">プライバシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特商法の表記</a><a href="news.html">お知らせ</a></div>
     <div class="sfoot end"><button data-set="switch">アカウントを切り替える</button><button data-set="logout">ログアウト</button></div></div>`;
 }
@@ -2515,13 +2517,21 @@ async function pushInit() {
   try { const reg = await navigator.serviceWorker.register("sw.js"); pushSub = await reg.pushManager.getSubscription(); if (pushSub && loggedIn()) pushApi({ action: "subscribe", subscription: pushSub.toJSON() }).catch(() => {}); } catch {}
   if (tab === "my") renderMy();
 }
-function pushBox() {
-  const box = (b, s, x = "") => `<div class="ks pbx"><b>${b}</b><span>${s}</span>${x}</div>`;
-  if (!pushOK) return isIOS && !isStandalone ? box("🔔 推しの救援を通知で受け取る", "iPhoneは、Vぶいを<b>ホーム画面に追加</b>すると通知が使えます。Safariで開いて「共有」→「ホーム画面に追加」→ ホーム画面のVぶいから開いて、ここでオンにしてください。") : box("🔔 通知", "このブラウザは通知に対応していません。");
-  if (Notification.permission === "denied") return box("🔔 通知がブロックされています", "ブラウザ（またはスマホ）の設定で、Vぶいの通知を「許可」にしてから、もう一度開いてください。");
-  const vt = MINE.length ? "・コラボ申請" : "";
-  if (!pushSub) return box("🔔 推しが救援を呼んだら、通知でお知らせします！", `<small class="pnote">1日3回まで。★最推しの救援は優先して届きます${vt ? "。コラボ申請も届きます" : ""}</small>`, `<button class="shr" data-push="on" ${pushBusy ? "disabled" : ""}>${pushBusy ? "設定中…" : "通知をオンにする"}</button>`);
-  return `<div class="ks"><b>🔔 通知オン：推しが救援を呼んだらお知らせします</b><span><small class="pnote">1日3回まで。★最推しの救援は優先して届きます${vt ? "。コラボ申請も届きます" : ""}</small></span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="shr" data-push="test">テスト通知を送る</button><button class="shr gray" data-push="off">通知をオフ</button></div></div>`;
+// 設定画面の「🆘 推しのSOS通知」：オン／オフのスイッチと、小さくテスト送信・ホーム画面に追加の案内（2026-12-14）
+function pushSettings() {
+  const vt = MINE.length ? "。コラボ申請も届きます" : "";
+  const can = pushOK && Notification.permission !== "denied";
+  const on = !!pushSub;
+  const a2hs = !pushOK && isIOS && !isStandalone;
+  const sub = a2hs
+    ? `<details class="pn-a2"><summary>📲 ホーム画面に追加すると届きます（やり方）</summary><ol><li>Safariで Vぶい を開く</li><li>下の「共有」ボタン →「ホーム画面に追加」</li><li>ホーム画面のVぶいから開いて、ここをオンにする</li></ol></details>`
+    : !pushOK ? `<small class="note2">このブラウザは通知に対応していません</small>`
+    : Notification.permission === "denied" ? `<small class="note2">通知がブロックされています。スマホ（ブラウザ）の設定で、Vぶいの通知を「許可」にしてください</small>`
+    : `<small class="note2">1日3回まで。★最推しのSOSは優先して届きます${vt}${on ? `　<button class="pn-test" data-push="test">テスト送信</button>` : ""}</small>`;
+  return `<section class="sbox">
+    <label class="row3">🆘 推しのSOS通知<input type="checkbox" class="sw" data-push="${on ? "off" : "on"}" ${on ? "checked" : ""} ${can && !pushBusy ? "" : "disabled"} aria-label="推しのSOS通知"></label>
+    ${sub}
+  </section>`;
 }
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-push]"); if (!b) return;
@@ -2529,21 +2539,21 @@ document.addEventListener("click", async (e) => {
   if (!needLogin("通知")) return;
   try {
     if (k === "on") {
-      pushBusy = true; renderMy();
+      pushBusy = true; renderMy(); rerenderSettings();
       const perm = await Notification.requestPermission();
-      if (perm !== "granted") { pushBusy = false; renderMy(); return toast("通知が許可されませんでした"); }
+      if (perm !== "granted") { pushBusy = false; renderMy(); rerenderSettings(); return toast("通知が許可されませんでした"); }
       const reg = await navigator.serviceWorker.register("sw.js"); await navigator.serviceWorker.ready;
       pushSub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUB) });
       const r = await pushApi({ action: "subscribe", subscription: pushSub.toJSON() });
-      pushBusy = false; renderMy(); toast(r.ok ? "🔔 通知をオンにしました" : "うまく設定できませんでした");
+      pushBusy = false; renderMy(); rerenderSettings(); toast(r.ok ? "🆘 推しのSOS通知をオンにしました" : "うまく設定できませんでした");
     } else if (k === "test") {
       b.textContent = "送信中…"; const r = await pushApi({ action: "test", subscription: pushSub.toJSON() });
-      b.textContent = "テスト通知を送る"; toast(r.ok ? "テスト通知を送りました" : "送れませんでした。いったんオフにして、もう一度オンにしてください");
+      b.textContent = "テスト送信"; toast(r.ok ? "テスト通知を送りました" : "送れませんでした。いったんオフにして、もう一度オンにしてください");
     } else if (k === "off") {
       await pushApi({ action: "unsubscribe", subscription: pushSub.toJSON() }).catch(() => {});
-      await pushSub.unsubscribe().catch(() => {}); pushSub = null; renderMy(); toast("通知をオフにしました");
+      await pushSub.unsubscribe().catch(() => {}); pushSub = null; renderMy(); rerenderSettings(); toast("推しのSOS通知をオフにしました");
     }
-  } catch (err) { pushBusy = false; renderMy(); toast("通知の設定に失敗しました"); }
+  } catch (err) { pushBusy = false; renderMy(); rerenderSettings(); toast("通知の設定に失敗しました"); }
 });
 
 /* ---------- OBS連携（演出画面・Vぶいコメント） ---------- */
@@ -3622,7 +3632,7 @@ function renderMy() {
   const role = v === "vtuber" ? myRole : "listener";
   const seg = v === "vtuber" ? `<div class="seg" style="margin-top:12px"><button data-myrole="listener" aria-selected="${role === "listener"}">🎧 リスナー</button><button data-myrole="vtuber" aria-selected="${role === "vtuber"}">🎙 VTuber${collabPending ? `<i class="segn">${collabPending}</i>` : ""}</button></div>` : "";
   const fav = CH.filter((c) => favs.has(c.id)).sort((a, b) => (tops.has(b.id) ? 1 : 0) - (tops.has(a.id) ? 1 : 0));
-  const listenerView = `${pushBox()}
+  const listenerView = `
     <div class="sec-h">推しリスト<span>${fav.length}人・★最推し${tops.size}/3</span></div>
     ${fav.length ? `<div class="grid">${fav.map((c) => miniCard(c, false, null, true)).join("")}</div>` : `<div class="empty"><strong>まだ推しがいません</strong>気になった子のカードで「推しリスト登録」を押すと、ここに集まります。</div>`}
     `;
