@@ -35,8 +35,9 @@
 .bs-tmp small{font-size:9px;font-weight:800;max-width:84%;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bs-tmp.w-vtuber{border-color:#8b6cff;color:#8b6cff}.bs-tmp.w-special{border-color:#e9b949;color:#b9831a}
 /* 名前の前に出しているバッジ：スタンプの縁をなぞるようにピンクの線（2026-12-12 田岸さん） */
-.bs.sel .bs-img{filter:drop-shadow(2px 0 0 #ff5fa8) drop-shadow(-2px 0 0 #ff5fa8) drop-shadow(0 2px 0 #ff5fa8) drop-shadow(0 -2px 0 #ff5fa8)}
-.bs.sel .bs-tmp{box-shadow:0 0 0 2.5px #ff5fa8}
+/* 縁の線がマスからはみ出さないように、選んでいるスタンプは少しだけ小さくしてから縁を付ける（2026-12-14 はみ出し修正） */
+.bs.sel .bs-img{transform:scale(.9);filter:drop-shadow(2px 0 0 #ff5fa8) drop-shadow(-2px 0 0 #ff5fa8) drop-shadow(0 2px 0 #ff5fa8) drop-shadow(0 -2px 0 #ff5fa8)}
+.bs.sel .bs-tmp{transform:scale(.9);box-shadow:0 0 0 2.5px #ff5fa8}
 .bs-yet{margin-top:14px}.bs-yet summary{cursor:pointer;font-size:15px;font-weight:800;list-style:none;display:flex;align-items:center;gap:6px;margin-bottom:6px}.bs-yet summary::-webkit-details-marker{display:none}.bs-yet summary::after{content:"▾";transition:transform .2s;color:var(--muted)}.bs-yet[open] summary::after{transform:rotate(180deg)}.bs-yet summary span{color:var(--muted);font-size:12px;font-weight:700}
 .bdgv{text-align:center}
 .bv-big{width:min(64vw,260px);aspect-ratio:1;margin:8px auto 10px}
@@ -220,6 +221,7 @@ a{color:inherit;text-decoration:none}
 .dm-m.me{align-self:flex-end}.dm-m.me p{background:var(--accent);color:#fff;border-radius:16px 16px 4px 16px}
 .dm-m small{display:block;font-size:10.5px;color:var(--muted);margin:2px 6px}.dm-m.me small{text-align:right}
 .dm-rp{border:0;background:none;color:var(--muted);font-size:10.5px;text-decoration:underline;cursor:pointer;padding:0 0 0 6px}
+.dm-ok{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);background:var(--chip);font-size:12.5px}.dm-ok span{flex:1;color:var(--muted)}
 .dm-in{display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
 .dm-in textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:18px;padding:9px 14px;font:inherit;font-size:16px;background:var(--surface);color:var(--ink);max-height:120px}
 .dm-in button{border:0;border-radius:18px;background:var(--accent);color:#fff;font-weight:800;padding:0 16px;cursor:pointer}
@@ -3415,8 +3417,8 @@ async function renderMsg() {
     ${DM.seg === "friends"
       ? (fr.length ? fr.map((w) => row({ ...w, _open: 1 }, w.unread ? `<span class="dm-n">${w.unread > 99 ? "99+" : w.unread}</span>` : "", w.last_body ? `${w.last_mine ? "あなた：" : ""}${esc(w.last_body)}` : (w.via === "collab" ? "コラボ申請が成立しました" : "フレンドになりました"))).join("")
         : `<div class="empty"><strong>まだフレンドはいません</strong>カードの「✉️ メッセージ」から最初の1通を送れます。相手が返信すると、ここに出ます。</div>`)
-      : `<p class="dm-note" style="margin-top:0">届いたメッセージに返信すると、やりとりが始まります。興味がなければ、そのままで大丈夫です（相手には知らせません）。</p>
-         ${inc.length ? `<p class="dm-h">届いたリクエスト</p>` + inc.map((w) => row({ ...w, _open: 1 }, w.unread ? `<span class="dm-n">${w.unread}</span>` : "", `${w.via === "collab" ? "🤝 コラボ申請：" : ""}${esc(w.message || "")}`)).join("") : `<div class="empty"><strong>届いたリクエストはありません</strong></div>`}
+      : `<p class="dm-note" style="margin-top:0">「承認」を押すか、届いたメッセージに返信すると、フレンドになってやりとりが始まります。興味がなければ、そのままで大丈夫です（相手には知らせません）。</p>
+         ${inc.length ? `<p class="dm-h">届いたリクエスト</p>` + inc.map((w) => row({ ...w, _open: 1 }, `${w.unread ? `<span class="dm-n">${w.unread}</span>` : ""}<button class="cb-btn" data-dmok="${esc(w.uid)}">承認</button>`, `${w.via === "collab" ? "🤝 コラボ申請：" : ""}${esc(w.message || "")}`)).join("") : `<div class="empty"><strong>届いたリクエストはありません</strong></div>`}
          ${out.length ? `<p class="dm-h">送ったリクエスト</p>` + out.map((w) => row({ ...w, _open: 1 }, "", `${w.via === "collab" ? "🤝 コラボ申請・" : ""}返事を待っています`)).join("") : ""}`}
     <div class="dm-set"><b>メッセージのリクエストを受け取る相手</b>
       <div class="chips" style="position:static;padding:6px 0 0">${[["all", "全員から"], ["vtuber", "VTuberからだけ"], ["none", "受け取らない"]].map(([k, l]) => `<button class="chip" data-dmacc="${k}" aria-pressed="${data.accept === k}">${l}</button>`).join("")}</div>
@@ -3435,20 +3437,20 @@ async function dmToChannel(cid) {
 function dmOpen(uid) {
   DM.peer = uid; DM.after = 0;
   overlay("dmThread", `<div class="dm-th"><div class="dm-top"><button class="iconbtn" data-dmclose aria-label="戻る">‹</button><b id="dmPeer">…</b><button class="iconbtn" data-dmmenu aria-label="メニュー">⋯</button></div>
-    <div class="dm-msgs" id="dmMsgs"></div><form class="dm-in" id="dmForm"><textarea id="dmText" rows="1" maxlength="1000" placeholder="メッセージ"></textarea><button type="submit">送信</button></form></div>`);
+    <div class="dm-msgs" id="dmMsgs"></div><div class="dm-ok" id="dmOkBar" hidden><span>返信しなくても、承認するとフレンドになります</span><button class="cb-btn" data-dmok-th>承認する</button></div><form class="dm-in" id="dmForm"><textarea id="dmText" rows="1" maxlength="1000" placeholder="メッセージ"></textarea><button type="submit">送信</button></form></div>`);
   dmLoad(true); clearInterval(DM.t); DM.t = setInterval(() => { if (!$("#dmThread") || $("#dmThread").hidden) return clearInterval(DM.t); dmLoad(false); }, 4000);
 }
 async function dmLoad(first) {
   const { data } = await AUTH.rpc("dm_thread", { p_peer: DM.peer, p_after: DM.after });
   if (!data?.ok) { if (first) $("#dmMsgs").innerHTML = `<p class="note2">読み込めませんでした</p>`; return; }
   if (first) { $("#dmPeer").textContent = dmName(data.peer);
-    const f = $("#dmForm"), st = data.state; DM.state = st;
+    const f = $("#dmForm"), st = data.state; DM.state = st; $("#dmOkBar").hidden = st !== "received";
     f.querySelector("textarea").disabled = st === "sent"; f.querySelector("textarea").placeholder = st === "sent" ? "相手の返信を待っています（返信が来るまで送れません）" : st === "received" ? "返信すると、やりとりが始まります" : "メッセージ"; f.querySelector("button").disabled = st === "sent"; }
   const box = $("#dmMsgs"); if (!box) return;
   const near = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   (data.items || []).forEach((m) => { if (box.querySelector(`[data-mid="${m.id}"]`)) return; DM.after = Math.max(DM.after, m.id);
     box.insertAdjacentHTML("beforeend", `<div class="dm-m${m.mine ? " me" : ""}" data-mid="${m.id}"><p>${esc(m.body)}</p><small>${hm(m.at)}${m.mine ? "" : ` <button class="dm-rp" data-dmreport="${m.id}">通報</button>`}</small></div>`); });
-  if (!first && DM.state !== "friend") { const st = data.state; if (st && st !== DM.state) { DM.state = st; const ta = $("#dmText"); if (ta) { ta.disabled = st === "sent"; ta.placeholder = "メッセージ"; $("#dmForm button").disabled = st === "sent"; } } }
+  if (!first && DM.state !== "friend") { const st = data.state; if (st && st !== DM.state) { DM.state = st; $("#dmOkBar").hidden = st !== "received"; const ta = $("#dmText"); if (ta) { ta.disabled = st === "sent"; ta.placeholder = "メッセージ"; $("#dmForm button").disabled = st === "sent"; } } }
   if (first && !(data.items || []).length) box.innerHTML = `<p class="note2" style="text-align:center">まだメッセージはありません。最初のひとことを送ってみましょう</p>`;
   if (first || near) box.scrollTop = box.scrollHeight;
   if ((data.items || []).length) dmPoll();
@@ -3456,6 +3458,8 @@ async function dmLoad(first) {
 document.addEventListener("click", async (e) => {
   const t = e.target;
   const sg = t.closest("[data-dmseg]"); if (sg) { DM.seg = sg.dataset.dmseg; return renderMsg(); }
+  const ok0 = t.closest("[data-dmok]"); if (ok0) { e.stopPropagation(); if (await dmRpc("dm_respond", { p_from: ok0.dataset.dmok, p_accept: true }, "承認しました。フレンドに移りました")) { DM.list = null; renderMsg(); dmPoll(); } return; }
+  if (t.closest("[data-dmok-th]")) { if (await dmRpc("dm_respond", { p_from: DM.peer, p_accept: true }, "承認しました。フレンドに移りました")) { DM.state = "friend"; $("#dmOkBar").hidden = true; const ta = $("#dmText"); if (ta) ta.placeholder = "メッセージ"; DM.list = null; dmPoll(); } return; }
   const op = t.closest("[data-dmopen]"); if (op) return dmOpen(op.dataset.dmopen);
   const ok = t.closest("[data-dmok]"); if (ok) { if (await dmRpc("dm_respond", { p_from: ok.dataset.dmok, p_accept: true }, "フレンドになりました")) { DM.seg = "friends"; renderMsg(); dmPoll(); } return; }
   const no = t.closest("[data-dmno]"); if (no) { if (await dmRpc("dm_respond", { p_from: no.dataset.dmno, p_accept: false }, "見送りました（相手には知らせません）")) { renderMsg(); dmPoll(); } return; }
