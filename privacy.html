@@ -30,7 +30,7 @@ footer{margin-top:40px;color:var(--muted);font-size:13px;display:flex;gap:16px;f
 <main>
 <header><a href="./"><img src="logo.png" alt="Vぶい"></a></header>
 <h1>プライバシーポリシー</h1>
-<p class="date">制定日：2026年10月28日／改定日：2026年12月14日（利用状況の情報に、リンク元・端末の種類などを追記）／2026年12月1日（Vコインの購入に関する情報を追記）</p>
+<p class="date">制定日：2026年10月28日／改定日：2026年12月14日（メッセージ機能・通信の秘密・外部送信についてを追記。利用状況の情報に、リンク元・端末の種類などを追記）／2026年12月1日（Vコインの購入に関する情報を追記）</p>
 
 <p>Vぶい（以下「本サービス」）の運営者（以下「運営者」）は、本サービスをご利用いただく方（以下「利用者」）の情報を、以下のとおり取り扱います。</p>
 
@@ -61,12 +61,15 @@ Vぶいからコメントを送ったときに、接続元のIPアドレスを�
 これらは、新人VTuberの活動を応援するための統計（どんな配信が見られやすいか等）にだけ使い、個人が分かる形で外部に公開・提供することはありません。</p>
 <p><b>(7) Vコインの購入とギフトに関する情報</b><br>
 Vコインの購入日時・金額・受け取ったVコインの数、ギフトを贈った日時・相手の配信・ギフトの種類を記録します。クレジットカードの番号は決済代行のStripeだけが持ち、本サービスは保存しません（次回のお支払いを簡単にするため、Stripeが発行する識別子と、カードの種類・下4桁だけを使います）。配信者が還元金を受け取るための口座や本人確認の情報も、Stripeが受け取り、本サービスは保存しません。</p>
+<p><b>(8) メッセージ機能の情報</b><br>
+メッセージ機能を使った場合、送ったメッセージの本文、送った日時、送り先、リクエスト・フレンドの状態、どこまで読んだか、受け取る相手の設定、ブロック・通報の記録を保存します。メッセージの本文は、送った人と受け取った人だけが見られるようにしています。</p>
 <h2>3. 利用目的</h2>
 <ul>
 <li>本サービスで、新人VTuberのチャンネルや配信を紹介するため</li>
 <li>本人登録を行ったVTuberが、そのチャンネルの所有者であることを確認するため</li>
 <li>本人登録したVTuber向けの機能（本人登録バッジ、配信一覧での上位表示、同期ランキング、コラボ相手さがし、配信開始の告知など）を提供するため</li>
 <li>Vコインの販売、ギフトの提供、配信者への還元金の支払いのため</li>
+<li>利用者どうしのメッセージ機能を提供するため</li>
 <li>本サービスの改善、不正利用の防止、お問い合わせへの対応のため</li>
 </ul>
 
@@ -88,14 +91,30 @@ Vコインの購入日時・金額・受け取ったVコインの数、ギフト
 <li>GitHub Pages、Cloudflare：ウェブサイトの公開に利用しています。</li>
 </ul>
 
-<h2>7. 保存期間と削除</h2>
+<h2>7. 通信の秘密</h2>
+<p>メッセージ機能でやり取りされる内容は、電気通信事業法の「通信の秘密」として守ります。運営者は、利用規約第8条の2に定める場合（通報したご本人の同意にもとづく確認、法令にもとづく求め、生命・身体を守るための緊急の場合）を除き、メッセージの内容を読んだり、ほかの目的に使ったり、第三者に渡したりしません。</p>
+
+<h2>8. 外部送信について（電気通信事業法第27条の12）</h2>
+<p>本サービスのページを開くと、表示や機能のために、利用者の端末から次の外部の事業者へ情報が送られます。</p>
+<table style="width:100%;border-collapse:collapse;font-size:14px" border="1" cellpadding="6">
+<tr><th>送信先</th><th>送られる情報</th><th>目的</th></tr>
+<tr><td>Google LLC（YouTube）</td><td>IPアドレス、ブラウザ・端末の情報、開いたページのURL、YouTubeのCookieなど</td><td>配信・動画の再生（埋め込みプレイヤー）、サムネイル・アイコン画像の表示。<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">プライバシーポリシー</a></td></tr>
+<tr><td>Google LLC（Google Fonts）</td><td>IPアドレス、ブラウザ・端末の情報、開いたページのURL</td><td>文字の書体（フォント）の表示。<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">プライバシーポリシー</a></td></tr>
+<tr><td>Supabase, Inc.</td><td>IPアドレス、ブラウザの情報、ログインの識別子、利用状況の情報（2.(4)）</td><td>ログイン、データの保存・表示、メッセージ機能。<a href="https://supabase.com/privacy" target="_blank" rel="noopener">プライバシーポリシー</a></td></tr>
+<tr><td>jsDelivr（Prospect One）</td><td>IPアドレス、ブラウザ・端末の情報</td><td>本サービスの動作に必要なプログラムの読み込み。<a href="https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net" target="_blank" rel="noopener">プライバシーポリシー</a></td></tr>
+<tr><td>Cloudflare, Inc.、GitHub, Inc.</td><td>IPアドレス、ブラウザ・端末の情報、開いたページのURL</td><td>ウェブサイトの配信。<a href="https://www.cloudflare.com/ja-jp/privacypolicy/" target="_blank" rel="noopener">Cloudflare</a>・<a href="https://docs.github.com/ja/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub</a></td></tr>
+<tr><td>Stripe, Inc.</td><td>お支払いの情報、IPアドレス、ブラウザ・端末の情報（Vコインを購入するときだけ）</td><td>Vコインの決済。<a href="https://stripe.com/jp/privacy" target="_blank" rel="noopener">プライバシーポリシー</a></td></tr>
+</table>
+<p>本サービスは、広告や、利用者を追跡するための外部の解析ツールは使っていません。</p>
+
+<h2>9. 保存期間と削除</h2>
 <ul>
 <li>本人登録の情報は、本人登録が解除されるまで保存します。マイページの「本人登録を解除する」から、いつでも解除できます。</li>
 <li>Googleアカウントの <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">サードパーティ製のアプリとサービス</a> から、本サービスへのアクセス権をいつでも取り消せます。</li>
 <li>ログイン情報を含むすべての情報の削除、または名鑑への掲載の停止を希望される場合は、下記のお問い合わせ先までご連絡ください。確認のうえ、すみやかに削除します。</li>
 </ul>
 
-<h2>8. 安全管理（データの保護のしくみ）</h2>
+<h2>10. 安全管理（データの保護のしくみ）</h2>
 <p>Googleユーザーデータ（メールアドレス、名前、プロフィール画像、YouTubeチャンネルのID・名前・アイコン・公開統計）を含む、取得したすべての情報を、次の方法で保護しています。</p>
 <ul>
 <li><b>通信の暗号化</b>：本サービスとの通信、本サービスとGoogle・データベースとの通信は、すべてHTTPS（TLS 1.2以上）で暗号化しています。</li>
@@ -116,10 +135,10 @@ Vコインの購入日時・金額・受け取ったVコインの数、ギフト
 <li>Deletion and incident response: data is deleted when the user unregisters or on request; affected users will be notified promptly in the event of a breach.</li>
 </ul></div>
 
-<h2>9. このポリシーの変更</h2>
+<h2>11. このポリシーの変更</h2>
 <p>内容を変更する場合は、このページでお知らせします。</p>
 
-<h2>10. お問い合わせ</h2>
+<h2>12. お問い合わせ</h2>
 <p>Vぶい 運営者<br>
 メール：sinjin.vtuber.lab@gmail.com<br>
 X：<a href="https://x.com/vv__buibui" target="_blank" rel="noopener">@vv__buibui</a></p>
