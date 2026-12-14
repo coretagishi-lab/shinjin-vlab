@@ -1086,10 +1086,14 @@ async function restAll(path, maxPages = 20) {
   return out;
 }
 // アクセス・動きの記録（2026-12-14）：ACT のものはデータを読み込む前でも記録する。meta はおまけの情報（個人を特定しないものだけ）
-const ACT = new Set(["visit", "tab", "login", "signup", "gift", "charge", "comment", "oshi_add", "watch_open"]);
+const ACT = new Set(["visit", "tab", "login", "signup", "gift", "charge", "comment", "oshi_add", "watch_open", "watch_close", "leave", "ov", "err", "seg", "mode", "sort", "search", "dm_req", "dm_send", "push_on", "push_off", "share_card"]);
+// 1回の訪問ごとの番号（30分以上はなれてから戻ったら新しい訪問）と、運営・テストアカウントの端末の目印（集計から外すため）
+let VID = String(Date.now().toString(36)) + Math.random().toString(36).slice(2, 7), VSTART = Date.now();
+const staffDev = () => { try { if (typeof SESSION !== "undefined" && SESSION && TESTERS.includes(String(SESSION.user?.email || "").toLowerCase())) store.set("staff", 1); } catch {} return !!store.get("staff", 0); };
 function logEvent(kind, channel_id, meta) {
   if (!live && !ACT.has(kind)) return;
   if (IS_TEST) return;   // テスト環境は記録しない
+  meta = { ...(meta || {}), v: VID }; if (staffDev()) meta.st = 1;
   fetch(`${SB_URL}/rest/v1/events`, {
     method: "POST",
     headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json", Prefer: "return=minimal" },
@@ -1097,6 +1101,21 @@ function logEvent(kind, channel_id, meta) {
     keepalive: true,
   }).catch(() => {});
 }
+// どこまでスクロールしたか（タブごとの最大％）・どこで離れたか・エラー（2026-12-14 詳しい統計のため）
+const SD = {}; let tabAt = Date.now(), errN = 0;
+document.addEventListener("scroll", (e) => { const v = e.target; if (!v.classList?.contains("view")) return; const k = v.id.slice(2), mx = v.scrollHeight - v.clientHeight; if (mx > 40) SD[k] = Math.max(SD[k] || 0, Math.round(v.scrollTop / mx * 100)); }, { capture: true, passive: true });
+const topOv = () => { const o = [...document.querySelectorAll(".ov.on:not([hidden])")].pop(); return o ? o.id : undefined; };
+let hiddenAt = 0;
+function logLeave() { logEvent("leave", null, { t: typeof tab !== "undefined" ? tab : undefined, sec: Math.round((Date.now() - VSTART) / 1000), ov: topOv(), w: typeof watchVid !== "undefined" && watchVid ? 1 : undefined, card: typeof curId !== "undefined" && curId ? 1 : undefined, sd: SD[typeof tab !== "undefined" ? tab : ""] }); }
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { hiddenAt = Date.now(); logLeave(); return; }
+  if (hiddenAt && Date.now() - hiddenAt > 30 * 60e3) {   // 30分以上たって戻ってきたら、新しい訪問として数える
+    VID = String(Date.now().toString(36)) + Math.random().toString(36).slice(2, 7); VSTART = Date.now(); tabAt = Date.now(); for (const k in SD) delete SD[k];
+    logEvent("visit", null, { land: "return", t: typeof tab !== "undefined" ? tab : undefined, dev: /iPhone|Android.+Mobile|Mobile/i.test(navigator.userAgent) ? "phone" : /iPad|Android/i.test(navigator.userAgent) ? "tablet" : "pc", pwa: matchMedia("(display-mode: standalone)").matches || navigator.standalone ? 1 : undefined });
+  }
+  hiddenAt = 0;
+});
+addEventListener("error", (e) => { if (++errN > 3) return; logEvent("err", null, { m: String(e.message || "").slice(0, 120), at: String(e.filename || "").split("/").pop().slice(0, 30) + ":" + (e.lineno || 0) }); });
 
 // ---- 送信量を軽くする（2026-12-02）----
 //  ・名鑑は自己紹介文（重い）を外して取り、自己紹介はプロフィールを開いたときだけ取る
@@ -1628,6 +1647,7 @@ function openWatch(vid, push = true) {
   const s = ST.find((x) => x.id === vid); const c = s && byId.get(s.channel_id);
   if (!s || !c) return;
   if (BANNED.has(c.id)) return toast("この配信は見られません");
+  logEvent("watch_open", c.id, { live: s.status === "live" ? 1 : undefined }); openWatch.at = Date.now(); openWatch.ch = c.id;
   fxClear();                                                       // 前の配信の演出・ログは持ち越さない（この配信に入ってから出たものだけ）
   const noEmb = s.embeddable === false;
   if (s.status === "ended" || (noEmb && s.status !== "live")) return openExt(ytWatch(vid)); // アーカイブはVぶいでは再生しない（YouTubeで）
@@ -1758,6 +1778,7 @@ function vbfShow(c) {
 }
 function closeWatch(fromPop) {
   if (!watchVid) return;
+  logEvent("watch_close", openWatch.ch || null, { sec: Math.round((Date.now() - (openWatch.at || Date.now())) / 1000) });
   vbfStop();
   fxClear();
   const w = $("#watch"); w.classList.remove("open"); watchVid = null; closeGift(); fsPanel(null);
@@ -1852,6 +1873,7 @@ function subGain(c) {
   return last30.length >= 2 ? Number(last30.at(-1).subscriber_count) - Number(last30[0].subscriber_count) : null;
 }
 function setDirSeg(k) {
+  if (dirSeg !== k) logEvent("seg", null, { k });
   dirSeg = k;
   document.querySelectorAll("#dirSeg [data-dseg]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.dseg === k)));
   $("#dirList").hidden = k !== "list"; $("#dirRank").hidden = k !== "rank"; $("#dirSched").hidden = k !== "sched";
@@ -2027,6 +2049,7 @@ function overlay(id, html) {
   let el = document.getElementById(id);
   if (!el) { el = document.createElement("div"); el.id = id; el.className = "ov"; document.body.appendChild(el); el.addEventListener("click", (e) => { if (e.target === el && id !== "nick") closeOv(id); }); }
   if (el !== document.body.lastElementChild) document.body.appendChild(el);   // あとから開いたものをいちばん上に（口座登録から戻った後「収益を見る」が設定の裏に開いていた）
+  if (el.hidden !== false || !el.classList.contains("on")) logEvent("ov", null, { id });
   el.innerHTML = `<div class="ovp">${html}</div>`; el.hidden = false; requestAnimationFrame(() => el.classList.add("on"));
 }
 function closeOv(id) { const el = document.getElementById(id); if (!el) return; el.classList.remove("on"); setTimeout(() => { el.hidden = true; }, 200); }
@@ -2545,7 +2568,7 @@ document.addEventListener("click", async (e) => {
       const reg = await navigator.serviceWorker.register("sw.js"); await navigator.serviceWorker.ready;
       pushSub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUB) });
       const r = await pushApi({ action: "subscribe", subscription: pushSub.toJSON() });
-      pushBusy = false; renderMy(); rerenderSettings(); toast(r.ok ? "🆘 推しのSOS通知をオンにしました" : "うまく設定できませんでした");
+      if (r.ok) logEvent("push_on", null); pushBusy = false; renderMy(); rerenderSettings(); toast(r.ok ? "🆘 推しのSOS通知をオンにしました" : "うまく設定できませんでした");
     } else if (k === "test") {
       b.textContent = "送信中…"; const r = await pushApi({ action: "test", subscription: pushSub.toJSON() });
       b.textContent = "テスト送信"; toast(r.ok ? "テスト通知を送りました" : "送れませんでした。いったんオフにして、もう一度オンにしてください");
@@ -3481,7 +3504,7 @@ document.addEventListener("click", async (e) => {
   const ub = t.closest("[data-dmunblock]"); if (ub) { if (await dmRpc("dm_block", { p_peer: ub.dataset.dmunblock, p_on: false }, "ブロックを解除しました")) { DM.blocked = (DM.blocked || []).filter((w) => w.uid !== ub.dataset.dmunblock); rerenderSettings(); } return; }
   if (t.closest("[data-dmreqx]")) return closeOv("dmReq");
   const rq = t.closest("[data-dmreqgo]"); if (rq) { const v = ($("#dmReqMsg")?.value || "").trim(); if (!v) return toast("ひとことを入れてください");
-    const d = await dmRpc("dm_request_channel", { p_channel: rq.dataset.dmreqgo, p_msg: v, p_via: null });
+    const d = await dmRpc("dm_request_channel", { p_channel: rq.dataset.dmreqgo, p_msg: v, p_via: null }); if (d) logEvent("dm_req", rq.dataset.dmreqgo);
     if (d) { closeOv("dmReq"); toast(d.already === "pending" ? "もう送ってあります（返事待ち）" : d.sent ? "送りました！ 返信が来たらやりとりが始まります" : "送りました"); DM.list = null; dmPoll(); } return; }
   const dm = t.closest("[data-dmch]"); if (dm) { e.preventDefault(); return dmToChannel(dm.dataset.dmch); }
   if (t.closest("[data-dmclose]")) { clearInterval(DM.t); closeOv("dmThread"); if (tab === "msg") renderMsg(); return; }
@@ -3497,7 +3520,7 @@ document.addEventListener("click", async (e) => {
 document.addEventListener("submit", async (e) => {
   if (e.target.id !== "dmForm") return; e.preventDefault();
   const ta = $("#dmText"), v = ta.value.trim(); if (!v) return;
-  const d = await dmRpc("dm_send", { p_to: DM.peer, p_body: v }); if (d) { ta.value = ""; dmLoad(false); }
+  const d = await dmRpc("dm_send", { p_to: DM.peer, p_body: v }); if (d) { ta.value = ""; dmLoad(false); logEvent("dm_send", null); }
 });
 setInterval(() => { if (!document.hidden) dmPoll(); }, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) dmPoll(); });
@@ -4099,7 +4122,7 @@ document.addEventListener("click", (e) => {
   const nb = e.target.closest(".nav button[data-tab]"); if (nb && nb.dataset.tab === tab) { const v = document.getElementById("v-" + tab); if (v && v.scrollTop > 0) v.scrollTo({ top: 0, behavior: "smooth" }); }
 }, true);
 function setTab(t) {
-  if (tab !== t) logEvent("tab", null, { t });
+  if (tab !== t) { logEvent("tab", null, { t, from: tab, sec: Math.round((Date.now() - tabAt) / 1000), sd: SD[tab] }); tabAt = Date.now(); }
   tab = t;
   document.querySelectorAll(".view").forEach((v) => (v.hidden = v.id !== "v-" + t));
   document.querySelectorAll(".nav button").forEach((b) => b.dataset.tab === t ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
@@ -4140,8 +4163,8 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-tab],[data-mode],[data-sort],[data-open],[data-fav],[data-go],[data-btab],[data-watch],[data-sub],#back,#share,#tcard");
   if (!t) return;
   if (t.dataset.tab) return setTab(t.dataset.tab);
-  if (t.dataset.mode) { homeMode = t.dataset.mode; renderHome(); $("#v-home").scrollTop = 0; return; }
-  if (t.dataset.sort) { sortMode = t.dataset.sort; renderDir(); return; }
+  if (t.dataset.mode) { homeMode = t.dataset.mode; logEvent("mode", null, { k: homeMode }); renderHome(); $("#v-home").scrollTop = 0; return; }
+  if (t.dataset.sort) { sortMode = t.dataset.sort; logEvent("sort", null, { k: sortMode }); renderDir(); return; }
   if (t.dataset.btab) { e.stopPropagation(); backTab = t.dataset.btab; const c = byId.get(curId); $("#pane").innerHTML = backPane(c); document.querySelectorAll("[data-btab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.btab === backTab)); return; }
   if (t.dataset.watch) { logEvent("click_watch", t.dataset.watch); return; }
   if (t.dataset.sub) { logEvent("click_subscribe", t.dataset.sub); return; }
@@ -4160,6 +4183,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && curId) closeProfile();
 });
 $("#q").addEventListener("input", renderDir);
+$("#q").addEventListener("input", () => { clearTimeout(renderDir.lt); renderDir.lt = setTimeout(() => { const q = $("#q").value.trim(); if (q) logEvent("search", null, { len: [...q].length, hits: document.querySelectorAll("#dirGrid > *").length }); }, 1500); });   // 検索した言葉は記録しない（文字数と件数だけ）
 addEventListener("popstate", () => {
   const q = new URLSearchParams(location.search), w = q.get("w"), id = q.get("c");
   if (w) { if (watchVid !== w) openWatch(w, false); } else if (watchVid) closeWatch(true);
