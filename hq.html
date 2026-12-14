@@ -220,7 +220,7 @@ function prep(d) {
 
 /* ---------- 各ページ ---------- */
 const TABS = [
-  ["access", "アクセス・動き"], ["grow", "伸びる子の共通点"], ["length", "配信の長さ・回数"], ["time", "時間帯・曜日"], ["genre", "ゲーム・ジャンル"],
+  ["behave", "行動・離脱"], ["access", "アクセス・動き"], ["grow", "伸びる子の共通点"], ["length", "配信の長さ・回数"], ["time", "時間帯・曜日"], ["genre", "ゲーム・ジャンル"],
   ["title", "タイトル・告知"], ["first", "デビュー直後"], ["fans", "リスナーの動き"], ["vv", "Vぶいの効果"], ["list", "VTuber一覧"], ["next", "データの集め方"],
 ];
 let tab = "grow";
@@ -521,6 +521,52 @@ function pageAccess() {
     <p class="note">アカウント登録・ギフトはデータベースの記録から、それ以外はVぶいの画面からの記録です。テスト環境・広告ブロックをしている端末の分は入りません。</p>
   </section>`;
 }
+/* ---------- 行動・離脱（データベースの vv_stats で集計。運営・テストの端末は除外）2026-12-14 ---------- */
+let BEH = { days: 7, data: {}, busy: false }, TOKEN = "";
+const PLACE = { "tab:home": "ホーム", "tab:discover": "発掘", "tab:dir": "名鑑", "tab:msg": "メッセージ", "tab:my": "マイページ", watch: "配信を見る画面", card: "VTuberのカード",
+  "ov:join": "登録の案内", "ov:nick": "ニックネーム入力", "ov:settings": "設定", "ov:coin": "Vコイン購入", "ov:collabNew": "コラボ申請", "ov:dmReq": "メッセージを送る", "ov:dmThread": "メッセージのやりとり" };
+const TABN = { home: "ホーム", discover: "発掘", dir: "名鑑", msg: "メッセージ", my: "マイページ" };
+async function loadBeh(days) {
+  if (BEH.data[days] || BEH.busy) return; BEH.busy = true;
+  try { const r = await fetch(`${SB_URL}/functions/v1/hq`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ action: "stats", days }) });
+    const d = await r.json(); if (d.ok) BEH.data[days] = d.stats; } catch {}
+  BEH.busy = false; if (tab === "behave") render();
+}
+function pageBehave() {
+  const S = BEH.data[BEH.days];
+  const pick = `<div class="seg">${[[1, "きょう"], [7, "7日"], [30, "30日"]].map(([d, l]) => `<button data-bdays="${d}" aria-pressed="${BEH.days === d}">${l}</button>`).join("")}</div>`;
+  if (!S) { loadBeh(BEH.days); return `<section class="card"><h2>行動・離脱</h2>${pick}<p class="note">読み込んでいます…</p></section>`; }
+  const T = S.total || {}, F = S.funnel || {}, V = F.visits || 0;
+  const pct = (n) => (V ? Math.round(n / V * 1000) / 10 : null);
+  const sec = (x) => x == null ? "—" : x >= 60 ? `${Math.floor(x / 60)}分${Math.round(x % 60)}秒` : `${Math.round(x)}秒`;
+  const fun = [["Vぶいに来た（訪問）", V], ["名鑑のカードを開いた", F.card], ["配信を見る画面を開いた", F.watch], ["登録の案内を開いた", F.join_open], ["ログイン・登録した", F.login], ["推しリストに入れた", F.oshi], ["Vぶいからコメント", F.comment], ["Vコインを買った", F.charge], ["ギフトを贈った", F.gift], ["メッセージを送った", F.dm]]
+    .map(([label, n]) => ({ label: `${label}（${fmt(n)}）`, value: pct(n || 0) }));
+  const reach = [["発掘", F.tab_discover], ["名鑑", F.tab_dir], ["メッセージ", F.tab_msg], ["マイページ", F.tab_my]].map(([label, n]) => ({ label: `${label}（${fmt(n)}）`, value: pct(n || 0) }));
+  const exits = (S.exits || []).map((x) => ({ label: `${PLACE[x.place] || x.place}（直帰${fmt(x.bounce_pct)}%）`, value: x.n }));
+  const scroll = (S.scroll || []).map((x) => ({ label: `${TABN[x.tab] || x.tab}（いた時間の中央 ${sec(x.median_sec)}）`, value: x.median_pct }));
+  const daily = (S.daily || []).map((x) => ({ label: `${+String(x.d).slice(5, 7)}/${+String(x.d).slice(8, 10)}`, value: x.visitors }));
+  const list = (arr, f) => (arr || []).map(f);
+  return `<section class="card"><h2>行動・離脱</h2>${pick}
+    <p class="lead">${esc(S.note || "")}。12/14の夜から詳しく記録しています（それより前の訪問は数に入りません）。</p>
+    <div class="sum"><div><b>${fmt(T.visitors)}人</b><span>来た端末</span></div><div><b>${fmt(T.visits)}回</b><span>訪問</span></div><div><b>${fmt(T.new_devices)}人</b><span>初めての端末</span></div>
+      <div><b>${fmt(T.bounce_pct, 1)}%</b><span>直帰（何もせず離れた）</span></div><div><b>${sec(T.median_sec)}</b><span>1回の滞在（中央）</span></div><div><b>${fmt(T.returning_devices)}人</b><span>2日以上来た端末</span></div></div>
+    ${BEH.days > 1 ? `<h3>日ごとの人数</h3>${vbars(daily, { unit: "人", digits: 0 })}` : ""}
+  </section>
+  <section class="card"><h2>どこまで進んだか（訪問のうち何％）</h2>${hbars(fun, { unit: "%", digits: 1, max: 100 })}
+    <h3>開いたタブ（訪問のうち何％）</h3>${hbars(reach, { unit: "%", digits: 1, max: 100 })}</section>
+  <section class="card"><h2>どこで離れたか</h2><p class="lead">アプリを閉じた・ほかのアプリに切り替えた瞬間にいた場所です。</p>${hbars(hiTop(exits), { unit: "回", digits: 0 })}
+    <h3>タブごとに、どこまで下にスクロールしたか（中央・％）</h3>${hbars(scroll, { unit: "%", digits: 0, max: 100 })}</section>
+  <section class="card"><h2>どこから来たか</h2>${hbars(hiTop(list(S.sources, (x) => ({ label: refName(x.ref), value: x.n }))), { unit: "人", digits: 0 })}
+    ${(S.utm || []).length ? `<h3>キャンペーン（utm_source）</h3>${hbars(list(S.utm, (x) => ({ label: x.src, value: x.n })), { unit: "人", digits: 0 })}` : ""}
+    <h3>入口</h3>${hbars(list(S.landing, (x) => ({ label: { home: "トップ", card: "カードの共有リンク", watch: "配信の共有リンク", ref: "紹介リンク", charge_back: "チャージから戻る", return: "30分以上あけて戻ってきた" }[x.land] || x.land, value: x.n })), { unit: "回", digits: 0 })}
+    <h3>端末</h3>${hbars(list(S.device, (x) => ({ label: `${{ phone: "スマホ", tablet: "タブレット", pc: "パソコン" }[x.dev] || x.dev}（ホーム画面から ${fmt(x.pwa)}）`, value: x.n })), { unit: "人", digits: 0 })}
+    <h3>来た時間帯（日本時間）</h3>${vbars(Array.from({ length: 8 }, (_, i) => ({ label: `${i * 3}時〜`, value: (S.hours || []).filter((x) => Math.floor(x.h / 3) === i).reduce((t, x) => t + x.n, 0) })), { unit: "回", digits: 0 })}</section>
+  <section class="card"><h2>よく見られたVTuber</h2><h3>カードを開いた</h3>${hbars(list(S.top_cards, (x) => ({ label: `${x.title}（${x.devs}人）`, value: x.n })), { unit: "回", digits: 0 })}
+    <h3>配信を見に行った</h3>${hbars(list(S.top_watch, (x) => ({ label: `${x.title}（${x.devs}人）`, value: x.n })), { unit: "回", digits: 0 })}
+    <p class="note">配信を見る画面にいた時間（中央）：${sec(S.watch_sec?.median)}（${fmt(S.watch_sec?.n)}回）</p></section>
+  <section class="card"><h2>そのほかの操作</h2>${hbars(list(S.overlays, (x) => ({ label: `開いた画面：${PLACE["ov:" + x.id] || x.id}`, value: x.n })).concat(list(S.actions, (x) => ({ label: `${{ seg: "名鑑の切り替え", mode: "ホームの切り替え", sort: "名鑑の並び替え", search: "名前で検索", push_on: "通知をオン", share_card: "カードを共有" }[x.kind] || x.kind}${x.k ? "：" + x.k : ""}`, value: x.n }))), { unit: "回", digits: 0 })}
+    ${(S.errors || []).length ? `<h3>画面のエラー</h3><ul class="note">${S.errors.map((x) => `<li>${esc(x.m)}（${esc(x.at || "")}）×${x.n}</li>`).join("")}</ul>` : ""}</section>`;
+}
 function pageNext() {
   return `<section class="card"><h2>データの集め方</h2>
     <p class="lead">YouTubeの1日の利用枠（10,000）は「人を増やす」ことを優先して、分析にはなるべく使わない方針です。</p>
@@ -539,7 +585,7 @@ function pageNext() {
 function render() {
   try { localStorage.setItem("hqTab", tab); } catch {}
   $("#tabs").innerHTML = TABS.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("");
-  const P = { access: pageAccess, fans: pageFans, grow: pageGrow, length: pageLength, time: pageTime, genre: pageGenre, title: pageTitle, first: pageFirst, vv: pageVV, list: pageList, next: pageNext }[tab] || pageGrow;
+  const P = { behave: pageBehave, access: pageAccess, fans: pageFans, grow: pageGrow, length: pageLength, time: pageTime, genre: pageGenre, title: pageTitle, first: pageFirst, vv: pageVV, list: pageList, next: pageNext }[tab] || pageGrow;
   $("#view").innerHTML = (tab === "grow" ? summary() : "") + P();
 }
 document.addEventListener("click", (e) => {
@@ -547,6 +593,7 @@ document.addEventListener("click", (e) => {
   const m = e.target.closest("[data-met]"); if (m) { metric = m.dataset.met; try { localStorage.setItem("hqMetric", metric); } catch {} render(); return; }
   const g = e.target.closest("[data-gm]"); if (g) { gmode = g.dataset.gm; render(); return; }
   const l = e.target.closest("[data-ls]"); if (l) { lsort = l.dataset.ls; render(); }
+  const bd = e.target.closest("[data-bdays]"); if (bd) { BEH.days = Number(bd.dataset.bdays); render(); }
 });
 
 (async () => {
@@ -555,6 +602,7 @@ document.addEventListener("click", (e) => {
     const sb = supabase.createClient(SB_URL, SB_KEY);
     const { data: { session } } = await sb.auth.getSession();
     if (!session) { gate.innerHTML = `<p>運営アカウントでログインしてください。</p><a href="./?login=1">ログインする</a>`; return; }
+    TOKEN = session.access_token;
     const r = await fetch(`${SB_URL}/functions/v1/hq`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" }, body: JSON.stringify({ action: "data" }) });
     const d = await r.json();
     if (!d.ok) { gate.innerHTML = d.error === "not_admin" ? `<p>このページは運営だけが見られます。</p><a href="./">Vぶいへ戻る</a>` : `<p>読み込めませんでした（${esc(d.error || r.status)}）。</p>`; return; }
