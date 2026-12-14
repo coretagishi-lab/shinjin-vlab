@@ -2252,8 +2252,11 @@ function accountSettings() {
   </section>${setAsVtuber() ? "" : ytBox()}`;
 }
 // メッセージの設定（受け取る相手・ブロック中）：マイの設定の中（2026-12-14）
-function msgSettings() {
+// 受け取る相手を選べるのはVTuberだけ。リスナーは全員から受け取る（ブロックした人がいるときだけ、解除できる一覧を出す）
+function msgSettings(vt) {
   if (!DM.on) return "";
+  if (!vt) { const bl = DM.blocked || []; if (!bl.length) return "";
+    return `<section class="sbox"><h4>✉️ メッセージ</h4><details class="dm-bl" style="margin-top:0"><summary>ブロック中（${bl.length}人）</summary>${bl.map((w) => `<div class="dm-row"><span class="dm-av">${dmAv(w)}</span><span class="dm-bd"><b>${esc(dmName(w))}</b></span><button class="cb-btn ghost" data-dmunblock="${esc(w.uid)}">解除</button></div>`).join("")}</details></section>`; }
   const acc = DM.acc || "all", bl = DM.blocked || [];
   const row = (w) => `<div class="dm-row"><span class="dm-av">${dmAv(w)}</span><span class="dm-bd"><b>${esc(dmName(w))}</b></span><button class="cb-btn ghost" data-dmunblock="${esc(w.uid)}">解除</button></div>`;
   return `<section class="sbox">
@@ -2285,7 +2288,7 @@ function settingsHTML() {
   return `<div class="jn"><button class="jx" data-set="close" aria-label="閉じる">×</button>
     <div class="jh"><span class="jk">⚙ 設定</span><b>${vt ? "VTuberの設定" : "リスナーの設定"}</b></div>
     ${setMsg ? `<p class="smsg">${esc(setMsg)}</p>` : ""}
-    ${vt ? chs + addCh + MINE.map(modBlock).join("") + accountSettings() + msgSettings() : accountSettings() + msgSettings() + (MINE.length ? "" : beVt)}
+    ${vt ? chs + addCh + MINE.map(modBlock).join("") + accountSettings() + msgSettings(true) : accountSettings() + msgSettings(false) + (MINE.length ? "" : beVt)}
     <div class="sfoot">${isAdmin() ? `<a href="hq.html">📊 HQ 分析</a>` : ""}<a href="guide-vtuber.html">使い方ガイド</a><a href="reward.html">報酬について</a><a href="privacy.html">プライバシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特商法の表記</a><a href="news.html">お知らせ</a></div>
     <div class="sfoot end"><button data-set="switch">アカウントを切り替える</button><button data-set="logout">ログアウト</button></div></div>`;
 }
