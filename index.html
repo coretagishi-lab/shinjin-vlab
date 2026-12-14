@@ -104,6 +104,8 @@ a{color:inherit;text-decoration:none}
 .app{height:100%;display:flex;flex-direction:column}
 .view{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding-bottom:calc(var(--nav-h) + 12px)}
 .view[hidden]{display:none!important}
+/* 画面のいちばん上（時計・電池の帯のあたり）をタップすると、いま見ている画面がいちばん上へ戻る（2026-12-14） */
+#topTap{position:fixed;top:0;left:0;right:0;height:max(env(safe-area-inset-top,0px),10px);z-index:120;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .pad{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 
 /* top bar */
@@ -212,7 +214,6 @@ a{color:inherit;text-decoration:none}
 .dm-n{min-width:20px;height:20px;border-radius:10px;background:var(--live);color:#fff;font-size:11.5px;font-weight:700;display:grid;place-items:center;padding:0 5px}
 .dm-ac{display:flex;gap:6px}.cb-btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .dm-h{margin:14px 0 2px;font-weight:800;font-size:13px;color:var(--muted)}
-.dm-setlink{display:block;margin:22px auto 0;font-size:12.5px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;padding:8px}
 .dm-acc{margin:8px 0 0}.dm-bl{margin-top:10px;font-size:13px}.dm-bl .dm-row{padding:8px 0}
 #dmThread .ovp{height:calc(100% - env(safe-area-inset-top,0px) - 12px);display:flex;flex-direction:column;padding:0}
 .dm-th{display:flex;flex-direction:column;height:100%}
@@ -1007,6 +1008,7 @@ body.dark-nav .nav button[aria-current="page"]{color:#fff}
   </section>
 </div>
 
+<div id="topTap" aria-hidden="true"></div>
 <nav class="nav" aria-label="メインメニュー">
   <button data-tab="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>ホーム<i class="dot"></i></button>
   <button data-tab="discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="m10.5 9 4 3-4 3z" fill="currentColor"/></svg>発掘<i class="dot"></i></button>
@@ -3421,7 +3423,7 @@ async function renderMsg() {
       : `<p class="dm-note" style="margin-top:0">「承認」を押すか、届いたメッセージに返信すると、フレンドになってやりとりが始まります。興味がなければ、そのままで大丈夫です（相手には知らせません）。</p>
          ${inc.length ? `<p class="dm-h">届いたリクエスト</p>` + inc.map((w) => row({ ...w, _open: 1 }, `${w.unread ? `<span class="dm-n">${w.unread}</span>` : ""}<button class="cb-btn" data-dmok="${esc(w.uid)}">承認</button>`, `${w.via === "collab" ? "🤝 コラボ申請：" : ""}${esc(w.message || "")}`)).join("") : `<div class="empty"><strong>届いたリクエストはありません</strong></div>`}
          ${out.length ? `<p class="dm-h">送ったリクエスト</p>` + out.map((w) => row({ ...w, _open: 1 }, "", `${w.via === "collab" ? "🤝 コラボ申請・" : ""}返事を待っています`)).join("") : ""}`}
-    <button class="dm-setlink" data-set="open">⚙ 受け取る相手・ブロックの設定は「マイ」の設定から</button>`;
+    `;
 }
 async function dmRpc(fn, args, okMsg) { const { data, error } = await AUTH.rpc(fn, args); if (error || data?.error) { toast(DM_ERR[data?.error] || "うまくいきませんでした"); return null; } if (okMsg) toast(okMsg); return data; }
 const DM_ERR = { wait_reply: "相手の返信を待っています（返信が来るまで2通目は送れません）", empty: "ひとことを入れてください", closed: "この人はいまリクエストを受け付けていません", too_many: "今日はこれ以上リクエストを送れません（1日20件まで）", not_open: "メッセージはまだ準備中です", no_profile: "先にニックネームを決めてください", not_friend: "フレンドではないので送れません", too_fast: "少し待ってから送ってください", not_registered: "この子はまだ本人登録していません", bad_target: "送れない相手です" };
@@ -4072,8 +4074,15 @@ setTimeout(gtkStart, 1500);
 
 let tab = "home";
 // iPhoneと同じ：画面のいちばん上（見出し）をタップすると、いちばん上まで戻る。いま開いているタブをもう一度押しても戻る（2026-12-14）
+function scrollTopNow() {
+  if (document.querySelector(".watch.open, .sheet.open")) return;
+  const el = [...document.querySelectorAll(".ov.on:not([hidden]) > .ovp")].pop() || document.getElementById("v-" + tab); if (!el) return;
+  el.scrollTo({ top: 0, behavior: "smooth" });
+  setTimeout(() => { if (el.scrollTop > 0) el.scrollTop = 0; }, 700);   // 途中で中身が描き直されてなめらかスクロールが止まったときも、最後は必ずいちばん上へ
+}
 document.addEventListener("click", (e) => {
-  const top = e.target.closest(".view > .top"); if (top && !e.target.closest("button,a,input")) { top.closest(".view").scrollTo({ top: 0, behavior: "smooth" }); return; }
+  if (e.target.id === "topTap") { scrollTopNow(); return; }
+  const top = e.target.closest(".view > .top"); if (top && !e.target.closest("button,a,input")) { scrollTopNow(); return; }
   const nb = e.target.closest(".nav button[data-tab]"); if (nb && nb.dataset.tab === tab) { const v = document.getElementById("v-" + tab); if (v && v.scrollTop > 0) v.scrollTo({ top: 0, behavior: "smooth" }); }
 }, true);
 function setTab(t) {
