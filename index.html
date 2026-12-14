@@ -1745,7 +1745,7 @@ function miniCard(c, noLive, sub, liveGo) {
 
 /* ---------- DIRECTORY ---------- */
 let sortMode = "new";
-const SORTS = [["new", "新しい順"], ["time", "配信時間"], ["count", "配信回数"], ["gift", "今月のギフト"], ["live", "配信中"]];
+const SORTS = [["new", "新しい順"], ["live", "配信中"], ["time", "配信時間"], ["count", "配信回数"], ["gift", "今月のギフト"]];   // 「配信中」は新しい順のすぐ右（2026-12-14）
 // 今月のギフト合計（配信者ごと・コイン）。合計だけで、誰が贈ったかは出さない。1分ごとに取り直す
 let GIFTM = null, giftmAt = 0;
 async function loadGiftMonth() {
@@ -3851,6 +3851,11 @@ function gtkStart() {
 setTimeout(gtkStart, 1500);
 
 let tab = "home";
+// iPhoneと同じ：画面のいちばん上（見出し）をタップすると、いちばん上まで戻る。いま開いているタブをもう一度押しても戻る（2026-12-14）
+document.addEventListener("click", (e) => {
+  const top = e.target.closest(".view > .top"); if (top && !e.target.closest("button,a,input")) { top.closest(".view").scrollTo({ top: 0, behavior: "smooth" }); return; }
+  const nb = e.target.closest(".nav button[data-tab]"); if (nb && nb.dataset.tab === tab) { const v = document.getElementById("v-" + tab); if (v && v.scrollTop > 0) v.scrollTo({ top: 0, behavior: "smooth" }); }
+}, true);
 function setTab(t) {
   if (tab !== t) logEvent("tab", null, { t });
   tab = t;
