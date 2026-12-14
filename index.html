@@ -223,6 +223,7 @@ a{color:inherit;text-decoration:none}
 .dm-in{display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
 .dm-in textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:18px;padding:9px 14px;font:inherit;font-size:16px;background:var(--surface);color:var(--ink);max-height:120px}
 .dm-in button{border:0;border-radius:18px;background:var(--accent);color:#fff;font-weight:800;padding:0 16px;cursor:pointer}
+.nick-out{border:0;background:none;color:var(--muted);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;padding:4px}
 .cn-card{display:block;margin:8px auto 0;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .w-vv .vv0{margin:auto;text-align:center;color:#8d86a0;font-size:13px;line-height:1.7;padding:16px}
 .wtabs{flex:none;display:flex;gap:6px;padding:6px 10px;background:#14121c;border-top:1px solid #2A2738}
@@ -945,7 +946,7 @@ body.dark-nav .nav button[aria-current="page"]{color:#fff}
 .hscroll{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
 .hscroll::-webkit-scrollbar{display:none}
 .hscroll .mini{width:118px;flex:none}
-.toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + 20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);opacity:0;transition:.25s;background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:20px;font-size:13px;z-index:50;pointer-events:none}
+.toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + 20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);opacity:0;transition:.25s;background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:20px;font-size:13px;z-index:95;pointer-events:none}
 .toast.show{opacity:1;transform:translateX(-50%)}
 .flipnote{text-align:center;color:var(--muted);font-size:11.5px;margin-top:8px}
 @media (prefers-reduced-motion:reduce){.tcard,.sheet{transition:none}.front .art .shine{animation:none}}
@@ -2041,13 +2042,19 @@ function openNick() {
   const nm = (SESSION?.user?.user_metadata?.full_name || SESSION?.user?.user_metadata?.name || "").slice(0, 20);
   overlay("nick", `<div class="jn"><div class="jh"><span class="jk">🎉 あと少し！</span><b>ニックネームを決めよう</b><span class="jf">コメントやマイページに表示されます（あとで変えられます）</span></div>
     <input type="text" id="nickIn" maxlength="20" value="${esc(nm)}" placeholder="ニックネーム（20文字まで）" autocomplete="off">
-    <button class="gbtn" data-nick="save">はじめる</button></div>`);
+    <button class="gbtn" data-nick="save">はじめる</button>
+    <button class="nick-out" data-nick="out">別のアカウントでやり直す</button></div>`);
 }
 async function saveNick() {
   const v = ($("#nickIn")?.value || "").trim();
   if (!v) return toast("ニックネームを入れてください");
   const q = PROFILE ? AUTH.from("profiles").update({ nickname: v, updated_at: new Date().toISOString() }).eq("user_id", SESSION.user.id) : AUTH.from("profiles").insert({ user_id: SESSION.user.id, nickname: v });
-  const { error } = await q; if (error) return toast("保存できませんでした。もう一度お試しください");
+  const { error } = await q;
+  if (error) {
+    // アカウントが消えている（外部キー違反・ログインの期限切れ）ときは、ログアウトしてやり直してもらう
+    if (error.code === "23503" || /JWT|jwt|not.*found|foreign key/i.test(error.message || "")) { closeOv("nick"); await logout(true); return toast("ログインし直してください（アカウントの情報が見つかりませんでした）"); }
+    return toast("保存できませんでした。もう一度お試しください");
+  }
   const first = !PROFILE; PROFILE = { ...(PROFILE || {}), user_id: SESSION.user.id, nickname: v };
   closeOv("nick");
   if (first) { logEvent("signup", null, { role: myRole }); await oshiLoad(); await oshiMigrate(); toast(`🎉 登録完了！ ようこそ、${v}さん`); } else toast("ニックネームを変えました");
@@ -2067,6 +2074,8 @@ async function authInit() {
   const go = q.get("go");
   if (go) try { history.replaceState({}, "", location.pathname); } catch {}
   const { data } = await AUTH.auth.getSession(); SESSION = data.session;
+  // 端末に残っているログインが、もう消えたアカウント（テストのリセットなど）のものなら、ログアウトして最初から（2026-12-14 ニックネーム画面で固まった件）
+  if (SESSION) { try { const { data: u, error: ue } = await AUTH.auth.getUser(); if (ue || !u?.user) { await AUTH.auth.signOut({ scope: "local" }).catch(() => {}); SESSION = null; } } catch {} }
   setTimeout(dmPoll, 1500);
   AUTH.auth.onAuthStateChange((_e, s) => { if (s) SESSION = s; setTimeout(dmPoll, 800); if (_e === "SIGNED_IN" && s && !store.get("loggedOnce_" + s.user.id, false)) { store.set("loggedOnce_" + s.user.id, true); logEvent("login", null, { new_device: true }); } });
   // 紹介リンク（?ref=コード）から来たら覚えておき、本人登録が終わったときに自動で結びつける（30日間有効）
@@ -3631,6 +3640,7 @@ document.addEventListener("click", async (e) => {
     if (d.join === "go-vtuber") return vtuberLogin();
   }
   if (d.nick === "save") return saveNick();
+  if (d.nick === "out") { closeOv("nick"); return logout(); }
   if (d.nick === "cancel") { closeOv("nick"); return logout(); }
   if (d.me === "nick") return openNick();
   if (d.me === "logout") return logout();
