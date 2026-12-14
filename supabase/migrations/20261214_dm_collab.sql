@@ -3,7 +3,8 @@
 --   ・既読は付けない（自分が読んだ位置は自分だけが見られる dm_reads にだけ持つ。相手には一切返さない）
 --   ・ブロックできる。ブロックした相手からは何も届かない（相手には知らせない）
 --   ・受け取る相手を選べる：全員から（all）／VTuberからだけ（vtuber）／受け取らない（none）。VTuberが none にするとコラボ相手の一覧にも出ない
---   ・フレンドになる（リクエストを承認する）までメッセージは送れない。コラボ申請が成立したら自動でフレンドになる
+--   ・最初の1通が「リクエスト」。相手が返信したらやりとりが始まる（承認ボタンは無い）。返信が来るまでは、送った側はそれ以上送れない（迷惑防止）
+--   ・コラボ申請は、定型文の最初の1通として届く（via='collab'）。コラボ申請が成立した場合も自動でフレンドになる
 --   ・テーブルは誰からも直接読めない。読み書きはすべて下の関数を通す（本人の分だけ）
 
 -- ---- 設定 ----
@@ -90,12 +91,13 @@ create or replace function public.dm_who(p uuid) returns jsonb language sql stab
 $$;
 
 -- ---- リクエストを送る（相手の受け取り設定・ブロック・1日の上限を確かめる） ----
-create or replace function public.dm_request(p_to uuid, p_msg text default null) returns jsonb language plpgsql security definer set search_path = public as $$
-declare me uuid := auth.uid(); x uuid; y uuid; l dm_links; acc text; n int;
+create or replace function public.dm_request(p_to uuid, p_msg text, p_via text default null) returns jsonb language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); x uuid; y uuid; l dm_links; acc text; n int; t text := left(btrim(coalesce(p_msg, '')), 1000); r dm_messages;
 begin
   if me is null then return jsonb_build_object('error', 'not_logged_in'); end if;
   if not dm_enabled() then return jsonb_build_object('error', 'not_open'); end if;
   if p_to is null or p_to = me then return jsonb_build_object('error', 'bad_target'); end if;
+  if t = '' then return jsonb_build_object('error', 'empty'); end if;
   if not exists (select 1 from profiles where user_id = me) then return jsonb_build_object('error', 'no_profile'); end if;
   if dm_blocked(me, p_to) then return jsonb_build_object('error', 'closed'); end if;   -- ブロックは「受け付けていません」と同じに見せる
   select dm_accept into acc from profiles where user_id = p_to;
@@ -103,24 +105,24 @@ begin
   x := least(me, p_to); y := greatest(me, p_to);
   select * into l from dm_links where a = x and b = y;
   if found then
-    if l.status = 'accepted' then return jsonb_build_object('ok', true, 'already', 'friend'); end if;
-    if l.requested_by = me then return jsonb_build_object('ok', true, 'already', 'pending'); end if;
-    update dm_links set status = 'accepted', accepted_at = now() where a = x and b = y;   -- 相手からも来ていたら、そのままフレンドに
-    return jsonb_build_object('ok', true, 'accepted', true);
+    if l.status = 'pending' and l.requested_by = me then return jsonb_build_object('ok', true, 'already', 'pending'); end if;
+    return dm_send(p_to, t);   -- もうフレンド、または相手から来ていた → ふつうに送る（相手からのリクエストへの返信になる）
   end if;
   if acc = 'none' or (acc = 'vtuber' and not dm_is_vtuber(me)) then return jsonb_build_object('error', 'closed'); end if;
   select count(*) into n from dm_links where requested_by = me and created_at > now() - interval '1 day';
   if n >= 20 then return jsonb_build_object('error', 'too_many'); end if;
-  insert into dm_links (a, b, requested_by, message) values (x, y, me, nullif(left(btrim(coalesce(p_msg, '')), 200), ''));
-  return jsonb_build_object('ok', true, 'sent', true);
+  insert into dm_links (a, b, requested_by, message, via) values (x, y, me, left(t, 200), nullif(left(coalesce(p_via, ''), 20), ''));
+  insert into dm_messages (a, b, sender, body) values (x, y, me, t) returning * into r;
+  insert into dm_reads (user_id, peer, last_id) values (me, p_to, r.id) on conflict (user_id, peer) do update set last_id = greatest(dm_reads.last_id, excluded.last_id);
+  return jsonb_build_object('ok', true, 'sent', true, 'id', r.id);
 end $$;
 -- チャンネルあてに送る（カード・コラボから）
-create or replace function public.dm_request_channel(p_channel text, p_msg text default null) returns jsonb language plpgsql security definer set search_path = public as $$
-declare o uuid; acc text;
+create or replace function public.dm_request_channel(p_channel text, p_msg text, p_via text default null) returns jsonb language plpgsql security definer set search_path = public as $$
+declare o uuid;
 begin
-  select owner_user_id, contact_accept into o, acc from channels where id = p_channel and registered;
+  select owner_user_id into o from channels where id = p_channel and registered;
   if o is null then return jsonb_build_object('error', 'not_registered'); end if;
-  return dm_request(o, p_msg);
+  return dm_request(o, p_msg, p_via);
 end $$;
 
 -- ---- リクエストに答える（断っても相手には知らせない） ----
@@ -146,12 +148,17 @@ end $$;
 
 -- ---- 送る（フレンドだけ・1秒に1通・1日500通まで） ----
 create or replace function public.dm_send(p_to uuid, p_body text) returns jsonb language plpgsql security definer set search_path = public as $$
-declare me uuid := auth.uid(); x uuid := least(auth.uid(), p_to); y uuid := greatest(auth.uid(), p_to); t text := btrim(coalesce(p_body, '')); r dm_messages;
+declare me uuid := auth.uid(); x uuid := least(auth.uid(), p_to); y uuid := greatest(auth.uid(), p_to); t text := btrim(coalesce(p_body, '')); r dm_messages; l dm_links;
 begin
   if me is null or not dm_enabled() then return jsonb_build_object('error', 'not_open'); end if;
   if t = '' then return jsonb_build_object('error', 'empty'); end if;
   if char_length(t) > 1000 then return jsonb_build_object('error', 'too_long'); end if;
-  if not exists (select 1 from dm_links where a = x and b = y and status = 'accepted') or dm_blocked(me, p_to) then return jsonb_build_object('error', 'not_friend'); end if;
+  select * into l from dm_links where a = x and b = y;
+  if not found or dm_blocked(me, p_to) then return jsonb_build_object('error', 'not_friend'); end if;
+  if l.status = 'pending' then
+    if l.requested_by = me then return jsonb_build_object('error', 'wait_reply'); end if;   -- 相手の返信を待つ（1通だけ）
+    update dm_links set status = 'accepted', accepted_at = now() where a = x and b = y;   -- 返信したら、やりとりが始まる
+  end if;
   if exists (select 1 from dm_messages where sender = me and created_at > now() - interval '1 second') then return jsonb_build_object('error', 'too_fast'); end if;
   if (select count(*) from dm_messages where sender = me and created_at > now() - interval '1 day') >= 500 then return jsonb_build_object('error', 'too_many'); end if;
   insert into dm_messages (a, b, sender, body) values (x, y, me, t) returning * into r;
@@ -173,25 +180,29 @@ begin
         'unread', (select count(*) from dm_messages m where m.a = l.a and m.b = l.b and m.sender <> me and m.id > coalesce((select last_id from dm_reads where user_id = me and peer = o), 0))) f
       from dm_links l, lateral (select case when l.a = me then l.b else l.a end o) z
       where (l.a = me or l.b = me) and l.status = 'accepted' and not dm_blocked(me, o)) q), '[]'::jsonb),
-    'incoming', coalesce((select jsonb_agg(dm_who(l.requested_by) || jsonb_build_object('message', l.message, 'at', l.created_at) order by l.created_at desc)
+    'incoming', coalesce((select jsonb_agg(dm_who(l.requested_by) || jsonb_build_object('message', l.message, 'at', l.created_at, 'via', l.via,
+        'unread', (select count(*) from dm_messages m where m.a = l.a and m.b = l.b and m.sender <> me and m.id > coalesce((select last_id from dm_reads where user_id = me and peer = l.requested_by), 0))) order by l.created_at desc)
       from dm_links l where (l.a = me or l.b = me) and l.status = 'pending' and l.requested_by <> me and not dm_blocked(me, l.requested_by)), '[]'::jsonb),
-    'outgoing', coalesce((select jsonb_agg(dm_who(case when l.a = me then l.b else l.a end) || jsonb_build_object('message', l.message, 'at', l.created_at) order by l.created_at desc)
+    'outgoing', coalesce((select jsonb_agg(dm_who(case when l.a = me then l.b else l.a end) || jsonb_build_object('message', l.message, 'at', l.created_at, 'via', l.via,
+        'channel_to', (select c.id from channels c where c.owner_user_id = case when l.a = me then l.b else l.a end and c.registered limit 1)) order by l.created_at desc)
       from dm_links l where (l.a = me or l.b = me) and l.status = 'pending' and l.requested_by = me), '[]'::jsonb),
     'blocked', coalesce((select jsonb_agg(dm_who(blocked)) from dm_blocks where user_id = me), '[]'::jsonb));
 end $$;
 
 -- ---- やりとりを読む（読んだ位置は自分にだけ記録。相手には返さない） ----
 create or replace function public.dm_thread(p_peer uuid, p_after bigint default 0, p_before bigint default null) returns jsonb language plpgsql security definer set search_path = public as $$
-declare me uuid := auth.uid(); x uuid := least(auth.uid(), p_peer); y uuid := greatest(auth.uid(), p_peer); rows jsonb; mx bigint;
+declare me uuid := auth.uid(); x uuid := least(auth.uid(), p_peer); y uuid := greatest(auth.uid(), p_peer); rows jsonb; mx bigint; l dm_links;
 begin
   if me is null or not dm_enabled() then return jsonb_build_object('error', 'not_open'); end if;
-  if not exists (select 1 from dm_links where a = x and b = y and status = 'accepted') then return jsonb_build_object('error', 'not_friend'); end if;
+  select * into l from dm_links where a = x and b = y;
+  if not found or dm_blocked(me, p_peer) then return jsonb_build_object('error', 'not_friend'); end if;
   select coalesce(jsonb_agg(jsonb_build_object('id', id, 'mine', sender = me, 'body', body, 'at', created_at) order by id), '[]'::jsonb), max(id) into rows, mx
     from (select * from dm_messages where a = x and b = y and id > coalesce(p_after, 0) and (p_before is null or id < p_before) order by id desc limit 50) m;
   if mx is not null then
     insert into dm_reads (user_id, peer, last_id) values (me, p_peer, mx) on conflict (user_id, peer) do update set last_id = greatest(dm_reads.last_id, excluded.last_id);
   end if;
-  return jsonb_build_object('ok', true, 'peer', dm_who(p_peer), 'items', rows);
+  return jsonb_build_object('ok', true, 'peer', dm_who(p_peer), 'items', rows, 'via', l.via,
+    'state', case when l.status = 'accepted' then 'friend' when l.requested_by = me then 'sent' else 'received' end);
 end $$;
 
 -- ---- 下のタブの数字：読んでいないメッセージ＋届いたリクエスト ----
@@ -200,7 +211,7 @@ declare me uuid := auth.uid();
 begin
   if me is null or not dm_enabled() then return jsonb_build_object('on', false); end if;
   return jsonb_build_object('on', true,
-    'messages', (select count(*) from dm_messages m join dm_links l on l.a = m.a and l.b = m.b and l.status = 'accepted'
+    'messages', (select count(*) from dm_messages m join dm_links l on l.a = m.a and l.b = m.b
       where (m.a = me or m.b = me) and m.sender <> me and not dm_blocked(me, m.sender)
         and m.id > coalesce((select last_id from dm_reads where user_id = me and peer = m.sender), 0)),
     'requests', (select count(*) from dm_links l where (l.a = me or l.b = me) and l.status = 'pending' and l.requested_by <> me and not dm_blocked(me, l.requested_by)));
@@ -276,10 +287,10 @@ drop trigger if exists collab_to_friend on public.collab_requests;
 create trigger collab_to_friend after update of status on public.collab_requests for each row execute function public.collab_to_friend();
 
 -- 呼べるのはログインした人だけ（中で本人かどうかを確かめる）。dm_enabled は誰でも
-revoke all on function public.dm_request(uuid, text), public.dm_request_channel(text, text), public.dm_respond(uuid, boolean), public.dm_unlink(uuid),
+revoke all on function public.dm_request(uuid, text, text), public.dm_request_channel(text, text, text), public.dm_respond(uuid, boolean), public.dm_unlink(uuid),
   public.dm_send(uuid, text), public.dm_list(), public.dm_thread(uuid, bigint, bigint), public.dm_unread(), public.dm_block(uuid, boolean),
   public.dm_report(bigint, text), public.dm_set_accept(text), public.collab_flash(text, text, text) from public, anon;
-grant execute on function public.dm_request(uuid, text), public.dm_request_channel(text, text), public.dm_respond(uuid, boolean), public.dm_unlink(uuid),
+grant execute on function public.dm_request(uuid, text, text), public.dm_request_channel(text, text, text), public.dm_respond(uuid, boolean), public.dm_unlink(uuid),
   public.dm_send(uuid, text), public.dm_list(), public.dm_thread(uuid, bigint, bigint), public.dm_unread(), public.dm_block(uuid, boolean),
   public.dm_report(bigint, text), public.dm_set_accept(text), public.collab_flash(text, text, text) to authenticated;
 revoke all on function public.dm_who(uuid), public.dm_blocked(uuid, uuid), public.dm_is_vtuber(uuid), public.dm_is_admin(), public.collab_to_friend() from public, anon, authenticated;
