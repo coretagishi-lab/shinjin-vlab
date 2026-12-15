@@ -1840,7 +1840,7 @@ function miniCard(c, noLive, sub, liveGo) {
 
 /* ---------- DIRECTORY ---------- */
 let sortMode = "new";
-const SORTS = [["new", "新しい順"], ["live", "配信中"], ["time", "配信時間"], ["count", "配信回数"], ["gift", "今月のギフト"]];   // 「配信中」は新しい順のすぐ右（2026-12-14）
+const SORTS = [["live", "配信中"], ["new", "新しい順"], ["time", "配信時間"], ["count", "配信回数"], ["gift", "今月のギフト"]];   // 「配信中」はいちばん左（2026-12-15）
 // 今月のギフト合計（配信者ごと・コイン）。合計だけで、誰が贈ったかは出さない。1分ごとに取り直す
 let GIFTM = null, giftmAt = 0;
 async function loadGiftMonth() {
@@ -3946,9 +3946,13 @@ function cardShare(btn) {
     else if (k === "x") window.open(`https://x.com/intent/post?text=${encodeURIComponent(text)}`, "_blank", "noopener");
     else if (k === "line") window.open(`https://line.me/R/share?text=${encodeURIComponent(text)}`, "_blank", "noopener");
     else openExt(yt);
-    pop.remove();
+    pop.remove(); document.removeEventListener("pointerdown", off, true);
   });
-  setTimeout(() => document.addEventListener("click", function off(ev) { if (!pop.contains(ev.target)) { pop.remove(); document.removeEventListener("click", off, true); } }, true), 0);
+  // 画面のどこを押しても閉じる（iPhoneはボタン以外を押しても click が来ないことがあるので、指が触れた瞬間で判定）
+  const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); document.removeEventListener("click", swallow, true); };   // 閉じるための1回のタップで、下のボタンまで押されないように
+  const off = (ev) => { if (pop.contains(ev.target)) return; ev.stopPropagation(); pop.remove(); document.removeEventListener("pointerdown", off, true);
+    document.addEventListener("click", swallow, true); setTimeout(() => document.removeEventListener("click", swallow, true), 350); };
+  setTimeout(() => document.addEventListener("pointerdown", off, true), 0);
 }
 // カードの赤いボタン：Vぶいの中で配信を見る
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-cardwatch]"); if (!b) return; e.stopPropagation(); const v = b.dataset.cardwatch; logEvent("click_watch", curId); closeProfile(); if (watchVid !== v) setTimeout(() => openWatch(v), 50); }, true);
@@ -4058,7 +4062,7 @@ function renderProfile() {
     </div></div>
     <div class="flipnote">タップか横スワイプでめくれます</div>
     <div class="cta">
-      ${L ? `<button class="btn red" data-cardwatch="${esc(L.id)}"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Vぶいで配信を見る</button>`
+      ${L ? `<button class="btn red" data-cardwatch="${esc(L.id)}"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>配信を見る</button>`
         : `<button class="btn red off" disabled>${n ? `次の配信 ${md(n.scheduled_start_at)} ${hm(n.scheduled_start_at)}` : "次の配信予定はまだありません"}</button>`}
       <button class="btn plain" data-fav="${esc(c.id)}" aria-pressed="${favs.has(c.id)}">${favs.has(c.id) ? "推しリスト登録済み" : "推しリスト登録"}</button>
       ${canCollabTo(c) ? `<button class="btn plain" data-collabgo="${esc(c.id)}">🤝 コラボ申請</button>` : ""}
