@@ -1672,6 +1672,7 @@ function openWatch(vid, push = true) {
     <a class="wb sub" href="${ytChan(c.id)}?sub_confirmation=1" target="_blank" rel="noopener" data-sub="${esc(c.id)}">＋ 登録</a>
     <button class="wb" data-fav="${esc(c.id)}" aria-pressed="${favs.has(c.id)}">♡ 推す</button>
     <button class="wb" data-wopen="${esc(c.id)}">カード</button>
+    <button class="wb" data-wshare="${esc(vid)}" aria-label="この配信のVぶいのリンクをシェア">↗ シェア</button>
     ${canCollabTo(c) ? `<button class="wb" data-collabgo="${esc(c.id)}">🤝 コラボ申請</button>` : ""}
     ${DM.on && c.registered && !MINE.some((m) => m.id === c.id) ? `<button class="wb" data-dmch="${esc(c.id)}">✉️ メッセージ</button>` : ""}
     ${MINE.some((m) => m.id === c.id) ? `<button class="wb" data-set="modopen" data-ch="${esc(c.id)}">🛡 コメント管理</button>` : ""}</div>`;
@@ -1800,6 +1801,16 @@ function closeWatch(fromPop) {
   WP?.exitFs(); WP?.hideCtl(); WP?.stop();
   setTimeout(() => { if (watchVid) return; if (tab === "home") watchHome(); else if (tab === "discover") discAttach(); }, 270);
 }
+// 配信を見る画面：この配信のVぶいのリンクをシェア（スマホはシェアの画面、パソコンはコピー）2026-12-15
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-wshare]"); if (!b) return;
+  const vid = b.dataset.wshare, s = ST.find((x) => x.id === vid), c = s && byId.get(s.channel_id);
+  const url = `${location.origin}/?w=${encodeURIComponent(vid)}`;
+  const text = c ? `${c.custom_title || c.title}さんの配信をVぶいで見てる！` : "Vぶいで配信を見てる！";
+  logEvent("share_card", c?.id || null, { k: "watch" });
+  if (navigator.share) { try { await navigator.share({ title: text, text, url }); return; } catch (err) { if (err?.name === "AbortError") return; } }
+  try { await navigator.clipboard.writeText(`${text} ${url}`); toast("リンクをコピーしました"); } catch { toast(url); }
+});
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-wopen]"); if (!b) return; e.stopPropagation(); openProfile(b.dataset.wopen); }, true);
 
 /* ---------- MINI CARD ---------- */
