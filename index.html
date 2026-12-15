@@ -216,6 +216,7 @@ a{color:inherit;text-decoration:none}
 .dm-h{margin:14px 0 2px;font-weight:800;font-size:13px;color:var(--muted)}
 .pn-test{font-size:12px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:3px;padding:2px 0}
 .pn-a2{font-size:12.5px;color:var(--muted);margin-top:6px}.pn-a2 summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.pn-a2 ol{margin:6px 0 0;padding-left:20px;line-height:1.7}
+.wsh{display:flex;flex-direction:column;gap:10px;margin-top:6px}.wsh-b{border:0;border-radius:14px;padding:14px;font:inherit;font-weight:700;font-size:15px;cursor:pointer}.wsh-b.x{background:#000;color:#fff}.wsh-b.line{background:#06C755;color:#fff}.wsh-b.cp{background:var(--chip);color:var(--ink)}
 .dm-acc{margin:8px 0 0}.dm-bl{margin-top:10px;font-size:13px}.dm-bl .dm-row{padding:8px 0}
 #dmThread .ovp{height:calc(100% - env(safe-area-inset-top,0px) - 12px);display:flex;flex-direction:column;padding:0}
 .dm-th{display:flex;flex-direction:column;height:100%}
@@ -1801,15 +1802,26 @@ function closeWatch(fromPop) {
   WP?.exitFs(); WP?.hideCtl(); WP?.stop();
   setTimeout(() => { if (watchVid) return; if (tab === "home") watchHome(); else if (tab === "discover") discAttach(); }, 270);
 }
-// 配信を見る画面：この配信のVぶいのリンクをシェア（スマホはシェアの画面、パソコンはコピー）2026-12-15
-document.addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-wshare]"); if (!b) return;
-  const vid = b.dataset.wshare, s = ST.find((x) => x.id === vid), c = s && byId.get(s.channel_id);
+// 配信を見る画面：この配信のVぶいのリンクをシェア。X・LINE は決まった文、リンクをコピーはリンクだけ（2026-12-15 田岸さん）
+function wShareText(vid) {
+  const s = ST.find((x) => x.id === vid), c = s && byId.get(s.channel_id);
   const url = `${location.origin}/?w=${encodeURIComponent(vid)}`;
-  const text = c ? `${c.custom_title || c.title}さんの配信をVぶいで見てる！` : "Vぶいで配信を見てる！";
-  logEvent("share_card", c?.id || null, { k: "watch" });
-  if (navigator.share) { try { await navigator.share({ title: text, text, url }); return; } catch (err) { if (err?.name === "AbortError") return; } }
-  try { await navigator.clipboard.writeText(`${text} ${url}`); toast("リンクをコピーしました"); } catch { toast(url); }
+  const name = c ? (c.custom_title || c.title) : "新人VTuber";
+  const text = `${name}がVぶいで${s?.status === "upcoming" ? "配信予定" : "配信中"}！\n「${s?.title || ""}」\n遊びにきてね✨\n${url}`;
+  return { url, text, cid: c?.id || null };
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-wshare]");
+  if (b) { overlay("wshare", `<div class="jn"><button class="jx" data-wsh="close" aria-label="閉じる">×</button><div class="jh"><span class="jk">↗ シェア</span><b>この配信をシェア</b></div>
+      <div class="wsh"><button class="wsh-b x" data-wsh="x" data-v="${esc(b.dataset.wshare)}">Xでポスト</button><button class="wsh-b line" data-wsh="line" data-v="${esc(b.dataset.wshare)}">LINEで送る</button><button class="wsh-b cp" data-wsh="copy" data-v="${esc(b.dataset.wshare)}">🔗 リンクをコピー</button></div></div>`); return; }
+  const o = e.target.closest("[data-wsh]"); if (!o) return;
+  if (o.dataset.wsh === "close") return closeOv("wshare");
+  const { url, text, cid } = wShareText(o.dataset.v);
+  logEvent("share_card", cid, { k: "watch_" + o.dataset.wsh });
+  if (o.dataset.wsh === "x") window.open(`https://x.com/intent/post?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+  else if (o.dataset.wsh === "line") window.open(`https://line.me/R/share?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+  else { try { await navigator.clipboard.writeText(url); toast("リンクをコピーしました"); } catch { toast(url); } }
+  closeOv("wshare");
 });
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-wopen]"); if (!b) return; e.stopPropagation(); openProfile(b.dataset.wopen); }, true);
 
