@@ -2354,7 +2354,7 @@ function settingsHTML() {
     <div class="jh"><span class="jk">⚙ 設定</span><b>${vt ? "VTuberの設定" : "リスナーの設定"}</b></div>
     ${setMsg ? `<p class="smsg">${esc(setMsg)}</p>` : ""}
     ${vt ? chs + addCh + MINE.map(modBlock).join("") + accountSettings() + pushSettings() + msgSettings(true) : accountSettings() + pushSettings() + msgSettings(false) + (MINE.length ? "" : beVt)}
-    <div class="sfoot">${isAdmin() ? `<a href="hq.html">📊 HQ 分析</a>` : ""}<a href="guide-vtuber.html">使い方ガイド</a><a href="reward.html">報酬について</a><a href="privacy.html">プライバシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特商法の表記</a><a href="news.html">お知らせ</a></div>
+    <div class="sfoot">${isAdmin() ? `<a href="hq.html">📊 HQ 分析</a>` : ""}${vt ? `<a href="guide-vtuber.html">使い方ガイド</a><a href="reward.html">報酬について</a>` : ""}<a href="privacy.html">プライバシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特商法の表記</a><a href="news.html">お知らせ</a></div>
     <div class="sfoot end"><button data-set="switch">アカウントを切り替える</button><button data-set="logout">ログアウト</button></div></div>`;
 }
 function openSettings(focusCh) {
