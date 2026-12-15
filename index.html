@@ -2539,8 +2539,8 @@ function collabBox() {
   if (DM.on) {
     if (!DM.list) { AUTH?.rpc("dm_list").then(({ data }) => { if (data?.ok) { DM.list = data; if (tab === "my") renderMy(); } }).catch(() => {}); }
     const cl = DM.list?.collabs || [];
-    if (!cl.length) return "";   // 申請が来たときだけ出す（2026-12-15 田岸さん）
-    return `<div class="sec-h">コラボ申請<span class="redn">${cl.length}件</span></div>` +
+    // 0件でも見出しは出す（2026-12-15 田岸さん）
+    return `<div class="sec-h">コラボ申請${cl.length ? `<span class="redn">${cl.length}件</span>` : `<span>届いた申請はありません</span>`}</div>` +
       cl.map((w) => `<div class="dm-row cl-row"><span class="dm-av">${dmAv(w)}</span><span class="dm-bd"><b>${esc(dmName(w))}</b><small>${rel(w.at)}${w.message ? `・${esc(w.message)}` : ""}</small></span><button class="cb-btn" data-dmopen="${esc(w.uid)}">確認</button></div>`).join("");
   }
   const inc = COLLAB.incoming, out = COLLAB.outgoing;
