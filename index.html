@@ -530,7 +530,8 @@ a{color:inherit;text-decoration:none}
 .slide.vert .dchat{top:auto;height:34%;bottom:156px;left:10px;right:60px;background:transparent}
 .slide.vert .dchat iframe{opacity:.72}
 /* 縦型配信：幅を「auto」だけにすると中身が無いので幅0になり、動画が消えていた（2026-12-14）→ 高さを決めて幅は縦横比から出す */
-.w-player.vert{aspect-ratio:9/16;height:min(58vh,calc(100vw * 16 / 9));max-height:none;width:auto;margin:0 auto}
+/* 縦型の動画が画面の6割を使うと、下のコメント欄が見えなくなっていた（2026-12-15）→ コメント欄に約200px残る高さにする */
+.w-player.vert{aspect-ratio:9/16;height:min(58vh,calc(100vw * 16 / 9),max(220px,calc(100dvh - 540px)));max-height:none;width:auto;margin:0 auto}
 .slide .no{display:inline-block;font-family:var(--f-num);font-weight:700;font-size:11px;background:var(--card-gold);color:#2a1b00;border-radius:4px;padding:1px 7px}
 .slide .nm{font-family:var(--f-display);font-size:22px;margin:8px 0 6px;line-height:1.25;word-break:break-word}
 .slide .st{display:flex;gap:14px;font-size:12.5px;opacity:.92;flex-wrap:wrap}
