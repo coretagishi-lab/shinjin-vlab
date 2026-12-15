@@ -530,6 +530,8 @@ a{color:inherit;text-decoration:none}
 .slide.vert .dchat{top:auto;height:34%;bottom:156px;left:10px;right:60px;background:transparent}
 .slide.vert .dchat iframe{opacity:.72}
 /* 縦型配信：幅を「auto」だけにすると中身が無いので幅0になり、動画が消えていた（2026-12-14）→ 高さを決めて幅は縦横比から出す */
+.vtag-ck{display:flex;gap:8px;align-items:flex-start;margin:12px 2px;font-size:13px;line-height:1.5;cursor:pointer}.vtag-ck input{width:18px;height:18px;margin-top:2px;flex:none}
+[data-vtag="go"][disabled]{opacity:.45;cursor:not-allowed}
 /* 縦型の動画が画面の6割を使うと、下のコメント欄が見えなくなっていた（2026-12-15）→ コメント欄に約200px残る高さにする */
 .w-player.vert{aspect-ratio:9/16;height:min(58vh,calc(100vw * 16 / 9),max(220px,calc(100dvh - 540px)));max-height:none;width:auto;margin:0 auto}
 .slide .no{display:inline-block;font-family:var(--f-num);font-weight:700;font-size:11px;background:var(--card-gold);color:#2a1b00;border-radius:4px;padding:1px 7px}
@@ -2058,8 +2060,24 @@ function plainLogin() {
   store.set("tabOnce", "my");
   AUTH.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname + "?login=1", queryParams: { prompt: "select_account" } } });
 }
-function vtuberLogin() {
+// VTuberで登録する前に、掲載基準（配信の大部分をアバターの姿で）に同意してもらう（2026-12-15 田岸さん）
+//   同意は端末に覚えておき、本人登録が済んだらサーバー（channels.criteria_agreed_at）にも記録する
+function vtAgreeBox() {
+  overlay("vtAgree", `<div class="jn"><button class="jx" data-vtag="close" aria-label="閉じる">×</button>
+    <div class="jh"><span class="jk">🎙 VTuberで登録する前に</span><b>本人登録できるのは、配信の大部分をアバター（キャラクター）の姿で行っているライバーです</b></div>
+    <div class="jl"><ul><li>✅ ときどきの顔出しや、立ち絵での配信はOK</li><li>🚫 主に実写（顔出し・コスプレ）の配信、切り抜き・転載、AIの自動配信、主に日本語で配信していない方は対象外</li><li>⚠️ 基準に合わないとわかった場合、運営が本人登録を取り消すことがあります</li></ul></div>
+    <label class="vtag-ck"><input type="checkbox" id="vtAgreeCk"> <span><a href="terms-vtuber.html" target="_blank" rel="noopener">配信者向け利用条件</a>の掲載基準に合っていることを確認し、同意します</span></label>
+    <button class="gbtn" data-vtag="go" disabled>同意して登録へ進む</button></div>`);
+}
+document.addEventListener("change", (e) => { if (e.target.id === "vtAgreeCk") { const b = document.querySelector('[data-vtag="go"]'); if (b) b.disabled = !e.target.checked; } });
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-vtag]"); if (!t) return;
+  if (t.dataset.vtag === "close") return closeOv("vtAgree");
+  if (t.dataset.vtag === "go" && $("#vtAgreeCk")?.checked) { store.set("vtAgree", Date.now()); closeOv("vtAgree"); logEvent("vt_agree"); vtuberLogin(true); }
+});
+function vtuberLogin(agreed) {
   if (!AUTH) return toast("ログインの準備ができませんでした。通信を確認してください");
+  if (agreed !== true && !MINE.length && !(Date.now() - (store.get("vtAgree", 0) || 0) < 864e5)) return vtAgreeBox();
   store.set("tabOnce", "my"); store.set("myRole", "vtuber");
   AUTH.auth.signInWithOAuth({ provider: "google", options: { scopes: "https://www.googleapis.com/auth/youtube.readonly", redirectTo: location.origin + location.pathname + "?claim=1", queryParams: { prompt: "select_account" } } });
 }
@@ -2169,6 +2187,7 @@ async function authInit() {
           const taken = (r.results || []).some((x) => x.result === "taken"), added = (r.results || []).some((x) => x.result === "added");
           ownMsg = taken ? "このチャンネルは、すでに別のアカウントで登録されています。お心当たりがない場合は公式Xまでご連絡ください。" : added ? "本人登録が完了しました🎉 チャンネルの情報を取り込んで、名鑑に登録しました。" : "本人登録が完了しました🎉";
           myRole = "vtuber"; store.set("myRole", "vtuber");
+          if (store.get("vtAgree", 0)) { AUTH.rpc("vt_agree").then(() => store.set("vtAgree", 0)).catch(() => {}); }   // 掲載基準への同意を記録
           const rf = store.get("vbuiRef", null);
           if (rf?.code && Date.now() - (rf.at || 0) < 30 * 864e5) { await earnApi({ action: "referral_claim", code: rf.code }).catch(() => {}); store.set("vbuiRef", null); }
         }
