@@ -2354,7 +2354,7 @@ function settingsHTML() {
     <div class="jh"><span class="jk">⚙ 設定</span><b>${vt ? "VTuberの設定" : "リスナーの設定"}</b></div>
     ${setMsg ? `<p class="smsg">${esc(setMsg)}</p>` : ""}
     ${vt ? chs + addCh + MINE.map(modBlock).join("") + accountSettings() + pushSettings() + msgSettings(true) : accountSettings() + pushSettings() + msgSettings(false) + (MINE.length ? "" : beVt)}
-    <div class="sfoot">${isAdmin() ? `<a href="hq.html">📊 HQ 分析</a>` : ""}${vt ? `<a href="guide-vtuber.html">使い方ガイド</a><a href="reward.html">報酬について</a>` : ""}<a href="privacy.html">プライバシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特商法の表記</a><a href="news.html">お知らせ</a></div>
+    <div class="sfoot">${isAdmin() ? `<a href="hq.html">📊 HQ 分析</a>` : ""}${vt ? `<a href="guide-vtuber.html">使い方ガイド</a><a href="reward.html">報酬について</a><a href="terms-vtuber.html">配信者向け利用条件</a>` : ""}<a href="privacy.html">プライバシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特商法の表記</a><a href="news.html">お知らせ</a></div>
     <div class="sfoot end"><button data-set="switch">アカウントを切り替える</button><button data-set="logout">ログアウト</button></div></div>`;
 }
 function openSettings(focusCh) {
@@ -3597,7 +3597,7 @@ document.addEventListener("click", (e) => {
 }, true);
 
 /* ---------- マイページの描画 ---------- */
-const footLinks = `<p class="note"><a href="for-listener.html">Vぶいの楽しみ方</a>　<a href="for-vtuber.html">VTuberのかたへ</a>　<a href="reward.html">配信者の報酬について</a>　<a href="guide-vtuber.html">使い方ガイド</a><br><a href="privacy.html">プライバシーポリシー</a>　<a href="terms.html">利用規約</a>　<a href="tokushoho.html">特定商取引法にもとづく表記</a>　<a href="https://x.com/vv__buibui" target="_blank" rel="noopener">お問い合わせ（公式X）</a></p>`;
+const footLinks = `<p class="note"><a href="for-listener.html">Vぶいの楽しみ方</a>　<a href="for-vtuber.html">VTuberのかたへ</a><br><a href="privacy.html">プライバシーポリシー</a>　<a href="terms.html">利用規約</a>　<a href="tokushoho.html">特定商取引法にもとづく表記</a>　<a href="https://x.com/vv__buibui" target="_blank" rel="noopener">お問い合わせ（公式X）</a></p>`;
 // ---- バッジ・ミッション・連続視聴（2026-12-11）：達成しても演出は出さず、ここに静かに増える。3つまで選んで名前の前に出せる ----
 const BDG = { defs: null, mine: new Set(), streak: {}, at: 0, busy: false, role: "listener", fail: false };
 const stkTier = (n) => (n >= 30 ? 5 : n >= 20 ? 4 : n >= 10 ? 3 : n >= 5 ? 2 : 1);

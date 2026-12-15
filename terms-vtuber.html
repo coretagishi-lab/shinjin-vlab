@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>配信者向け利用条件｜Vぶい</title>
+<meta name="robots" content="noindex,nofollow">
+
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#F5F5F8;--surface:#fff;--ink:#1D1A2B;--muted:#6B6880;--line:#E4E2EC;--accent:#C2410C;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0F0E15;--surface:#1A1824;--ink:#F1EFF7;--muted:#9C98AE;--line:#2C2939;--accent:#FFC24A;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.85 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding-block:24px 64px;padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
+header{display:flex;align-items:center;gap:10px;margin-bottom:20px}
+header img{height:38px;width:auto}
+header a{color:inherit;text-decoration:none}
+h1{font-size:24px;line-height:1.4;margin:8px 0 4px;text-wrap:balance}
+.date{color:var(--muted);font-size:13px;margin:0 0 24px}
+h2{font-size:17px;margin:32px 0 8px;padding-top:16px;border-top:1px solid var(--line)}
+p,li{margin:0 0 10px}
+ul,ol{padding-left:1.4em;margin:0 0 10px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+a{color:var(--accent)}
+footer{margin-top:40px;color:var(--muted);font-size:13px;display:flex;gap:16px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<main>
+<header><a href="./"><img src="logo.png" alt="Vぶい"></a></header>
+<h1>配信者向け利用条件</h1>
+<p class="date">制定日：2026年12月15日（これまで利用規約の第7条にあった内容を移したもの。内容は変わりません）</p>
+<p>この条件は、Vぶいで本人登録した配信者（VTuber）に向けて、受け取ったギフトの還元と支払いについて定めるものです。ここに書いていないことは、<a href="terms.html">利用規約</a>によります。</p>
+
+<h2>第1条（還元金）</h2>
+<ol>
+<li>本人登録した配信者は、受け取ったギフトに応じて、運営者から還元金を受け取れます。</li>
+<li>還元金の額は、次のとおり計算します。<br>
+還元金 ＝ ギフトに使われたVコインの数 × 1 Vコインあたりの金額（500円÷330） ×（1 − 決済手数料率）× 還元率<br>
+1 Vコインあたりの金額は、チャージの基準（500円で330 Vコイン）で計算し、まとめ買いのボーナスは含めません。決済手数料率は、決済代行のStripeの手数料（現在3.6%）です。</li>
+<li>還元率（ベース）は50%（報酬の目安 約70%）です。ベースは月末時点の登録者数で決まります。月末時点で、本サービスの名鑑で確認できるチャンネル登録者数が1,000人を超えている配信者は、翌月から60%（報酬の目安 約85%）を適用します。月の途中で1,000人を超えた場合も、その月は従来の割合のままで、新しい割合は翌月から適用します（月末時点で1,000人以下になった場合も、同じく翌月から50%に戻ります）。登録者数を非公開にしている場合は50%です。2026年12月11日の時点で既に1,000人を超えていた配信者は、2026年12月分から60%を適用します。運営者が配信者ごとに別の還元率を決めた場合は、高いほうを使います。</li>
+<li>紹介ボーナス：次の割合を「報酬の目安」（ギフトに使われたVコインの額面に対して配信者に届く割合。還元率 50%で約70%、60%で約85%）に足し、その割合になるよう還元率を上げます。
+<ul>
+<li>紹介コードを入れてVTuber登録した配信者は、紹介コードが記録された日（登録）から2か月の間、+5%（紹介した側・された側のどちらの立場でも、紹介された側として受けられるのは1回だけです）。</li>
+<li>その月に成立した紹介1人につき +1%（上限 +10%）。紹介した人数は毎月1日にリセットします。紹介が成立するのは、紹介コードで登録した配信者が、OBSにVV（Vぶいの演出画面）を連携した状態で初めて配信した時点です（連携する前の配信は数えません）。登録しただけでは成立しません。成立した月に1人として数えます。</li>
+<li>その月に10人紹介した場合は、さらに +5%。ただし紹介コードの +5% と重ねては受けられません（どちらか一方）。</li>
+<li>ボーナスの合計は +15% まで、報酬の目安は100%までとします。</li>
+<li>本人の別チャンネル、受け取り口座が同じチャンネル、そのほか運営者が不正と判断した紹介は数えません。</li>
+<li>紹介ボーナスは、その月の最後の時点で決まったボーナスを、その月に受け取ったギフトすべてに当てます（月の途中に収益画面に出る割合は暫定です）。この扱いは紹介ボーナスだけのもので、ベースの割合（前項）には当てません。</li>
+<li>本人登録が2026年12月11日より前の配信者は、紹介コードの +5% の対象外ですが、紹介した人数によるボーナスは受けられます。</li>
+</ul></li>
+<li>還元金は毎月末に締め、未払いの残高が3万円以上の場合に、翌月25日に配信者の口座へ振り込みます。3万円未満の場合は翌月へ繰り越します。振込手数料は配信者の負担とし、還元金から差し引きます。</li>
+<li>還元金を受け取るには、決済代行のStripeで、受け取り口座の登録と本人確認を済ませる必要があります。</li>
+<li>還元金から源泉徴収は行わず、振込手数料を除いた全額を振り込みます。還元金にかかる所得税の申告（確定申告）や消費税の処理は、配信者ご自身で行ってください。</li>
+<li>不正な利用によるギフトや、返金・チャージバックがあった支払いによるギフトは、還元の対象から外すことがあります。</li>
+<li>還元率や支払いの条件を変える場合は、事前に本サービス上でお知らせします。</li>
+</ol>
+
+<h2>これまでの改定</h2>
+<article class="box" id="n20261211b">
+<time datetime="2026-12-11">2026年12月11日（追記）</time>
+<h2>紹介ボーナスの数え方と、約85%になる時期を決めました</h2>
+<ul>
+<li><b>紹介が成立するのは、紹介した人がOBSにVVをつないだ状態で初めて配信したとき</b>です。登録しただけでは数えません。成立した月に1人として数えます。</li>
+<li><b>登録者1,000人を超えたときの約85%は、翌月から</b>になります。月末時点で1,000人を超えていたら翌月から約85%、月の途中で超えてもその月は約70%のままです（12月11日の時点で既に1,000人を超えている方は、12月分から約85%のままです）。</li>
+<li>「その月の最後に決まった割合を、その月のギフト全部に当てる」のは紹介ボーナスだけです。1,000人のベースには当たりません。</li>
+</ul>
+<p>あわせてこの条件を改定しました（2026年12月11日から）。</p>
+</article>
+<article class="box" id="n20261211">
+<time datetime="2026-12-11">2026年12月11日</time>
+<h2>紹介ボーナスを始めました（利用規約を改定しました）</h2>
+<p>VTuberのみなさんの報酬が、紹介でアップするようになりました。</p>
+<ul>
+<li>紹介コードを入れてVtuber登録すると、2か月のあいだ <b>+5%</b></li>
+<li>その月に紹介したVTuber 1人につき <b>+1%</b>（上限 +10%・毎月1日にリセット）</li>
+<li>その月に10人紹介すると、さらに <b>+5%</b>（紹介コードの +5% とは重なりません）</li>
+</ul>
+<p>ボーナスは合計 +15% まで、報酬の目安は100%までです。その月の最後に決まった割合を、その月に届いたギフト全部に当てます（月の途中に収益の画面に出る割合は暫定です）。%は、獲得したVコインの額面に対する割合です。</p>
+<p>本人の別チャンネルや、受け取り口座が同じチャンネルは数えません。2026年12月11日より前にVtuber登録していた方は、紹介コードの +5% の対象外ですが、紹介した人数によるボーナスは受けられます。</p>
+<p>これにあわせて、この条件（配信者への還元）を改定しました（2026年12月11日から）。これまでの報酬の割合（約70%・登録者1,000人超えで約85%）は変わりません。くわしくは<a href="reward.html">配信者の報酬について</a>をご覧ください。</p>
+</article>
+
+<footer><a href="./">Vぶい トップ</a><a href="terms.html">利用規約</a><a href="reward.html">配信者の報酬について</a><a href="privacy.html">プライバシーポリシー</a></footer>
+</main>
+</body>
+</html>
