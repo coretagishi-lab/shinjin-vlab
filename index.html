@@ -1839,7 +1839,7 @@ function miniCard(c, noLive, sub, liveGo) {
 }
 
 /* ---------- DIRECTORY ---------- */
-let sortMode = "new";
+let sortMode = "live";   // 名鑑を開いたときは「配信中」（2026-12-15）
 const SORTS = [["live", "配信中"], ["new", "新しい順"], ["time", "配信時間"], ["count", "配信回数"], ["gift", "今月のギフト"]];   // 「配信中」はいちばん左（2026-12-15）
 // 今月のギフト合計（配信者ごと・コイン）。合計だけで、誰が贈ったかは出さない。1分ごとに取り直す
 let GIFTM = null, giftmAt = 0;
