@@ -1695,6 +1695,7 @@ function openWatch(vid, push = true) {
 }
 // 見ている配信が終わったら、最初から再生し直さないように止めて「終了しました」を出す（20秒ごとに確認）
 setInterval(async () => {
+  if (document.hidden) return;
   const vid = watchVid, s = vid && ST.find((x) => x.id === vid); if (!s || s.status !== "live") return;
   try {
     const f = await giftApi({ action: "feed", channel_id: s.channel_id, after: 0 });   // サーバーがYouTubeで終わったかを確かめる
@@ -1726,7 +1727,7 @@ function vbfStart(cid) {
   vbfStop(); VBF.cid = cid; VBF.after = 0;
   const ytOn = () => !$("#wLower [data-wtab='vv']") || $("#wLower [data-wtab='yt']")?.getAttribute("aria-pressed") === "true";
   const tick = async () => {
-    if (!watchVid || VBF.cid !== cid || VBF.busy) return; VBF.busy = true;
+    if (!watchVid || VBF.cid !== cid || VBF.busy || document.hidden) return; VBF.busy = true;   // 画面を見ていない間は取りに行かない（2026-12-15）
     try {
       if (!VBF.after && $("#wLower .w-vv")) {   // はじめに、この配信でこれまでに届いた分をさかのぼって出す
         const h = await fetch(`${SB_URL}/functions/v1/vfeed`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ channel_id: cid }) }).then((x) => x.json()).catch(() => ({}));
@@ -1755,6 +1756,7 @@ function vvAdd(c) {
   const gk = c.kind === "gift" && gm ? `${c.plain_nick || c.nickname}|${gm[1]}` : "";
   const nX = gm && Number(gm[2]) > 1 ? `×${Number(gm[2]).toLocaleString("ja-JP")}` : "";
   if (gk) { const last = b.lastElementChild; if (last && last.dataset.gk === gk && Date.now() - Number(last.dataset.t) < 15000) { last.querySelector(".gx").textContent = nX; last.dataset.t = Date.now(); if (near) b.scrollTop = b.scrollHeight; return; } }
+  while (b.children.length >= 300) b.firstElementChild.remove();   // 長い配信でも重くならないように、古い行から消す（300行まで）
   const el = document.createElement("div"); el.className = "vr" + (c.kind === "gift" ? " g" : c.kind === "rescue" ? " r" : ""); if (c.id) el.dataset.id = c.id; if (gk) { el.dataset.gk = gk; el.dataset.t = Date.now(); }
   const text = c.kind === "gift" ? `${c.plain_nick || c.nickname || "リスナー"}が${g ? g.name : "ギフト"}を贈りました！` : String(c.body || "");
   el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av0">${esc([...(c.plain_nick || c.nickname || "V")][0])}</span>`}<div><b>${nickFull(c)}</b><span class="tx">${esc(text)}</span>${gk ? `<em class="gx">${nX}</em>` : ""}</div>`;
@@ -3342,7 +3344,7 @@ document.addEventListener("click", (e) => {
     if (yt && !fr) ch.insertAdjacentHTML("afterbegin", `<iframe src="${esc(ch.dataset.ytsrc)}" title="YouTubeのチャット"></iframe>`);
     if (!yt) { fr?.remove(); ch.querySelector(".w-vbf")?.remove(); vv.scrollTop = vv.scrollHeight; }
   }
-  clearInterval(rkTimer); if (rank) { rankLoad(); rkTimer = setInterval(() => { if (!watchVid) clearInterval(rkTimer); else rankLoad(); }, 20e3); }
+  clearInterval(rkTimer); if (rank) { rankLoad(); rkTimer = setInterval(() => { if (!watchVid) clearInterval(rkTimer); else if (!document.hidden) rankLoad(); }, 20e3); }
 });
 
 
@@ -3474,7 +3476,7 @@ function dmOpen(uid) {
   DM.peer = uid; DM.after = 0;
   overlay("dmThread", `<div class="dm-th"><div class="dm-top"><button class="iconbtn" data-dmclose aria-label="戻る">‹</button><b id="dmPeer">…</b><button class="iconbtn" data-dmmenu aria-label="メニュー">⋯</button></div>
     <div class="dm-msgs" id="dmMsgs"></div><div class="dm-ok" id="dmOkBar" hidden><span>返信しなくても、承認するとフレンドになります</span><button class="cb-btn" data-dmok-th>承認する</button></div><form class="dm-in" id="dmForm"><textarea id="dmText" rows="1" maxlength="1000" placeholder="メッセージ"></textarea><button type="submit">送信</button></form></div>`);
-  dmLoad(true); clearInterval(DM.t); DM.t = setInterval(() => { if (!$("#dmThread") || $("#dmThread").hidden) return clearInterval(DM.t); dmLoad(false); }, 4000);
+  dmLoad(true); clearInterval(DM.t); DM.t = setInterval(() => { if (!$("#dmThread") || $("#dmThread").hidden) return clearInterval(DM.t); if (!document.hidden) dmLoad(false); }, 4000);
 }
 async function dmLoad(first) {
   const { data } = await AUTH.rpc("dm_thread", { p_peer: DM.peer, p_after: DM.after });
