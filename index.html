@@ -1807,7 +1807,7 @@ function wShareText(vid) {
   const s = ST.find((x) => x.id === vid), c = s && byId.get(s.channel_id);
   const url = `${location.origin}/?w=${encodeURIComponent(vid)}`;
   const name = c ? (c.custom_title || c.title) : "新人VTuber";
-  const text = `${name}がVぶいで${s?.status === "upcoming" ? "配信予定" : "配信中"}！\n「${s?.title || ""}」\n遊びにきてね✨\n${url}`;
+  const text = `${name}がVぶいで配信中！\n「${s?.title || ""}」\n遊びにきてね✨\n${url}`;
   return { url, text, cid: c?.id || null };
 }
 document.addEventListener("click", async (e) => {
