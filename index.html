@@ -907,6 +907,15 @@ body.dark-nav .nav button[aria-current="page"]{color:#fff}
 .back .bhd{display:flex;align-items:center;gap:7px}
 .back .bhd .mk{width:22px;height:22px;border-radius:6px;background:var(--accent);color:#2b2340;display:grid;place-items:center;font-family:var(--f-display);font-size:13px;line-height:1}
 .back .bhd .bt{font-family:var(--f-display);font-size:13px;flex:1;letter-spacing:.02em}
+.hm{display:grid;grid-template-columns:30px repeat(7,1fr);gap:3px;margin-top:8px;align-items:center}.hm-d{text-align:center;font-size:10.5px;color:var(--card-sub,#c9c3dc)}.hm-t{font-size:9.5px;color:var(--card-sub,#c9c3dc);text-align:right;padding-right:4px}
+.hm i,.hm-lg i{display:block;aspect-ratio:1.6;border-radius:4px;background:rgba(255,255,255,.06)}.hm i.l1,.hm-lg i.l1{background:rgba(232,193,92,.35)}.hm i.l2,.hm-lg i.l2{background:rgba(232,193,92,.65)}.hm i.l3,.hm-lg i.l3{background:#e8c15c}
+.hm-lg{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:6px;font-size:10px;color:var(--card-sub,#c9c3dc)}.hm-lg i{width:16px}
+.vnm{cursor:pointer}
+#newsPop .ovp{top:0;bottom:auto;border-radius:0 0 22px 22px;padding-top:calc(16px + env(safe-area-inset-top,0px));max-height:85%;transform:translateY(-30px)}#newsPop.on .ovp{transform:none}
+.np{border-top:1px solid var(--line);padding:12px 0}.np time{font-size:12px;color:var(--muted)}.np h2{font-size:15px;margin:4px 0 6px}.np ul{padding-left:1.2em;margin:0;font-size:13px;line-height:1.7}.np p{font-size:13px;line-height:1.7;margin:6px 0}
+.bs-grp{margin:12px 0 6px;font-size:12.5px;color:var(--muted);font-weight:700;border-bottom:1px solid var(--line);padding-bottom:4px}
+.dmpop{position:fixed;z-index:80;background:var(--surface);color:var(--ink);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.3);padding:4px}.dmpop button{border:0;background:none;font:inherit;font-weight:700;font-size:13px;padding:10px 14px;cursor:pointer;color:var(--ink);white-space:nowrap}
+.back .bhd .bmsg{border:0;border-radius:999px;padding:4px 10px;font:inherit;font-size:11px;font-weight:700;background:var(--card-gold);color:#2b2340;cursor:pointer;white-space:nowrap}
 .back .bhd .bno{font-family:var(--f-num);font-weight:700;font-size:11.5px;color:var(--card-gold)}
 .back .bft{display:flex;justify-content:space-between;font-family:var(--f-num);font-size:9.5px;letter-spacing:.14em;color:rgba(255,255,255,.55);padding-top:6px;border-top:1px solid rgba(255,255,255,.12)}
 .back .box{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:8px 10px;margin-bottom:8px}
@@ -1776,7 +1785,7 @@ function vvAdd(c) {
   while (b.children.length >= 300) b.firstElementChild.remove();   // 長い配信でも重くならないように、古い行から消す（300行まで）
   const el = document.createElement("div"); el.className = "vr" + (c.kind === "gift" ? " g" : c.kind === "rescue" ? " r" : ""); if (c.id) el.dataset.id = c.id; if (gk) { el.dataset.gk = gk; el.dataset.t = Date.now(); }
   const text = c.kind === "gift" ? `${c.plain_nick || c.nickname || "リスナー"}が${g ? g.name : "ギフト"}を贈りました！` : String(c.body || "");
-  el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av0">${esc([...(c.plain_nick || c.nickname || "V")][0])}</span>`}<div><b>${nickFull(c)}</b><span class="tx">${esc(text)}</span>${gk ? `<em class="gx">${nX}</em>` : ""}</div>`;
+  el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av0">${esc([...(c.plain_nick || c.nickname || "V")][0])}</span>`}<div><b${c.id && c.kind !== "rescue" ? ` class="vnm" data-dmc="${c.id}" data-dmn="${esc(c.plain_nick || c.nickname || "")}"` : ""}>${nickFull(c)}</b><span class="tx">${esc(text)}</span>${gk ? `<em class="gx">${nX}</em>` : ""}</div>`;
   b.appendChild(el); while (b.children.length > 300) b.firstElementChild.remove();
   if (near) b.scrollTop = b.scrollHeight;
 }
@@ -2203,7 +2212,7 @@ function ownerBox() {
     const c = byId.get(m.id) || m; const gs = m.collab_genres || [];
     return `<div class="own" data-mine="${esc(m.id)}">${msg}
       <div class="mc"><span class="av">${img(m.custom_icon_url || m.thumbnail_url, c)}</span><div style="flex:1;min-width:0"><b>${esc(m.custom_title || m.title)}</b><span class="ok">✅ 本人登録済み</span></div></div>
-      <div class="osum"><span>${m.collab_open ? "🤝 コラボ募集中" : "コラボ募集はオフ"}</span>${gs.length ? `<span class="gnr">${gs.map((g, i) => `<em><i>${i + 1}</i>${esc(g)}</em>`).join("")}</span>` : `<span style="opacity:.7">得意ジャンル未設定</span>`}</div>
+      <div class="osum">${m.collab_open ? `<span>🤝 コラボ募集中</span>` : ""}${gs.length ? `<span class="gnr">${gs.map((g, i) => `<em><i>${i + 1}</i>${esc(g)}</em>`).join("")}</span>` : `<span style="opacity:.7">得意ジャンル未設定</span>`}</div>
       <span class="osum">${vbuiOK(m.id) ? "📺 OBSとつながっています" : "📺 OBS連携はまだです（右上の⚙から設定できます）"}</span>
       <a href="guide-vtuber.html" style="color:var(--accent);font-size:12.5px;font-weight:700">📖 使い方ガイド（コラボ・救援のやり方）</a>
       ${sosBlock(m)}</div>`;
@@ -2298,7 +2307,7 @@ function channelSettings(m) {
     <label class="sl">XのID（コラボが成立した相手にだけ見えます）</label>
     <input type="text" data-f="x" value="${esc(m.x_handle ? "@" + m.x_handle : "")}" placeholder="@your_id" autocomplete="off">
     <label class="row3">コラボ相手を募集する<input type="checkbox" class="sw" data-f="collab" ${m.collab_open ? "checked" : ""}></label>
-    <button class="gbtn" data-set="chsave" data-ch="${esc(m.id)}">保存する</button>
+    <small class="note2">変えたところは自動で保存されます</small>
     <button class="lnk2" data-set="unreg" data-ch="${esc(m.id)}">このチャンネルの本人登録を解除する</button>
   </section>`;
 }
@@ -2377,6 +2386,27 @@ function rerenderSettings() {
   if (nk != null && $("#setNick")) $("#setNick").value = nk;
   el.scrollTop = st;
 }
+// チャンネルの設定は自動で保存（2026-12-15 田岸さん：「保存する」ボタンはなし）。文字は入力を終えたとき、スイッチ・ジャンル・画像は押したとき
+const CHSAVE_T = {};
+function chSaveLater(ch, ms = 600) { clearTimeout(CHSAVE_T[ch]); CHSAVE_T[ch] = setTimeout(() => chSave(ch), ms); }
+async function chSave(ch) {
+  const s = document.querySelector(`[data-chset="${CSS.escape(ch)}"]`); if (!s) return;
+  const body = { action: "update", channel_id: ch, collab_open: s.querySelector('[data-f="collab"]').checked, collab_genres: GED[ch] || [], x_handle: s.querySelector('[data-f="x"]').value, custom_bio: s.querySelector('[data-f="bio"]').value };
+  const nt = s.querySelector('[data-f="title"]').value.trim(), mm = MINE.find((x) => x.id === ch);
+  if (!nt) return toast("表示名を入れてください");
+  body.custom_title = nt === mm?.title ? "" : nt;
+  if (ICON_PEND[ch] !== undefined) body.custom_icon_url = ICON_PEND[ch];
+  const r = await ownerApi(body);
+  if (r.error) return toast("保存できませんでした");
+  await refreshMine();
+  const m = MINE.find((x) => x.id === ch), c = byId.get(ch);
+  if (m && c) Object.assign(c, { title: m.custom_title || m.title, thumbnail_url: m.custom_icon_url || m.thumbnail_url, description: m.custom_bio || m.description, collab_genres: m.collab_genres, collab_open: m.collab_open });
+  if (m && MINE[0]?.id === ch) { const nn = (m.custom_title || m.title || "").slice(0, 20); if (nn && PROFILE && PROFILE.nickname !== nn) { PROFILE.nickname = nn; AUTH.from("profiles").update({ nickname: nn }).eq("user_id", SESSION.user.id).then(() => {}); } }
+  if (ICON_PEND[ch] !== undefined && MINE[0]?.id === ch) { const url = m?.custom_icon_url || m?.thumbnail_url || null; AUTH.from("profiles").update({ avatar_url: url }).eq("user_id", SESSION.user.id).then(() => {}); if (PROFILE) PROFILE.avatar_url = url; }
+  delete ICON_PEND[ch];
+  toast("保存しました"); CMETA = null; if (tab === "my") renderMy();
+}
+document.addEventListener("change", (e) => { const f = e.target.closest?.("[data-chset] [data-f]"); if (!f) return; chSaveLater(f.closest("[data-chset]").dataset.chset, f.dataset.f === "collab" ? 0 : 300); });
 // 画像を正方形256pxのJPEGに縮めてアップロード
 // 画像を選んだら、丸に入れる場所をドラッグ（とピンチ／スライダーで拡大）で選んでもらう
 function cropIcon(file) {
@@ -2439,7 +2469,7 @@ document.addEventListener("change", async (e) => {
       if (error) throw error; PROFILE.avatar_url = url; toast("アイコンを変えました"); renderMy(); closeOv("settings"); return;
     } else if (f.dataset.set === "chicon") {
       const u = await uploadIcon(file, "ch-" + f.dataset.ch); f.value = ""; if (!u) return;
-      ICON_PEND[f.dataset.ch] = u; toast("「保存する」を押すと反映されます");
+      ICON_PEND[f.dataset.ch] = u; chSaveLater(f.dataset.ch, 0);
     }
   } catch { toast("アップロードできませんでした。別の画像でお試しください"); }
   rerenderSettings();
@@ -2464,11 +2494,11 @@ document.addEventListener("click", async (e) => {
   }
   if (d.set === "logout") { closeOv("settings"); return logout(); }
   if (d.set === "switch") { const vt = MINE.length > 0; closeOv("settings"); await logout(true); return vt ? vtuberLogin() : listenerLogin(); }
-  if (d.set === "gdel") { e.stopPropagation(); GED[ch] = (GED[ch] || []).filter((g) => g !== d.g); return rerenderSettings(); }
+  if (d.set === "gdel") { e.stopPropagation(); GED[ch] = (GED[ch] || []).filter((g) => g !== d.g); rerenderSettings(); return chSaveLater(ch); }
   if (d.set === "genre") {
     const a = GED[ch] = GED[ch] || [], i = a.indexOf(d.g);
     if (i >= 0) a.splice(i, 1); else { if (a.length >= 5) return toast("5つまで選べます。外してから選んでください"); a.push(d.g); }
-    return rerenderSettings();
+    { rerenderSettings(); return chSaveLater(ch); }
   }
   if (d.set === "gadd") { const b = document.querySelector(`[data-gin="${CSS.escape(ch)}"]`); b.hidden = !b.hidden; if (!b.hidden) b.querySelector("input").focus(); return; }
   if (d.set === "gok") {
@@ -2477,27 +2507,9 @@ document.addEventListener("click", async (e) => {
     const a = GED[ch] = GED[ch] || [];
     if (a.includes(v)) return toast("もう選んでいます");
     if (a.length >= 5) return toast("5つまで選べます。外してから追加してください");
-    a.push(v); return rerenderSettings();
+    a.push(v); { rerenderSettings(); return chSaveLater(ch); }
   }
-  if (d.set === "chiconreset") { ICON_PEND[ch] = null; return rerenderSettings(); }
-  if (d.set === "chsave") {
-    const s = document.querySelector(`[data-chset="${CSS.escape(ch)}"]`); t.disabled = true; t.textContent = "保存中…";
-    const body = { action: "update", channel_id: ch, collab_open: s.querySelector('[data-f="collab"]').checked, collab_genres: GED[ch] || [], x_handle: s.querySelector('[data-f="x"]').value, custom_bio: s.querySelector('[data-f="bio"]').value };
-    const nt = s.querySelector('[data-f="title"]').value.trim(), mm = MINE.find((x) => x.id === ch);
-    if (!nt) { t.disabled = false; t.textContent = "保存する"; return toast("表示名を入れてください"); }
-    body.custom_title = nt === mm?.title ? "" : nt;
-    if (ICON_PEND[ch] !== undefined) body.custom_icon_url = ICON_PEND[ch];
-    const r = await ownerApi(body);
-    if (r.error) { t.disabled = false; t.textContent = "保存する"; return toast("保存できませんでした"); }
-    await refreshMine();
-    const m = MINE.find((x) => x.id === ch), c = byId.get(ch);
-    if (m && c) Object.assign(c, { title: m.custom_title || m.title, thumbnail_url: m.custom_icon_url || m.thumbnail_url, description: m.custom_bio || m.description, collab_genres: m.collab_genres });
-    if (m && MINE[0]?.id === ch) { const nn = (m.custom_title || m.title || "").slice(0, 20); if (nn && PROFILE && PROFILE.nickname !== nn) { PROFILE.nickname = nn; AUTH.from("profiles").update({ nickname: nn }).eq("user_id", SESSION.user.id).then(() => {}); } }
-    delete ICON_PEND[ch]; GED[ch] = [...(m?.collab_genres || [])];
-    if (MINE[0]?.id === ch) { const url = m?.custom_icon_url || m?.thumbnail_url || null; AUTH.from("profiles").update({ avatar_url: url }).eq("user_id", SESSION.user.id).then(() => {}); if (PROFILE) PROFILE.avatar_url = url; }
-    toast("保存しました✨"); closeOv("settings"); renderMy();
-    return;
-  }
+  if (d.set === "chiconreset") { ICON_PEND[ch] = null; rerenderSettings(); return chSaveLater(ch, 0); }
   if (d.set === "unreg") {
     if (!t.dataset.sure) { t.dataset.sure = "1"; t.textContent = "本当に解除する？（もう一度押す）"; return; }
     await ownerApi({ action: "unregister", channel_id: ch });
@@ -2523,6 +2535,13 @@ function collabRow(c, inner) {
   return `<div class="cl"><button class="av" data-open="${esc(c?.id || "")}">${c ? img(c.thumbnail_url, c) : ""}</button><div class="cb">${inner}</div></div>`;
 }
 function collabBox() {
+  // メッセージが使えるとき：届いたコラボ申請（30日以内）を出して、「確認」でその人とのメッセージを開く（2026-12-15）
+  if (DM.on) {
+    if (!DM.list) { AUTH?.rpc("dm_list").then(({ data }) => { if (data?.ok) { DM.list = data; if (tab === "my") renderMy(); } }).catch(() => {}); }
+    const cl = DM.list?.collabs || [];
+    return `<div class="sec-h">コラボ申請${cl.length ? `<span class="redn">${cl.length}件</span>` : `<span>届いた申請はありません</span>`}</div>` +
+      cl.map((w) => `<div class="dm-row cl-row"><span class="dm-av">${dmAv(w)}</span><span class="dm-bd"><b>${esc(dmName(w))}</b><small>${rel(w.at)}${w.message ? `・${esc(w.message)}` : ""}</small></span><button class="cb-btn" data-dmopen="${esc(w.uid)}">確認</button></div>`).join("");
+  }
   const inc = COLLAB.incoming, out = COLLAB.outgoing;
   const pend = inc.filter((r) => r.status === "pending");
   const okList = [...inc.filter((r) => r.status === "accepted").map((r) => ({ r, other: r.from, me: r.to, side: "in" })), ...out.filter((r) => r.status === "accepted").map((r) => ({ r, other: r.to, me: r.from, side: "out" }))];
@@ -2559,7 +2578,7 @@ function openCollabNew(to) {
     `${from.title}です！ ${g}が好きで、一緒に配信できたら楽しそうだなと思いました。ご都合いかがですか？`,
   ];
   overlay("collabNew", `<div class="jn"><button class="jx" data-join="closeCollab" aria-label="閉じる">×</button>
-    <div class="jh"><span class="jk">🤝 コラボ申請</span><b>${esc(c.title)}さんに申請する</b><span class="jf">OKをもらえると、お互いのXが見えるようになります</span><button class="cn-card" data-cncard="${esc(c.id)}">📇 ${esc(c.title)}さんのカードを見る</button></div>
+    <div class="jh"><span class="jk">🤝 コラボ申請</span><b>${esc(c.title)}さんに申請する</b><span class="jf">${DM.on ? "相手のメッセージに1通目として届きます。返信か承認があると、やりとりが始まります" : "OKをもらえると、お互いのXが見えるようになります"}</span><button class="cn-card" data-cncard="${esc(c.id)}">📇 ${esc(c.title)}さんのカードを見る</button></div>
     ${mine.length > 1 ? `<select id="cnFrom">${mine.map((m) => `<option value="${esc(m.id)}">${esc(m.title)}として申請</option>`).join("")}</select>` : `<input type="hidden" id="cnFrom" value="${esc(from.id)}">`}
     <div class="tm">${tmpl.map((t, i) => `<button data-collab="tmpl" data-t="${esc(t)}" aria-pressed="${i === 0}">${esc(t)}</button>`).join("")}</div>
     <textarea id="cnMsg" maxlength="200" rows="4">${esc(tmpl[0])}</textarea>
@@ -3366,7 +3385,7 @@ async function rankLoad() {
   }
   const list = rkMode === "stream" ? r.stream : r.days, medal = ["🥇", "🥈", "🥉"];
   box.innerHTML = `<div class="rk"><button data-rk="stream" aria-pressed="${rkMode === "stream"}">この配信</button><button data-rk="days" aria-pressed="${rkMode === "days"}">30日間</button></div>
-    ${list.length ? `<ol>${list.map((x, i) => `<li><span class="no">${medal[i] || i + 1}</span><b>${esc(x.nick || "リスナー")}</b><span>${coinFmt(x.total)}</span></li>`).join("")}</ol>` : `<p class="empty">まだギフトはありません。<br>🎁 最初の応援になろう！</p>`}`;
+    ${list.length ? `<ol>${list.map((x, i) => `<li><span class="no">${medal[i] || i + 1}</span><b${x.k ? ` class="vnm" data-dmk="${esc(x.k)}" data-dmn="${esc(x.nick || "")}"` : ""}>${esc(x.nick || "リスナー")}</b><span>${coinFmt(x.total)}</span></li>`).join("")}</ol>` : `<p class="empty">まだギフトはありません。<br>🎁 最初の応援になろう！</p>`}`;
 }
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-wtab],[data-rk]"); if (!t) return;
@@ -3425,9 +3444,8 @@ async function renderCollab() {
   if (!CMETA) box.innerHTML = `<p class="note2">読み込み中…</p>`;
   const meta = await collabMeta();
   if (DM.on && !DM.list) { try { const { data } = await AUTH.rpc("dm_list"); if (data?.ok) DM.list = data; } catch {} }
-  // 申請した子（返事待ち）・やりとり中の子は一覧から外す（メッセージの「リクエスト」「フレンド」に残る）
-  const done = new Set([...(DM.list?.outgoing || []).map((w) => w.channel_to || w.channel?.id), ...(DM.list?.friends || []).map((w) => w.channel?.id)].filter(Boolean));
-  const mineIds = new Set([...MINE.map((m) => m.id), ...done]), me = MINE[0] || null;
+  // すでにやりとりしている子・返事待ちの子にも申請できる（定型文がメッセージで届く）2026-12-15
+  const mineIds = new Set(MINE.map((m) => m.id)), me = MINE[0] || null;
   const st = new Map((COLLAB.outgoing || []).map((r) => [r.to_channel, r.status]));
   const list = CH.filter((c) => c.status === "active" && c.registered && c.collab_open && !mineIds.has(c.id) && (meta.get(c.id)?.contact_accept || "all") !== "none")
     .map((c) => ({ c, m: meta.get(c.id), ...collabScore(c, me, meta.get(c.id)) })).sort((a, b) => b.sc - a.sc);
@@ -3435,7 +3453,7 @@ async function renderCollab() {
   const flash = me ? `<div class="cb-flash"><b>📣 いまコラボしたい！をアピール</b><span>押すと一覧のいちばん上に出ます（期限が来たら自動で戻ります）</span>
       <input id="cfNote" maxlength="40" placeholder="ひとこと（例：22時から雑談できます）" value="${esc(meta.get(me.id)?.collab_note || "")}">
       <div class="cb-fb">${[["tonight", "🌙 今夜OK"], ["week", "📅 今週OK"], ["off", "やめる"]].map(([k, l]) => `<button class="chip" data-cflash="${k}" data-ch="${esc(me.id)}" aria-pressed="${k === "off" ? !cFresh(meta.get(me.id)) : cFreshLabel(meta.get(me.id)) === l}">${l}</button>`).join("")}</div></div>` : "";
-  box.innerHTML = `<p class="note" style="margin-top:0">本人登録して「コラボ募集中」にしている子の一覧です。あなたと<b>登録者の規模・配信の時間帯・ジャンル</b>が近い子ほど上に出ます。申請すると、定型文の1通が相手のメッセージに届きます。</p>
+  box.innerHTML = `<p class="note" style="margin-top:0">あなたと<b>登録者の規模・配信の時間帯・ジャンル</b>が近い子ほど上に出ます。申請すると、定型文の1通が相手のメッセージに届きます。</p>
     ${flash}<div class="count">募集中 ${list.length}人</div>
     ${list.length ? list.map(({ c, m, why }) => { const s = st.get(c.id), fl = cFreshLabel(m);
       const btn = s === "pending" ? `<span class="cb-btn" aria-disabled="true">申請中</span>` : s === "accepted" ? `<span class="cb-btn" aria-disabled="true">成立</span>` : `<button class="cb-btn" data-collabgo="${esc(c.id)}">申請する</button>`;
@@ -3476,6 +3494,7 @@ const canCollabTo = (c) => c && c.registered && c.collab_open && !MINE.some((m) 
 const DM = { on: false, unread: 0, req: 0, list: null, seg: "friends", peer: null, after: 0, t: 0, pollT: 0 };
 async function dmPoll() {
   if (!SESSION || !AUTH) { dmShow(false); return; }
+  if (!DM.myKey) AUTH.rpc("dm_my_key").then(({ data }) => { if (data) DM.myKey = data; }).catch(() => {});
   try { const { data } = await AUTH.rpc("dm_unread"); dmShow(!!data?.on); if (data?.on) { DM.unread = data.messages || 0; DM.req = data.requests || 0; dmBadge(); } } catch {}
 }
 function dmShow(on) { const was = DM.on; DM.on = on; if (was !== on && tab === "msg") renderMsg(); if (!on) { const b = $("#navMsgBadge"); if (b) b.hidden = true; } }
@@ -3502,7 +3521,7 @@ async function renderMsg() {
     `;
 }
 async function dmRpc(fn, args, okMsg) { const { data, error } = await AUTH.rpc(fn, args); if (error || data?.error) { toast(DM_ERR[data?.error] || "うまくいきませんでした"); return null; } if (okMsg) toast(okMsg); return data; }
-const DM_ERR = { wait_reply: "相手の返信を待っています（返信が来るまで2通目は送れません）", empty: "ひとことを入れてください", closed: "この人はいまリクエストを受け付けていません", too_many: "今日はこれ以上リクエストを送れません（1日20件まで）", not_open: "メッセージはまだ準備中です", no_profile: "先にニックネームを決めてください", not_friend: "フレンドではないので送れません", too_fast: "少し待ってから送ってください", not_registered: "この子はまだ本人登録していません", bad_target: "送れない相手です" };
+const DM_ERR = { not_logged_in: "ログインすると使えます", wait_reply: "相手の返信を待っています（返信が来るまで2通目は送れません）", empty: "ひとことを入れてください", closed: "この人はいまリクエストを受け付けていません", too_many: "今日はこれ以上リクエストを送れません（1日20件まで）", not_open: "メッセージはまだ準備中です", no_profile: "先にニックネームを決めてください", not_friend: "フレンドではないので送れません", too_fast: "少し待ってから送ってください", not_registered: "この子はまだ本人登録していません", bad_target: "送れない相手です" };
 // カード・コラボから：リクエストを送る（フレンドならそのまま開く）
 async function dmToChannel(cid) {
   if (!SESSION) return toast("ログインすると使えます");
@@ -3510,6 +3529,39 @@ async function dmToChannel(cid) {
   overlay("dmReq", `<div class="jn"><button class="jx" data-dmreqx aria-label="閉じる">×</button><div class="jh"><span class="jk">✉️ メッセージ</span><b>${esc(c?.title || "")}さんに最初の1通を送る</b><span class="jf">相手が返信すると、やりとりが始まります。返信が来るまでは、2通目は送れません。既読は付きません。</span></div>
     <textarea id="dmReqMsg" maxlength="1000" rows="3">はじめまして！ Vぶいで見つけて、メッセージしました。</textarea><button class="gbtn" data-dmreqgo="${esc(cid)}">送る</button></div>`);
 }
+// コメントの名前・ギフトランキングの名前から、その人にメッセージ（2026-12-15）。最初の1通はリクエストとして届く
+function dmCompose(target) {
+  if (!SESSION) return needLogin("メッセージ");
+  DM.target = target;
+  overlay("dmReq", `<div class="jn"><button class="jx" data-dmreqx aria-label="閉じる">×</button><div class="jh"><span class="jk">✉️ メッセージ</span><b>${esc(target.name || "この人")}さんに最初の1通を送る</b><span class="jf">「リクエスト」として届きます。相手が承認するか返信すると、やりとりが始まります。それまでは2通目は送れません。既読は付きません。</span></div>
+    <textarea id="dmReqMsg" maxlength="1000" rows="3">はじめまして！ Vぶいで見かけて、メッセージしました。</textarea><button class="gbtn" data-dmgo>送る</button></div>`);
+}
+document.addEventListener("click", async (e) => {
+  const nm = e.target.closest(".vnm[data-dmc],.vnm[data-dmk]");
+  const pop = document.querySelector(".dmpop");
+  if (pop && !e.target.closest(".dmpop")) { pop.remove(); if (!nm) return; }
+  if (nm) {
+    if (!DM.on && SESSION) return;
+    if (nm.dataset.dmk && DM.myKey && nm.dataset.dmk === DM.myKey) return;   // 自分には出さない
+    if (nm.dataset.dmc && PROFILE?.nickname && nm.dataset.dmn === PROFILE.nickname) return;
+    const r = nm.getBoundingClientRect(), b = document.createElement("div"); b.className = "dmpop";
+    b.innerHTML = `<button data-dmpop>✉️ メッセージを送る</button>`;
+    b.style.left = Math.min(innerWidth - 190, Math.max(8, r.left)) + "px"; b.style.top = r.bottom + 6 + "px";
+    b.dataset.c = nm.dataset.dmc || ""; b.dataset.k = nm.dataset.dmk || ""; b.dataset.n = nm.dataset.dmn || "";
+    document.body.appendChild(b); return;
+  }
+  const go = e.target.closest("[data-dmpop]");
+  if (go) { const b = go.parentElement; b.remove(); return dmCompose(b.dataset.c ? { fn: "dm_request_comment", args: { p_comment: Number(b.dataset.c) }, name: b.dataset.n } : { fn: "dm_request_key", args: { p_key: b.dataset.k }, name: b.dataset.n }); }
+  if (e.target.closest("[data-dmgo]")) {
+    const v = ($("#dmReqMsg")?.value || "").trim(); if (!v) return toast("ひとことを入れてください");
+    const t = DM.target; if (!t) return;
+    const d = await dmRpc(t.fn, { ...t.args, p_msg: v });
+    if (!d) return;
+    closeOv("dmReq");
+    toast(d.already === "pending" ? "返事を待っています（返事が来るまで2通目は送れません）" : "送りました。相手の「リクエスト」に届きます");
+    logEvent("dm_req", null); DM.list = null; dmPoll();
+  }
+});
 function dmOpen(uid) {
   DM.peer = uid; DM.after = 0;
   overlay("dmThread", `<div class="dm-th"><div class="dm-top"><button class="iconbtn" data-dmclose aria-label="戻る">‹</button><b id="dmPeer">…</b><button class="iconbtn" data-dmmenu aria-label="メニュー">⋯</button></div>
@@ -3632,10 +3684,12 @@ const bStamp = (d, on) => { const src = d.image_url || `badges/${d.id}.webp`;
 function badgeBox(role) {
   BDG.role = role;
   if (!SESSION || !PROFILE) return "";
+  if (role === "vtuber") return "";   // VTuberのタブにはバッジを出さない。VTuberのバッジはリスナーのタブに「VTuber」として並べる（2026-12-15）
+  const isVt = MINE.length > 0;
   if (!BDG.busy && Date.now() - BDG.at > 60e3) setTimeout(badgeLoad, 0);
   if (!BDG.defs) return `<div id="bdgBox" class="bdgs">${BDG.fail ? "" : `<div class="sec-h">バッジ</div><p class="note2">読み込み中…</p>`}</div>`;
   const pick = (PROFILE.badge_pick || []).filter((x) => BDG.mine.has(x));
-  const list = BDG.defs.filter((d) => d.who === role || (d.who === "special" && BDG.mine.has(d.id)));
+  const list = BDG.defs.filter((d) => d.who === "listener" || (isVt && d.who === "vtuber") || (d.who === "special" && BDG.mine.has(d.id)));
   const got = list.filter((d) => BDG.mine.has(d.id)), yet = list.filter((d) => !BDG.mine.has(d.id));
   const W = BDG.when || {};
   got.sort((a, b) => Date.parse(W[b.id] || 0) - Date.parse(W[a.id] || 0));   // 新しくもらった順
@@ -3645,7 +3699,9 @@ function badgeBox(role) {
     <p class="bs-pvl"><small>コメントでの見え方</small><b>${bImgs(pick)}<span class="stk t1">🔥3</span> ${esc(PROFILE.nickname || "")}</b></p></div>`;
   return `<div id="bdgBox" class="bdgs"><div class="sec-h">バッジ<span>${got.length}/${list.length}個・名前の前に出す ${pick.length}/3</span></div>${pv}
     <h5 class="bs-mon">獲得済みバッジ</h5>${got.length ? `<div class="bs-grid">${got.map((d) => cell(d, true)).join("")}</div>` : `<p class="note2">まだバッジはありません。下のまだのバッジの条件をクリアすると、ここに集まります。</p>`}
-    ${yet.length ? `<details class="bs-yet" data-byet${BDG.yetOpen ? " open" : ""}><summary>まだのバッジ<span>${yet.length}個</span></summary><div class="bs-grid">${yet.map((d) => cell(d, false)).join("")}</div></details>` : ""}</div>`;
+    ${yet.length ? `<details class="bs-yet" data-byet${BDG.yetOpen ? " open" : ""}><summary>まだのバッジ<span>${yet.length}個</span></summary>${isVt
+      ? [["VTuber", yet.filter((d) => d.who === "vtuber")], ["リスナー", yet.filter((d) => d.who !== "vtuber")]].filter(([, a]) => a.length).map(([l, a]) => `<h6 class="bs-grp">${l}</h6><div class="bs-grid">${a.map((d) => cell(d, false)).join("")}</div>`).join("")
+      : `<div class="bs-grid">${yet.map((d) => cell(d, false)).join("")}</div>`}</details>` : ""}</div>`;
 }
 // まだのバッジの開け閉めは、描き直しても覚えておく
 document.addEventListener("toggle", (e) => { if (e.target.matches?.("[data-byet]")) BDG.yetOpen = e.target.open; }, true);
@@ -3682,6 +3738,25 @@ function newsBar(isVt) {
   return `<div class="newsbar"><a href="news.html#${NEWS.id}">${esc(NEWS.text)} ›</a><button data-newsx aria-label="閉じる">×</button></div>`;
 }
 document.addEventListener("click", (e) => { if (e.target.closest("[data-newsx]")) { store.set("newsSeen", NEWS.id); e.target.closest(".newsbar")?.remove(); } });
+// お知らせは、ページを移らずに上から下りてくる画面で見せる（ホーム画面のVぶいから開くと、戻るボタンが無くて戻れなかった）2026-12-15
+async function openNews(hash) {
+  overlay("newsPop", `<div class="jn"><button class="jx" data-newsclose aria-label="閉じる">×</button><div class="jh"><span class="jk">📣 お知らせ</span><b>Vぶいからのお知らせ</b></div><div class="np-list"><p class="note2">読み込み中…</p></div></div>`);
+  try {
+    const pages = ["news.html"].concat(MINE.length ? ["terms-vtuber.html"] : []);   // 配信者向けのお知らせはVTuberにだけ
+    const docs = await Promise.all(pages.map((u) => fetch(u, { cache: "no-cache" }).then((r) => r.text()).then((t) => new DOMParser().parseFromString(t, "text/html")).catch(() => null)));
+    const arts = docs.flatMap((d) => (d ? [...d.querySelectorAll("article")] : []));
+    arts.sort((a, b) => String(b.querySelector("time")?.getAttribute("datetime") || "").localeCompare(String(a.querySelector("time")?.getAttribute("datetime") || "")));
+    const box = document.querySelector("#newsPop .np-list"); if (!box) return;
+    box.innerHTML = arts.length ? arts.map((a) => `<article class="np" id="np-${esc(a.id || "")}">${a.innerHTML.replace(/href="terms\.html"/g, 'href="terms.html" target="_blank"')}</article>`).join("") : `<p class="note2">お知らせはまだありません</p>`;
+  } catch { const box = document.querySelector("#newsPop .np-list"); if (box) box.innerHTML = `<p class="note2">読み込めませんでした</p>`; }
+}
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-newsclose]")) return closeOv("newsPop");
+  const a = e.target.closest('a[href^="news.html"]'); if (!a) return;
+  e.preventDefault(); const h = (a.getAttribute("href").split("#")[1] || "");
+  if (a.closest(".newsbar")) { store.set("newsSeen", NEWS.id); a.closest(".newsbar")?.remove(); }
+  openNews(h);
+});
 function renderMy() {
   const el = $("#my"); if (!el) return;
   const v = viewAs();
@@ -3732,7 +3807,7 @@ document.addEventListener("click", async (e) => {
     const r = await dmRpc("dm_request_channel", { p_channel: d.to, p_msg: msg, p_via: "collab" });
     t.disabled = false; t.textContent = "申請を送る";
     if (!r) return;
-    closeOv("collabNew"); toast(r.already === "pending" ? "すでに申請しています（返事待ち）" : "🤝 申請を送りました！ メッセージの「リクエスト」に残ります");
+    closeOv("collabNew"); toast(r.already === "collab" ? "この子には今日もう申請しています" : r.already === "pending" ? "すでに申請しています（返事待ち）" : "🤝 申請を送りました！ 相手のメッセージに届きます");
     DM.list = null; dmPoll(); if (tab === "my") renderCollab(); return;
   }
   if (d.collab === "send") {
@@ -4011,15 +4086,17 @@ function spark(id) {
 }
 // よく配信している時間帯：直近30回の配信の「始まった時刻」（日本時間）を、1時間ごとに数える
 function hoursBox(ss) {
-  const L = ss.slice(0, 30); if (L.length < 5) return `<p class="hr0">配信5回で表示されます（いま${L.length}回・あと${5 - L.length}回）</p>`;   // 5回以上で出す（2026-12-14 田岸さん）
-  const n = Array(24).fill(0); L.forEach((s) => { n[(new Date(Date.parse(s.actual_start_at) + 9 * 3600e3)).getUTCHours()]++; });
-  const mx = Math.max(...n);
-  // いちばん多い2時間の幅（隣どうしを足して最大のところ）
-  let best = 0, bi = 0; for (let h = 0; h < 24; h++) { const v = n[h] + n[(h + 1) % 24]; if (v > best) { best = v; bi = h; } }
-  const band = (h) => (h < 5 ? "深夜" : h < 11 ? "朝" : h < 17 ? "昼" : h < 20 ? "夕方" : "夜");
-  return `<p class="hrt">いちばん多いのは <b>${band(bi)}の${bi}時〜${(bi + 2) % 24}時</b>（直近${L.length}回のうち${best}回）</p>
-    <div class="hrs">${n.map((v, h) => `<i style="height:${v ? Math.max(8, v / mx * 100) : 2}%"${h === bi || h === (bi + 1) % 24 ? ' class="on"' : ""} title="${h}時台：${v}回"></i>`).join("")}</div>
-    <div class="hrx"><span>0時</span><span>6時</span><span>12時</span><span>18時</span><span>24時</span></div>`;
+  const L = ss.slice(0, 60); if (L.length < 5) return `<p class="hr0">配信5回で表示されます（いま${L.length}回・あと${5 - L.length}回）</p>`;   // 5回以上で出す（2026-12-14 田岸さん）
+  // 横＝曜日（月〜日）、縦＝4時間ずつ6段。色は「なし＋3段階」（2026-12-15 田岸さん）
+  const D = ["月", "火", "水", "木", "金", "土", "日"], R = ["0時", "4時", "8時", "12時", "16時", "20時"];
+  const g = Array.from({ length: 6 }, () => Array(7).fill(0));
+  L.forEach((s) => { const d = new Date(Date.parse(s.actual_start_at) + 9 * 3600e3); g[Math.floor(d.getUTCHours() / 4)][(d.getUTCDay() + 6) % 7]++; });
+  let mx = 0, br = 0, bc = 0; g.forEach((row, r) => row.forEach((v, c) => { if (v > mx) { mx = v; br = r; bc = c; } }));
+  const lv = (v) => (!v ? 0 : v >= mx * 0.67 ? 3 : v >= mx * 0.34 ? 2 : 1);
+  return `<p class="hrt">いちばん多いのは <b>${D[bc]}曜の${br * 4}時〜${br * 4 + 4}時</b>（直近${L.length}回のうち${mx}回）</p>
+    <div class="hm"><span></span>${D.map((d) => `<span class="hm-d">${d}</span>`).join("")}
+    ${g.map((row, r) => `<span class="hm-t">${R[r]}</span>${row.map((v, c) => `<i class="l${lv(v)}" title="${D[c]}曜 ${r * 4}〜${r * 4 + 4}時：${v}回"></i>`).join("")}`).join("")}</div>
+    <div class="hm-lg"><span>少</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><span>多</span></div>`;
 }
 function backPane(c) {
   const H0 = live ? HIST.get(c.id) : null;
@@ -4055,7 +4132,7 @@ function renderProfile() {
         <div class="ft"><span>今月 ${c.viewers_month}人が見た</span><span class="tap">TAP ▸</span></div>
       </div></div>
       <div class="face back"><div class="inner">
-        <div class="bhd"><span class="mk">V</span><span class="bt">Vぶい</span><span class="bno">${noStr(c)}</span></div>
+        <div class="bhd"><span class="mk">V</span><span class="bt">Vぶい</span>${DM.on && c.registered && !MINE.some((m) => m.id === c.id) ? `<button class="bmsg" data-dmch="${esc(c.id)}">✉️ メッセージ</button>` : ""}<span class="bno">${noStr(c)}</span></div>
         <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-btab="${k}" aria-selected="${backTab === k}">${l}</button>`).join("")}</div>
         <div class="pane" id="pane">${backPane(c)}</div>
         <div class="bft"><span>VV BUIBUI</span><span>NORMAL・${noStr(c)}</span></div>
@@ -4067,11 +4144,10 @@ function renderProfile() {
         : `<button class="btn red off" disabled>${n ? `次の配信 ${md(n.scheduled_start_at)} ${hm(n.scheduled_start_at)}` : "次の配信予定はまだありません"}</button>`}
       <button class="btn plain" data-fav="${esc(c.id)}" aria-pressed="${favs.has(c.id)}">${favs.has(c.id) ? "推しリスト登録済み" : "推しリスト登録"}</button>
       ${canCollabTo(c) ? `<button class="btn plain" data-collabgo="${esc(c.id)}">🤝 コラボ申請</button>` : ""}
-      ${DM.on && c.registered && !MINE.some((m) => m.id === c.id) ? `<button class="btn plain" data-dmch="${esc(c.id)}">✉️ メッセージ</button>` : ""}
       ${favs.has(c.id) ? `<button class="btn plain wide topbtn" data-top="${esc(c.id)}" aria-pressed="${tops.has(c.id)}">${tops.has(c.id) ? "★ 最推しです（救援を優先してお知らせ）" : `☆ 最推しにする（あと${3 - tops.size}人）`}</button>` : ""}
     </div>
     ${near.length ? `<div class="sec-h">いま配信中・同じ時期にデビューした子<span>${near.length}人</span></div><div class="hscroll">${near.map((x) => miniCard(x, true)).join("")}</div>` : ""}
-    <div class="cta"><button class="btn gold wide" data-go="discover">次の新人を発掘する</button></div>`;
+    `;
   cardSet(cardAngle, false);
 }
 
