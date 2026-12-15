@@ -3807,7 +3807,7 @@ document.addEventListener("click", async (e) => {
     const r = await dmRpc("dm_request_channel", { p_channel: d.to, p_msg: msg, p_via: "collab" });
     t.disabled = false; t.textContent = "申請を送る";
     if (!r) return;
-    closeOv("collabNew"); toast(r.already === "collab" ? "この子には今日もう申請しています" : r.already === "pending" ? "すでに申請しています（返事待ち）" : "🤝 申請を送りました！ 相手のメッセージに届きます");
+    closeOv("collabNew"); toast(r.already === "collab" ? "この子にはもうコラボ申請しています（1人に1回までです）" : r.already === "pending" ? "すでに申請しています（返事待ち）" : "🤝 申請を送りました！ 相手のメッセージに届きます");
     DM.list = null; dmPoll(); if (tab === "my") renderCollab(); return;
   }
   if (d.collab === "send") {
