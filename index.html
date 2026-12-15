@@ -4069,7 +4069,6 @@ function renderProfile() {
       ${DM.on && c.registered && !MINE.some((m) => m.id === c.id) ? `<button class="btn plain" data-dmch="${esc(c.id)}">✉️ メッセージ</button>` : ""}
       ${favs.has(c.id) ? `<button class="btn plain wide topbtn" data-top="${esc(c.id)}" aria-pressed="${tops.has(c.id)}">${tops.has(c.id) ? "★ 最推しです（救援を優先してお知らせ）" : `☆ 最推しにする（あと${3 - tops.size}人）`}</button>` : ""}
     </div>
-    ${n ? `<div class="views">次の配信 <b>${md(n.scheduled_start_at)} ${hm(n.scheduled_start_at)}</b>（${rel(n.scheduled_start_at)}）</div>` : ""}
     ${near.length ? `<div class="sec-h">いま配信中・同じ時期にデビューした子<span>${near.length}人</span></div><div class="hscroll">${near.map((x) => miniCard(x, true)).join("")}</div>` : ""}
     <div class="cta"><button class="btn gold wide" data-go="discover">次の新人を発掘する</button></div>`;
   cardSet(cardAngle, false);
