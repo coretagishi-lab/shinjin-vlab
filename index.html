@@ -4086,17 +4086,16 @@ function spark(id) {
 }
 // よく配信している時間帯：直近30回の配信の「始まった時刻」（日本時間）を、1時間ごとに数える
 function hoursBox(ss) {
-  const L = ss.slice(0, 60); if (L.length < 5) return `<p class="hr0">配信5回で表示されます（いま${L.length}回・あと${5 - L.length}回）</p>`;   // 5回以上で出す（2026-12-14 田岸さん）
+  const L = ss.slice(0, 60); if (L.length < 5) return `<p class="hr0">現在準備中…</p>`;   // 5回たまるまでは準備中（2026-12-15 田岸さん）   // 5回以上で出す（2026-12-14 田岸さん）
   // 横＝曜日（月〜日）、縦＝4時間ずつ6段。色は「なし＋3段階」（2026-12-15 田岸さん）
   const D = ["月", "火", "水", "木", "金", "土", "日"], R = ["0時", "4時", "8時", "12時", "16時", "20時"];
   const g = Array.from({ length: 6 }, () => Array(7).fill(0));
   L.forEach((s) => { const d = new Date(Date.parse(s.actual_start_at) + 9 * 3600e3); g[Math.floor(d.getUTCHours() / 4)][(d.getUTCDay() + 6) % 7]++; });
   let mx = 0, br = 0, bc = 0; g.forEach((row, r) => row.forEach((v, c) => { if (v > mx) { mx = v; br = r; bc = c; } }));
   const lv = (v) => (!v ? 0 : v >= mx * 0.67 ? 3 : v >= mx * 0.34 ? 2 : 1);
-  return `<p class="hrt">いちばん多いのは <b>${D[bc]}曜の${br * 4}時〜${br * 4 + 4}時</b>（直近${L.length}回のうち${mx}回）</p>
+  return `<p class="hrt">いちばん多いのは <b>${D[bc]}曜の${br * 4}時〜${br * 4 + 4}時</b></p>
     <div class="hm"><span></span>${D.map((d) => `<span class="hm-d">${d}</span>`).join("")}
-    ${g.map((row, r) => `<span class="hm-t">${R[r]}</span>${row.map((v, c) => `<i class="l${lv(v)}" title="${D[c]}曜 ${r * 4}〜${r * 4 + 4}時：${v}回"></i>`).join("")}`).join("")}</div>
-    <div class="hm-lg"><span>少</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><span>多</span></div>`;
+    ${g.map((row, r) => `<span class="hm-t">${R[r]}</span>${row.map((v, c) => `<i class="l${lv(v)}" title="${D[c]}曜 ${r * 4}〜${r * 4 + 4}時：${v}回"></i>`).join("")}`).join("")}</div>`;   // 回数の説明・少〜多の見本は出さない（2026-12-15 田岸さん）
 }
 function backPane(c) {
   const H0 = live ? HIST.get(c.id) : null;
@@ -4109,8 +4108,7 @@ function backPane(c) {
     <div class="lbl">よく配信している時間帯</div><div class="box">${hoursBox(ss)}</div>
     ${c.collab_genres?.length ? `<div class="lbl">得意ジャンル</div><div class="box gnr">${c.collab_genres.map((g, i) => `<em><i>${i + 1}</i>${esc(g)}</em>`).join("")}</div>` : ""}
     <div class="lbl">自己紹介</div><div class="box desc">${esc((c.description || "自己紹介はまだありません。").slice(0, 600))}</div>`;
-  if (backTab === "log") return `<div class="lbl">登録者の推移</div><div class="box">${spark(c.id)}</div>
-    <div class="lbl">配信の記録</div><div class="box">
+  if (backTab === "log") return `<div class="lbl" style="margin-top:0">配信の記録</div><div class="box">
     ${ss.length ? ss.slice(0, 30).map((s) => { const sec = s.actual_end_at ? (Date.parse(s.actual_end_at) - Date.parse(s.actual_start_at)) / 1000 : (now() - Date.parse(s.actual_start_at)) / 1000; return `<div class="srow"><span class="t">${jst(s.actual_start_at, { month: "numeric", day: "numeric" })} ${esc(s.title)}</span><span class="v">${hours(sec)}h${s.peak_viewers ? `・${s.peak_viewers}人` : ""}</span></div>`; }).join("") : `<p style="opacity:.75;margin:0">まだ配信の記録がありません。</p>`}</div>`;
   // 歴代トレカ（応援が集まると本物のトレカに）は準備中（2026-12-02 本人決定）。グレード一覧は出さない
   if (backTab === "cards") return `<p style="opacity:.8">応援が集まると、本物のトレカになって応援した人に届く機能を準備しています。</p><p style="opacity:.6;font-size:11.5px">準備中です。</p>`;
