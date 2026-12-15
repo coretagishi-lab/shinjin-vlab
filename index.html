@@ -3468,7 +3468,7 @@ const dmName = (w) => (w.channel ? w.channel.title : w.nick || "リスナー");
 const dmAv = (w) => { const s = w.channel?.thumb || w.avatar; return s ? `<img src="${esc(s)}" alt="">` : `<span class="av0">${esc([...(dmName(w))][0] || "V")}</span>`; };
 async function renderMsg() {
   const el = $("#msg"); if (!el) return;
-  if (!SESSION) { el.innerHTML = `<div class="empty"><strong>メッセージはログインすると使えます</strong>推しのVTuberやリスナーどうしで、Vぶいの中でやりとりできます。<button class="shr" data-msglogin style="display:block;margin:16px auto 0;padding:11px 28px;font-size:14px">ログインする</button></div>`; return; }
+  if (!SESSION) { el.innerHTML = `<div class="empty"><strong>メッセージはログイン後に使えます</strong><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px"><button class="shr" data-join="login" style="padding:11px 26px;font-size:14px">ログイン</button><button class="shr gray" data-msglogin style="padding:11px 26px;font-size:14px">新規登録</button></div></div>`; return; }
   if (!DM.on) { el.innerHTML = `<div class="empty"><strong>メッセージは準備中です</strong>リスナーどうし・VTuberとも、Vぶいの中でやりとりできるようになります。もう少しお待ちください。</div>`; return; }
   const { data, error } = await AUTH.rpc("dm_list");
   if (error || !data?.ok) { el.innerHTML = `<div class="empty"><strong>読み込めませんでした</strong></div>`; return; }
@@ -3517,7 +3517,7 @@ async function dmLoad(first) {
 }
 document.addEventListener("click", async (e) => {
   const t = e.target;
-  if (t.closest("[data-msglogin]")) { needLogin("メッセージ"); return; }
+  if (t.closest("[data-msglogin]")) { if (SESSION && !PROFILE) openNick(); else openJoin(null); return; }   // 新規登録：リスナー／VTuberを選ぶ画面
   const sg = t.closest("[data-dmseg]"); if (sg) { DM.seg = sg.dataset.dmseg; return renderMsg(); }
   const ok0 = t.closest("[data-dmok]"); if (ok0) { e.stopPropagation(); if (await dmRpc("dm_respond", { p_from: ok0.dataset.dmok, p_accept: true }, "承認しました。フレンドに移りました")) { DM.list = null; renderMsg(); dmPoll(); } return; }
   if (t.closest("[data-dmok-th]")) { if (await dmRpc("dm_respond", { p_from: DM.peer, p_accept: true }, "承認しました。フレンドに移りました")) { DM.state = "friend"; $("#dmOkBar").hidden = true; const ta = $("#dmText"); if (ta) ta.placeholder = "メッセージ"; DM.list = null; dmPoll(); } return; }
