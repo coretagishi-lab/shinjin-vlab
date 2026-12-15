@@ -113,7 +113,7 @@ const avg = (a) => { const b = a.filter((x) => x != null && isFinite(x)); return
 const jstHour = (t) => (new Date(t).getUTCHours() + 9) % 24;
 const jstDay = (t) => new Date(Date.parse(t) + 9 * 3600e3).getUTCDay();
 const DAYS = ["日", "月", "火", "水", "木", "金", "土"];
-// 順位どうしの関係の強さ（-1〜+1）。多い子ほど伸びているなら＋
+// 順位どうしの関係の強さ（-1〜+1）。多いライバーほど伸びているなら＋
 function rankCorr(xs, ys) {
   const p = xs.map((x, i) => [x, ys[i]]).filter(([x, y]) => x != null && y != null && isFinite(x) && isFinite(y));
   if (p.length < 8) return null;
@@ -167,7 +167,7 @@ let D = null, A = null;
 function prep(d) {
   const now = Date.now();
   const ch = new Map(d.channels.map((c) => [c.id, { ...c, streams: [] }]));
-  // 配信：長さと「その子のふだんと比べて何倍見られたか」
+  // 配信：長さと「そのライバーのふだんと比べて何倍見られたか」
   const S = [];
   for (const s of d.streams) {
     const c = ch.get(s.channel_id); if (!c) continue;
@@ -179,7 +179,7 @@ function prep(d) {
       lead: s.scheduled_start_at ? (st - Date.parse(s.scheduled_start_at)) / 60000 : null };
     S.push(x); c.streams.push(x);
   }
-  // 「ふだん」＝その子の配信の再生数の真ん中の値。比べるのはその子の中だけ（人気の差を消すため）
+  // 「ふだん」＝そのライバーの配信の再生数の真ん中の値。比べるのはそのライバーの中だけ（人気の差を消すため）
   for (const c of ch.values()) {
     c.streams.sort((a, b) => a.st - b.st);
     const ended = c.streams.filter((s) => s.dur != null);
@@ -220,7 +220,7 @@ function prep(d) {
 
 /* ---------- 各ページ ---------- */
 const TABS = [
-  ["behave", "行動・離脱"], ["access", "アクセス・動き"], ["grow", "伸びる子の共通点"], ["length", "配信の長さ・回数"], ["time", "時間帯・曜日"], ["genre", "ゲーム・ジャンル"],
+  ["behave", "行動・離脱"], ["access", "アクセス・動き"], ["grow", "伸びるライバーの共通点"], ["length", "配信の長さ・回数"], ["time", "時間帯・曜日"], ["genre", "ゲーム・ジャンル"],
   ["title", "タイトル・告知"], ["first", "デビュー直後"], ["fans", "リスナーの動き"], ["vv", "Vぶいの効果"], ["list", "VTuber一覧"], ["next", "データの集め方"],
 ];
 let tab = "grow";
@@ -234,14 +234,14 @@ function summary() {
     <div><b>${fmt(C.length)}人</b><span>名鑑のVTuber</span></div>
     <div><b>${fmt(ended.length)}回</b><span>長さが分かる配信</span></div>
     <div><b>${fmt(withViews)}回</b><span>再生数が分かる配信</span></div>
-    <div><b>${fmt(withGrowth)}人</b><span>伸びの速さを計算できた子</span></div>
+    <div><b>${fmt(withGrowth)}人</b><span>伸びの速さを計算できたライバー</span></div>
     <div><b>${isFinite(first) ? new Date(first).toLocaleDateString("ja-JP") : "—"}〜</b><span>配信の記録の期間</span></div>
   </div>`;
 }
 
 function pageGrow() {
   const C = A.C.filter((c) => c.growth != null && c.perWeek != null);
-  if (C.length < 12) return `<section class="card"><h2>伸びる子の共通点</h2><p class="note">まだデータが足りません（${C.length}人）</p></section>`;
+  if (C.length < 12) return `<section class="card"><h2>伸びるライバーの共通点</h2><p class="note">まだデータが足りません（${C.length}人）</p></section>`;
   const sorted = [...C].sort((a, b) => b.growth - a.growth), q = Math.ceil(sorted.length / 4);
   const top = sorted.slice(0, q), low = sorted.slice(Math.floor(sorted.length / 2));
   const F = [
@@ -257,21 +257,21 @@ function pageGrow() {
   });
   const rank = rows.filter((r) => r.r != null).sort((a, b) => Math.abs(b.r) - Math.abs(a.r));
   const best = rank[0];
-  const say = (r) => `${r.lab}${r.r > 0 ? "が多い（大きい）子ほど" : "が少ない（小さい）子ほど"}伸びている`;
+  const say = (r) => `${r.lab}${r.r > 0 ? "が多い（大きい）ライバーほど" : "が少ない（小さい）ライバーほど"}伸びている`;
   return `<section class="card">
-    <h2>伸びる子は、何が違う？</h2>
-    <p class="lead">「初配信からの1か月あたりに増えた登録者」を<b>伸びの速さ</b>として、伸びが速い上位4分の1（${top.length}人）と、下半分（${low.length}人）のふだんの配信のしかたを比べました。数字は「真ん中の子」の値です。</p>
+    <h2>伸びるライバーは、何が違う？</h2>
+    <p class="lead">「初配信からの1か月あたりに増えた登録者」を<b>伸びの速さ</b>として、伸びが速い上位4分の1（${top.length}人）と、下半分（${low.length}人）のふだんの配信のしかたを比べました。数字は「真ん中のライバー」の値です。</p>
     ${best ? `<div class="ans">いちばん関係が強いのは「${esc(best.lab)}」。${esc(say(best))}傾向があります。</div>` : ""}
-    <div class="cmp"><div class="h">配信のしかた</div><div class="h n">伸びが速い子</div><div class="h n">下半分の子</div><div class="h n">差</div>
+    <div class="cmp"><div class="h">配信のしかた</div><div class="h n">伸びが速いライバー</div><div class="h n">下半分のライバー</div><div class="h n">差</div>
     ${rows.map((r) => `<div>${esc(r.lab)}</div><div class="n">${fmt(r.t, r.dg)}${r.u}</div><div class="n">${fmt(r.l, r.dg)}${r.u}</div><div class="n ${r.t > r.l ? "up" : r.t < r.l ? "dn" : ""}">${r.t == null || r.l == null ? "—" : (r.t > r.l ? "多い" : r.t < r.l ? "少ない" : "同じ")}</div>`).join("")}</div>
     <h3>伸びとの関係が強い順</h3>
-    <p class="lead">右に長いほど「それが多い子ほど伸びている」。<b>左（赤）</b>は「それが少ない子ほど伸びている」。0に近いものは、あまり関係がありません。</p>
+    <p class="lead">右に長いほど「それが多いライバーほど伸びている」。<b>左（赤）</b>は「それが少ないライバーほど伸びている」。0に近いものは、あまり関係がありません。</p>
     ${hbarsSigned(rank.map((r) => ({ label: r.lab, value: r.r })))}
-    <p class="note">${C.length}人のデータから。関係が強い＝それが原因、とは限りません（もともと人気の子が配信を増やしている、なども含まれます）。目安として見てください。</p>
+    <p class="note">${C.length}人のデータから。関係が強い＝それが原因、とは限りません（もともと人気のライバーが配信を増やしている、なども含まれます）。目安として見てください。</p>
   </section>
   <section class="card">
-    <h2>いま伸びている子（直近7日）</h2>
-    <p class="lead">直近7日で登録者が多く増えた子と、その配信のしかた。マネジメントのお手本さがしに。</p>
+    <h2>いま伸びているライバー（直近7日）</h2>
+    <p class="lead">直近7日で登録者が多く増えたライバーと、その配信のしかた。マネジメントのお手本さがしに。</p>
     ${weekTable()}
   </section>`;
 }
@@ -295,7 +295,7 @@ const mval = (list) => med(list.map((s) => s[metric]));
 const mN = (list) => list.filter((s) => s[metric] != null).length;
 function groupRows(groups, list) { return groups.map(([label, f]) => { const g = list.filter(f); return { label, value: mval(g), n: mN(g) }; }).filter((r) => r.n >= 5); }
 const mOpt = () => ({ unit: MET[metric][1], digits: MET[metric][2], base: MET[metric][3], nLabel: "回" });
-const metNote = () => metric === "rel" || metric === "relPeak" ? `<p class="note">「ふだんの何倍」＝その子の配信の中で比べた値です。もともとの人気の差は消してあるので、<b>やり方の違い</b>だけが見えます。縦の線が「ふだん（1倍）」。</p>` : `<p class="note">人気の子の配信が多いグループほど大きく出ます。やり方の差を見るなら「ふだんの何倍」がおすすめです。</p>`;
+const metNote = () => metric === "rel" || metric === "relPeak" ? `<p class="note">「ふだんの何倍」＝そのライバーの配信の中で比べた値です。もともとの人気の差は消してあるので、<b>やり方の違い</b>だけが見えます。縦の線が「ふだん（1倍）」。</p>` : `<p class="note">人気のライバーの配信が多いグループほど大きく出ます。やり方の差を見るなら「ふだんの何倍」がおすすめです。</p>`;
 
 function pageLength() {
   const E = A.ended;
@@ -304,7 +304,7 @@ function pageLength() {
   const best = [...rows].sort((a, b) => b.value - a.value)[0];
   // 1回あたりではなく「1分あたり」も：長いほど再生は増えるが、効率は？
   const per = hiTop(L.map(([label, f]) => { const g = E.filter((s) => f(s) && s.views != null); return { label, value: med(g.map((s) => s.views / s.dur * 60)), n: g.length }; }).filter((r) => r.n >= 5));
-  // 短く何回 vs 長く少なめ（その子のふだんのやり方で分ける）
+  // 短く何回 vs 長く少なめ（そのライバーのふだんのやり方で分ける）
   const C = A.C.filter((c) => c.growth != null && c.perWeek != null);
   const P = [["短く（1時間まで）・週4回以上", (c) => c.avgMin <= 60 && c.perWeek >= 4], ["短く（1時間まで）・週3回まで", (c) => c.avgMin <= 60 && c.perWeek < 4], ["ふつう（1〜2時間）・週4回以上", (c) => c.avgMin > 60 && c.avgMin <= 120 && c.perWeek >= 4], ["ふつう（1〜2時間）・週3回まで", (c) => c.avgMin > 60 && c.avgMin <= 120 && c.perWeek < 4], ["長く（2時間より長い）・週4回以上", (c) => c.avgMin > 120 && c.perWeek >= 4], ["長く（2時間より長い）・週3回まで", (c) => c.avgMin > 120 && c.perWeek < 4]];
   const pr = hiTop(P.map(([label, f]) => { const g = C.filter(f); return { label, value: med(g.map((c) => c.growth)), n: g.length }; }).filter((r) => r.n >= 3));
@@ -320,7 +320,7 @@ function pageLength() {
     ${hbars(per, { unit: "回", digits: 0, nLabel: "回" })}
   </section>
   <section class="card"><h2>短いのを何回？長いのを1回？</h2>
-    <p class="lead">その子のふだんの「1回の長さ」と「週の回数」でグループに分けて、<b>伸びの速さ</b>（1か月あたりに増えた登録者の真ん中の値）を比べました。</p>
+    <p class="lead">そのライバーのふだんの「1回の長さ」と「週の回数」でグループに分けて、<b>伸びの速さ</b>（1か月あたりに増えた登録者の真ん中の値）を比べました。</p>
     ${topOf(pr) ? `<div class="ans g">いちばん伸びているのは「${esc(topOf(pr).label)}」のグループ。</div>` : ""}
     ${hbars(pr, { unit: "人/月", digits: 0, nLabel: "人" })}
     <div class="grid2"><div><h3>配信の回数（週あたり）</h3>${hbars(fr, { unit: "人/月", digits: 0, nLabel: "人" })}</div>
@@ -351,7 +351,7 @@ let gmode = "rel";
 function rankTable(names, getter, list) {
   return names.map((n) => { const g = list.filter((s) => getter(s).includes(n)); const chs = new Set(g.map((s) => s.channel_id)); const cg = [...chs].map((id) => A.C.find((c) => c.id === id)?.growth); return { n, cnt: g.length, ch: chs.size, rel: med(g.map((s) => s.rel)), views: med(g.map((s) => s.views)), peak: med(g.map((s) => s.peak)), like: med(g.filter((s) => s.views >= 30).map((s) => s.like_count / s.views * 100)), cmt: med(g.filter((s) => s.views >= 30).map((s) => s.comment_count / s.views * 100)), grow: med(cg) }; }).filter((r) => r.cnt >= 5);
 }
-const GM = { rel: ["見られやすさ（その子のふだんの何倍）", "倍", 2], views: ["再生数の多さ", "回", 0], peak: ["同時に見る人の多さ", "人", 0], like: ["高評価の付きやすさ（再生100回あたり）", "件", 1], grow: ["配信している子の伸びの速さ", "人/月", 0], cnt: ["流行り（配信の数）", "回", 0], ch: ["やっている子の数", "人", 0] };
+const GM = { rel: ["見られやすさ（そのライバーのふだんの何倍）", "倍", 2], views: ["再生数の多さ", "回", 0], peak: ["同時に見る人の多さ", "人", 0], like: ["高評価の付きやすさ（再生100回あたり）", "件", 1], grow: ["配信しているライバーの伸びの速さ", "人/月", 0], cnt: ["流行り（配信の数）", "回", 0], ch: ["やっているライバーの数", "人", 0] };
 function pageGenre() {
   const E = A.ended;
   const g = rankTable(GAMES.map((x) => x[0]), (s) => s.games, E), k = rankTable(KINDS.map((x) => x[0]), (s) => s.kinds, E);
@@ -361,7 +361,7 @@ function pageGenre() {
     <p class="lead">タイトルの言葉からゲームと配信の種類を見分けて、いろいろな角度でランキングにしました。上のボタンで角度を変えられます。</p>${seg}
     <div class="grid2"><div><h3>ゲームのランキング</h3>${hbars(rk(g), { unit: GM[gmode][1], digits: GM[gmode][2], base: gmode === "rel" ? 1 : null, nLabel: "回" })}</div>
     <div><h3>配信の種類のランキング</h3>${hbars(rk(k), { unit: GM[gmode][1], digits: GM[gmode][2], base: gmode === "rel" ? 1 : null, nLabel: "回" })}</div></div>
-    <p class="note">「見られやすさ」はその子の中で比べた値なので、新人さんがやって効果が出やすいものが上に来ます。「流行り」が多いのに「見られやすさ」が低いものは、ライバルが多すぎる可能性。5回以上の配信があるものだけ出しています。ゲーム名はタイトルに書かれていないと数えられません。</p>
+    <p class="note">「見られやすさ」はそのライバーの中で比べた値なので、新人さんがやって効果が出やすいものが上に来ます。「流行り」が多いのに「見られやすさ」が低いものは、ライバルが多すぎる可能性。5回以上の配信があるものだけ出しています。ゲーム名はタイトルに書かれていないと数えられません。</p>
   </section>`;
 }
 function pageTitle() {
@@ -389,12 +389,12 @@ function pageFirst() {
   const fsS = A.ended.filter((s) => s.is_first_stream && s.views != null);
   const fr = rankCorr(fsS.map((s) => s.views), fsS.map((s) => A.C.find((c) => c.id === s.channel_id)?.growth));
   return `<section class="card"><h2>デビュー直後の30日、どれだけやるべき？</h2>
-    <p class="lead">初配信から30日の間に何回配信したかで分けて、その後の伸びの速さを比べました（デビューから45日以上たった子 ${early.length}人）。</p>
+    <p class="lead">初配信から30日の間に何回配信したかで分けて、その後の伸びの速さを比べました（デビューから45日以上たったライバー ${early.length}人）。</p>
     ${hbars(nr, { unit: "人/月", digits: 0, nLabel: "人" })}
     <div class="ans g">最初の30日の「回数」と伸びの関係：${corrWord(r1)}。「合計時間」と伸びの関係：${corrWord(r2)}。</div>
     <h3>初配信の再生数は、その後の伸びを決める？</h3>
-    <p>初配信がよく見られた子ほど、その後も伸びているか：<b>${corrWord(fr)}</b>（${fsS.length}人）</p>
-    <p class="note">配信の記録は2026年4月からなので、それより前にデビューした子は最初の30日が数えられていません。</p>
+    <p>初配信がよく見られたライバーほど、その後も伸びているか：<b>${corrWord(fr)}</b>（${fsS.length}人）</p>
+    <p class="note">配信の記録は2026年4月からなので、それより前にデビューしたライバーは最初の30日が数えられていません。</p>
   </section>`;
 }
 const corrWord = (r) => r == null ? "まだデータが足りません" : `${Math.abs(r) >= .4 ? "強い" : Math.abs(r) >= .2 ? "ある" : "ほとんどない"}${Math.abs(r) >= .2 ? (r > 0 ? "（多いほど伸びる）" : "（少ないほど伸びる）") : ""}（${r > 0 ? "＋" : "−"}${fmt(Math.abs(r), 2)}）`;
@@ -405,12 +405,12 @@ function pageVV() {
   const top = C.filter((c) => c.ev || c.oshi || c.vbc).sort((a, b) => ((b.ev?.click_watch || 0) + (b.oshi || 0) * 3) - ((a.ev?.click_watch || 0) + (a.oshi || 0) * 3)).slice(0, 20);
   return `<section class="card"><h2>Vぶいから、どれだけ人を送れている？</h2>
     <div class="sum"><div><b>${fmt(ev("impression"))}</b><span>発掘で表示された回数</span></div><div><b>${fmt(ev("click_watch"))}</b><span>配信を見に行った回数</span></div><div><b>${fmt(ev("click_subscribe"))}</b><span>チャンネル登録ボタンを押した回数</span></div><div><b>${fmt(C.reduce((a, c) => a + (c.oshi || 0), 0))}</b><span>推しリストに入った数</span></div><div><b>${fmt(C.reduce((a, c) => a + (c.vbc || 0), 0))}</b><span>Vぶいからのコメント</span></div></div>
-    <h3>Vぶいから人が多く行っている子</h3>
+    <h3>Vぶいから人が多く行っているライバー</h3>
     ${top.length ? `<div class="tw"><table><tr><th>VTuber</th><th>見に行った</th><th>登録ボタン</th><th>推し</th><th>Vぶいコメント</th><th>直近7日の登録者</th></tr>${top.map((c) => `<tr><td class="nm">${esc(c.title)}</td><td class="n">${fmt(c.ev?.click_watch || 0)}</td><td class="n">${fmt(c.ev?.click_subscribe || 0)}</td><td class="n">${fmt(c.oshi || 0)}</td><td class="n">${fmt(c.vbc || 0)}</td><td class="n">${c.week != null ? (c.week >= 0 ? "＋" : "") + fmt(c.week) + "人" : "—"}</td></tr>`).join("")}</table></div>` : `<p class="note">まだデータがありません</p>`}
-    <h3>本人登録した子としていない子</h3>
-    <div class="cmp" style="grid-template-columns:1fr auto auto"><div class="h">　</div><div class="h n">本人登録した子（${reg.length}人）</div><div class="h n">していない子（${not.length}人）</div>
+    <h3>本人登録したライバーとしていないライバー</h3>
+    <div class="cmp" style="grid-template-columns:1fr auto auto"><div class="h">　</div><div class="h n">本人登録したライバー（${reg.length}人）</div><div class="h n">していないライバー（${not.length}人）</div>
       <div>直近7日の登録者の増え方（真ん中の値）</div><div class="n">${fmt(med(reg.map((c) => c.week)))}人</div><div class="n">${fmt(med(not.map((c) => c.week)))}人</div></div>
-    <p class="note">本人登録した子がまだ少ないので、比べられるのは勧誘が進んでからです。</p>
+    <p class="note">本人登録したライバーがまだ少ないので、比べられるのは勧誘が進んでからです。</p>
   </section>`;
 }
 let lsort = "growth";
@@ -421,7 +421,7 @@ function pageList() {
     <div class="tw"><table><tr>${cols.map(([k, l]) => `<th data-ls="${k}">${l}${lsort === k ? " ▼" : ""}</th>`).join("")}</tr>
     ${rows.slice(0, 300).map((c) => `<tr><td class="nm"><img src="${esc(c.custom_icon_url || c.thumbnail_url || "")}" alt="" loading="lazy">${esc(c.title)}${c.registered ? " ✓" : ""}</td><td class="n">${c.subscriber_hidden ? "非公開" : fmt(c.subscriber_count)}</td><td class="n">${fmt(c.growth)}</td><td class="n ${c.week > 0 ? "up" : ""}">${c.week != null ? (c.week > 0 ? "＋" : "") + fmt(c.week) : "—"}</td><td class="n">${fmt(c.perWeek, 1)}</td><td class="n">${fmt(c.avgMin)}</td><td class="n">${fmt(c.weekHours, 1)}</td><td class="n">${fmt(c.maxGap)}</td><td class="n">${fmt(c.days)}</td></tr>`).join("")}</table></div></section>`;
 }
-/* ---------- リスナーの動き（Vぶいの中の視聴＋本人登録した子のYouTubeチャット） ---------- */
+/* ---------- リスナーの動き（Vぶいの中の視聴＋本人登録したライバーのYouTubeチャット） ---------- */
 const DAY = 864e5;
 function pageFans() {
   const L = D.listen || {}, W = L.watch || [], CH = L.chat || [], LK = L.linked || [];
@@ -436,17 +436,17 @@ function pageFans() {
   // ログイン前と後（同じ端末で、ログインする前とした後）
   const ses = new Map(); for (const w of W) { const o = ses.get(w.ss) || []; o.push(w); ses.set(w.ss, o); }
   const ba = []; for (const rows of ses.values()) { const t1 = Math.min(...rows.filter((r) => r.u).map((r) => r.t)); if (!isFinite(t1)) continue; const pre = rows.filter((r) => !r.u && r.t < t1), post = rows.filter((r) => r.u); if (!pre.length) continue; const span = (a) => Math.max(1, (Math.max(...a.map((r) => r.t)) - Math.min(...a.map((r) => r.t))) / 86400 + 1); ba.push({ pre: pre.reduce((a, r) => a + r.sec, 0) / 60 / span(pre), post: post.reduce((a, r) => a + r.sec, 0) / 60 / span(post) }); }
-  // ② YouTubeチャット（本人登録した子の配信だけ）
+  // ② YouTubeチャット（本人登録したライバーの配信だけ）
   const stStart = new Map(A.S.map((s) => [s.id, s.st / 1000]));
   const toSc = CH.filter((r) => r.fs).map((r) => (r.fs - r.f) / 60), fromStart = CH.filter((r) => r.fs && stStart.get(r.s)).map((r) => (r.fs - stStart.get(r.s)) / 60).filter((m) => m >= 0 && m <= 1440);
   const scB = [["コメントと同時（1分以内）", (m) => m <= 1], ["1〜5分", (m) => m > 1 && m <= 5], ["5〜15分", (m) => m > 5 && m <= 15], ["15〜30分", (m) => m > 15 && m <= 30], ["30分〜1時間", (m) => m > 30 && m <= 60], ["1時間より後", (m) => m > 60]].map(([label, f]) => ({ label, value: toSc.filter(f).length, n: null }));
   const streams = new Map(); for (const r of CH) { const o = streams.get(r.s) || { c: r.c, people: 0, sc: 0, scp: 0, jpy: 0 }; o.people++; o.sc += r.sn; if (r.sn) o.scp++; o.jpy += r.jpy; streams.set(r.s, o); }
   const sts = [...streams.values()];
-  // 見て回っている人数（本人登録した子どうしの中で）
+  // 見て回っている人数（本人登録したライバーどうしの中で）
   const au = new Map(); for (const r of CH) { const o = au.get(r.a) || new Set(); o.add(r.c); au.set(r.a, o); }
   const hop = [...au.values()].map((x) => x.size);
   const stay = CH.map((r) => (r.l - r.f) / 60);
-  // 初見さん（その子に初めてコメントした人）と、また来てくれた割合
+  // 初見さん（そのライバーに初めてコメントした人）と、また来てくれた割合
   const firstOf = new Map(); for (const r of [...CH].sort((a, b) => a.f - b.f)) { const k = r.c + "|" + r.a; if (!firstOf.has(k)) firstOf.set(k, r.s); }
   const again = [...firstOf.entries()].filter(([k, s0]) => CH.some((r) => r.c + "|" + r.a === k && r.s !== s0)).length;
   // ③ Vぶいとつないだリスナーの、Vぶいに入る前と後のスパチャ
@@ -463,15 +463,15 @@ function pageFans() {
     ${ba.length ? `<div class="cmp" style="grid-template-columns:1fr auto auto"><div class="h">1日に見る時間</div><div class="h n">ログイン前</div><div class="h n">ログイン後</div><div>真ん中の値（${ba.length}人）</div><div class="n">${fmt(med(ba.map((x) => x.pre)), 1)}分</div><div class="n ${med(ba.map((x) => x.post)) > med(ba.map((x) => x.pre)) ? "up" : ""}">${fmt(med(ba.map((x) => x.post)), 1)}分</div></div>` : `<p class="note">まだデータがありません（11/3から記録を始めました）</p>`}
   </section>
   <section class="card"><h2>YouTubeのチャットから分かること</h2>
-    <p class="lead">本人登録した子の配信だけ、YouTubeのチャットを記録しています（本文は保存せず、誰が・いつ・スパチャかどうか・金額だけ）。1日に使うYouTubeの枠は1,000までにしてあります。</p>
+    <p class="lead">本人登録したライバーの配信だけ、YouTubeのチャットを記録しています（本文は保存せず、誰が・いつ・スパチャかどうか・金額だけ）。1日に使うYouTubeの枠は1,000までにしてあります。</p>
     ${CH.length ? `<div class="sum"><div><b>${fmt(streams.size)}回</b><span>記録できた配信</span></div><div><b>${fmt(med(sts.map((x) => x.people)))}人</b><span>1回の配信でコメントした人</span></div><div><b>${fmt(med(sts.map((x) => x.jpy)))}円</b><span>1回の配信のスパチャ合計</span></div><div><b>${fmt(med(sts.map((x) => x.scp)))}人</b><span>1回の配信でスパチャした人</span></div><div><b>${fmt(med(toSc), 0)}分</b><span>初コメントから最初のスパチャまで</span></div><div><b>${fmt(med(fromStart), 0)}分</b><span>配信開始から、その人の最初のスパチャまで</span></div><div><b>${fmt(med(stay), 0)}分</b><span>最初と最後のコメントの間（いた時間の目安）</span></div><div><b>${fmt(avg(hop), 2)}人</b><span>1人のリスナーがコメントしたVTuberの数</span></div><div><b>${firstOf.size ? fmt(again / firstOf.size * 100, 0) : "—"}%</b><span>初見さんが次の配信にも来た割合</span></div></div>
     <h3>初コメントから最初のスパチャまでの時間</h3>${hbars(scB, { unit: "人", digits: 0 })}
-    <p class="note">YouTubeは「配信に入った時間」を教えてくれないので、「最初にコメントした時間」から数えています。</p>` : `<p class="note">まだ記録がありません。本人登録した子が配信すると、自動で記録が始まります。</p>`}
+    <p class="note">YouTubeは「配信に入った時間」を教えてくれないので、「最初にコメントした時間」から数えています。</p>` : `<p class="note">まだ記録がありません。本人登録したライバーが配信すると、自動で記録が始まります。</p>`}
     <p class="note">ここ数日のチャット記録に使った枠：${usage.length ? usage.map((u) => `${esc(String(u.day).slice(5).replace("-", "/"))} ${fmt(u.units)}`).join("、") : "まだなし"}（1日の上限 1,000）</p>
   </section>
   <section class="card"><h2>Vぶいに入ると、スパチャは増える？</h2>
     <p class="lead">設定でYouTubeとつないだリスナー（いま${fmt(LK.length)}人）について、Vぶいに入る前と後の「1回の配信あたりのスパチャ」を比べます。</p>
-    ${lkRows.length ? `<div class="cmp" style="grid-template-columns:1fr auto auto"><div class="h">　</div><div class="h n">Vぶいに入る前</div><div class="h n">入った後</div><div>1回の配信あたりのスパチャ（平均）</div><div class="n">${fmt(per(preJ))}円</div><div class="n ${per(postJ) > per(preJ) ? "up" : ""}">${fmt(per(postJ))}円</div><div>記録された配信の数</div><div class="n">${fmt(preJ.length)}</div><div class="n">${fmt(postJ.length)}</div></div>` : `<p class="note">まだデータがありません。つないだリスナーが、本人登録した子の配信でコメントすると出てきます。</p>`}
+    ${lkRows.length ? `<div class="cmp" style="grid-template-columns:1fr auto auto"><div class="h">　</div><div class="h n">Vぶいに入る前</div><div class="h n">入った後</div><div>1回の配信あたりのスパチャ（平均）</div><div class="n">${fmt(per(preJ))}円</div><div class="n ${per(postJ) > per(preJ) ? "up" : ""}">${fmt(per(postJ))}円</div><div>記録された配信の数</div><div class="n">${fmt(preJ.length)}</div><div class="n">${fmt(postJ.length)}</div></div>` : `<p class="note">まだデータがありません。つないだリスナーが、本人登録したライバーの配信でコメントすると出てきます。</p>`}
   </section>`;
 }
 /* ---------- アクセス・動き（2026-12-14）：Vぶいに来た人と、Vぶいの中でしたこと ---------- */
@@ -576,9 +576,9 @@ function pageNext() {
     <div class="soon"><b>少しだけ使うもの</b><ul>
       <li>アーカイブの再生数・高評価・コメント数：1日に数十くらい（毎日4:23）</li>
       <li>リスナーとYouTubeアカウントをつなぐ：1人1回だけ</li>
-      <li>本人登録した子の配信のチャット：1日1,000まで（110秒ごとに読む。上限に来たらその日は止める）</li></ul></div>
+      <li>本人登録したライバーの配信のチャット：1日1,000まで（110秒ごとに読む。上限に来たらその日は止める）</li></ul></div>
     <div class="soon"><b>ふわにお願いすること</b><ul>
-      <li>週1回、「いま伸びている子」の上位10人の配信を見て、YouTubeが付けている「ゲーム名」、サムネとタイトルの傾向、配信の始まり方や初見さんへの声かけの工夫を、連携ボードに書いてもらう</li></ul></div>
+      <li>週1回、「いま伸びているライバー」の上位10人の配信を見て、YouTubeが付けている「ゲーム名」、サムネとタイトルの傾向、配信の始まり方や初見さんへの声かけの工夫を、連携ボードに書いてもらう</li></ul></div>
     <p class="note">YouTubeの画面を機械で読み取る方法は、YouTubeの利用規約で禁止されていて、APIキーが止められるおそれがあるので使いません。</p>
   </section>`;
 }
