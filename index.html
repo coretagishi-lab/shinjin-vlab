@@ -154,6 +154,11 @@ a{color:inherit;text-decoration:none}
 .snd{border:0;font:inherit;font-size:12px;font-weight:700;padding:7px 12px;border-radius:16px;cursor:pointer}
 .watch{position:fixed;inset:0;z-index:40;background:#0F0E15;color:#fff;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .26s cubic-bezier(.2,.8,.2,1);padding-top:env(safe-area-inset-top,0px)}
 .watch.open{transform:none}
+/* 視聴画面を開いている間は、うしろのページを動かさない。チャット（YouTubeの枠）の端まで行ったときに、
+   スクロールがうしろのページへ逃げて、チャットが動かなくなる（iPhone）のを防ぐ（2026-12-15） */
+.watch{overscroll-behavior:none}
+html.wopen,html.wopen body{overflow:hidden;overscroll-behavior:none}
+html.wopen .view{overflow:hidden}
 /* 全枠ギフトテロップ：上部を横に流れる。文字そのものがボタンで、文字と一緒に動く（押すとその配信へ） */
 .gtk{position:relative;flex:0 0 auto;height:32px;overflow:hidden;background:linear-gradient(90deg,#ff5fa8,#8b6cff);contain:layout paint}
 .gtk[hidden]{display:none}
@@ -1709,7 +1714,7 @@ function openWatch(vid, push = true) {
       ? `<div class="wtabs"><button data-wtab="vv" aria-pressed="true">💬 Vぶい</button><button data-wtab="yt" aria-pressed="false">YouTube</button><button data-wtab="rank" aria-pressed="false" data-ch="${esc(c.id)}">🏆 ランキング</button></div><div class="w-chat" data-ytsrc="https://www.youtube.com/live_chat?v=${encodeURIComponent(vid)}&embed_domain=${encodeURIComponent(location.hostname)}"><div class="w-vv" aria-live="polite"><p class="vv0">読み込み中…</p></div><div class="w-rank" hidden></div></div>${wBot}`
       : `<div class="wtabs"><button data-wtab="chat" aria-pressed="true">💬 チャット</button><button data-wtab="rank" aria-pressed="false" data-ch="${esc(c.id)}">🏆 ギフトランキング</button></div><div class="w-chat"><iframe src="https://www.youtube.com/live_chat?v=${encodeURIComponent(vid)}&embed_domain=${encodeURIComponent(location.hostname)}" title="チャット"></iframe><div class="w-rank" hidden></div></div>${wBot}`)
     : chatOff ? `<div class="w-off">この配信はチャットがオフになっています。<br>映像と音声だけ楽しめます。</div>${wBot}` : `<div class="w-note"><b>アーカイブを再生中</b><br>配信中の枠では、ここにチャットが出て、そのままコメントできます。</div>${wBot}`);
-  const w = $("#watch"); w.hidden = false; requestAnimationFrame(() => w.classList.add("open"));
+  const w = $("#watch"); w.hidden = false; document.documentElement.classList.add("wopen"); requestAnimationFrame(() => w.classList.add("open"));
   HP?.stop(); DP?.stop();
   $("#wPlayer").querySelector(".w-noemb")?.remove();
   if (noEmb) {
@@ -1812,7 +1817,7 @@ function closeWatch(fromPop) {
   logEvent("watch_close", openWatch.ch || null, { sec: Math.round((Date.now() - (openWatch.at || Date.now())) / 1000) });
   vbfStop();
   fxClear();
-  const w = $("#watch"); w.classList.remove("open"); watchVid = null; closeGift(); fsPanel(null);
+  const w = $("#watch"); w.classList.remove("open"); document.documentElement.classList.remove("wopen"); watchVid = null; closeGift(); fsPanel(null);
   setTimeout(() => { if (!watchVid) { w.hidden = true; $("#wLower").innerHTML = ""; } }, 260);
   if (!fromPop) try { history.pushState({}, "", curId ? `?c=${encodeURIComponent(curId)}` : location.pathname); } catch {}
   WP?.exitFs(); WP?.hideCtl(); WP?.stop();
