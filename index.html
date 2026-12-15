@@ -3701,7 +3701,7 @@ function renderMy() {
     ${fav.length ? `<div class="grid">${fav.map((c) => miniCard(c, false, null, true)).join("")}</div>` : `<div class="empty"><strong>まだ推しがいません</strong>気になった子のカードで「推しリスト登録」を押すと、ここに集まります。</div>`}
     `;
   const vtuberView = `${ownerBox()}${collabBox()}<div class="sec-h">🤝 コラボ相手をさがす</div><div id="myCollab"></div>`;   // コラボはVTuberタブの中だけ（2026-12-14）
-  el.innerHTML = adm + newsBar(MINE.length > 0) + head + seg + badgeBox(role) + (role === "vtuber" ? vtuberView : listenerView) + footLinks;
+  el.innerHTML = adm + newsBar(MINE.length > 0) + head + seg + badgeBox(role) + (role === "vtuber" ? vtuberView : listenerView);   // 説明リンクは⚙設定の下にある（2026-12-15）
   if (role === "vtuber") renderCollab();
   navBadge();
 }
