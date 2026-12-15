@@ -24,15 +24,18 @@ ul,ol{padding-left:1.4em;margin:0 0 10px}
 .box{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
 a{color:var(--accent)}
 footer{margin-top:40px;color:var(--muted);font-size:13px;display:flex;gap:16px;flex-wrap:wrap}
+.pgx{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;z-index:9;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(127,127,140,.18);color:inherit;text-decoration:none;font-size:22px;line-height:1}
+.pgx-hide .pgx{display:none}
 </style>
 </head>
 <body>
 <main>
-<header><a href="./"><img src="logo.png" alt="Vぶい"></a></header>
+<header><a href="./"><img src="logo.png" alt="Vぶい"></a></header><a class="pgx" href="./" aria-label="閉じる" onclick="if(history.length>1&&document.referrer&&new URL(document.referrer).origin===location.origin){history.back();return false}">×</a><script>if(window.self!==window.top)document.documentElement.classList.add("pgx-hide")</script>
 <h1>利用規約</h1>
-<p class="date">制定日：2026年10月28日／改定日：2026年12月15日（配信者への支払いの条件を「配信者向け利用条件」に移動・本人登録の対象の基準を追加）／2026年12月14日（メッセージ機能の決まりを追加）／2026年12月13日（ギフトの演出・お戻し・お問い合わせの決まりを追加）／2026年12月1日（Vコイン・ギフト・配信者への還元を追加）</p>
+<p class="date">制定日：2026年10月28日／改定日：2026年12月15日（配信者への支払いの条件を「配信者向け利用条件」に移動・本人登録の対象の基準を追加・配信者向け利用条件が本規約に含まれることを明記）／2026年12月14日（メッセージ機能の決まりを追加）／2026年12月13日（ギフトの演出・お戻し・お問い合わせの決まりを追加）／2026年12月1日（Vコイン・ギフト・配信者への還元を追加）</p>
 
 <p>この利用規約（以下「本規約」）は、Vぶい（以下「本サービス」）の利用条件を定めるものです。本サービスを利用した方は、本規約に同意したものとみなします。</p>
+<p>本規約には、VTuberとして本人登録した配信者に向けた<a href="terms-vtuber.html">配信者向け利用条件</a>が含まれます。登録のときに「利用規約に同意する」にチェックした方は、本規約と配信者向け利用条件の全部に同意したものとします。リスナーとして登録したあとにVTuberとして本人登録した場合も同じです。本規約と配信者向け利用条件の内容が違うときは、配信者に関することについては配信者向け利用条件を優先します。</p>
 
 <h2>第1条（本サービスの内容）</h2>
 <p>本サービスは、デビューして間もない個人勢VTuberのチャンネルや配信を紹介し、視聴者が見つけて応援できるようにするウェブサイトです。掲載している情報は、YouTubeで一般公開されている情報をもとにしています。</p>

@@ -2049,8 +2049,9 @@ async function listenApi(body) {
   const r = await fetch(`${SB_URL}/functions/v1/listen`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${SESSION ? SESSION.access_token : SB_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   return r.json();
 }
-function listenerLogin() {
+function listenerLogin(agreed) {
   if (!AUTH) return toast("ログインの準備ができませんでした。通信を確認してください");
+  if (agreed !== true && !SESSION) return agreeBox("listener");
   store.set("tabOnce", "my");
   AUTH.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname + "?reg=1", queryParams: { prompt: "select_account" } } });
 }
@@ -2060,24 +2061,27 @@ function plainLogin() {
   store.set("tabOnce", "my");
   AUTH.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname + "?login=1", queryParams: { prompt: "select_account" } } });
 }
-// VTuberで登録する前に「VTuberで登録・利用規約に同意します」にチェックしてもらう（2026-12-15 田岸さん。対象の細かい基準は規約に書く）
-//   同意は端末に覚えておき、本人登録が済んだらサーバー（channels.criteria_agreed_at）にも記録する
-function vtAgreeBox() {
+// 新しく登録する前に「利用規約に同意する」にチェックしてもらう（リスナーもVTuberも。2026-12-15 田岸さん）
+//   利用規約には配信者向け利用条件も含まれるので、あとからVTuberになっても同意済み。同意はサーバー（profiles.terms_agreed_at）に記録する
+let agreeNext = null;
+function agreeBox(next) {
+  agreeNext = next;
   overlay("vtAgree", `<div class="jn"><button class="jx" data-vtag="close" aria-label="閉じる">×</button>
-    <div class="jh"><span class="jk">🎙 VTuberで登録</span></div>
-    <label class="vtag-ck"><input type="checkbox" id="vtAgreeCk"> <span>VTuberで登録・利用規約に同意します</span></label>
+    <div class="jh"><span class="jk">${next === "vtuber" ? "🎙 VTuberで登録" : "🎧 リスナーで登録"}</span></div>
+    <label class="vtag-ck"><input type="checkbox" id="vtAgreeCk"> <span>利用規約に同意する</span></label>
     <button class="gbtn" data-vtag="go" disabled>登録へ進む</button>
-    <small class="js vtag-lk"><a href="terms.html" target="_blank" rel="noopener">利用規約</a>・<a href="terms-vtuber.html" target="_blank" rel="noopener">配信者向け利用条件</a></small></div>`);
+    <small class="js vtag-lk"><a href="terms.html" data-vtag="terms">利用規約</a></small></div>`);
 }
 document.addEventListener("change", (e) => { if (e.target.id === "vtAgreeCk") { const b = document.querySelector('[data-vtag="go"]'); if (b) b.disabled = !e.target.checked; } });
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-vtag]"); if (!t) return;
+  if (t.dataset.vtag === "terms") { e.preventDefault(); return openLP("terms.html"); }   // 閉じるボタンつきの画面で開く
   if (t.dataset.vtag === "close") return closeOv("vtAgree");
-  if (t.dataset.vtag === "go" && $("#vtAgreeCk")?.checked) { store.set("vtAgree", Date.now()); closeOv("vtAgree"); logEvent("vt_agree"); vtuberLogin(true); }
+  if (t.dataset.vtag === "go" && $("#vtAgreeCk")?.checked) { store.set("termsAgree", Date.now()); closeOv("vtAgree"); logEvent("terms_agree", null, { role: agreeNext }); return agreeNext === "vtuber" ? vtuberLogin(true) : listenerLogin(true); }
 });
 function vtuberLogin(agreed) {
   if (!AUTH) return toast("ログインの準備ができませんでした。通信を確認してください");
-  if (agreed !== true && !MINE.length) return vtAgreeBox();   // 本人登録がまだの人には毎回出す（前に同意した端末でも。2026-12-15）
+  if (agreed !== true && !SESSION) return agreeBox("vtuber");   // まだログインしていない人（新しく登録する人）だけ。ログイン中のリスナーがVTuberになるときは同意済み
   store.set("tabOnce", "my"); store.set("myRole", "vtuber");
   AUTH.auth.signInWithOAuth({ provider: "google", options: { scopes: "https://www.googleapis.com/auth/youtube.readonly", redirectTo: location.origin + location.pathname + "?claim=1", queryParams: { prompt: "select_account" } } });
 }
@@ -2141,6 +2145,7 @@ async function saveNick() {
   }
   const first = !PROFILE; PROFILE = { ...(PROFILE || {}), user_id: SESSION.user.id, nickname: v };
   closeOv("nick");
+  if (first && store.get("termsAgree", 0)) AUTH.rpc("terms_agree").then(({ data }) => { if (data?.ok && data.profile) store.set("termsAgree", 0); }).catch(() => {});   // 利用規約への同意を記録
   if (first) { logEvent("signup", null, { role: myRole }); await oshiLoad(); await oshiMigrate(); toast(`🎉 登録完了！ ようこそ、${v}さん`); } else toast("ニックネームを変えました");
   renderMy(); if (curId) renderProfile();
 }
@@ -2187,13 +2192,13 @@ async function authInit() {
           const taken = (r.results || []).some((x) => x.result === "taken"), added = (r.results || []).some((x) => x.result === "added");
           ownMsg = taken ? "このチャンネルは、すでに別のアカウントで登録されています。お心当たりがない場合は公式Xまでご連絡ください。" : added ? "本人登録が完了しました🎉 チャンネルの情報を取り込んで、名鑑に登録しました。" : "本人登録が完了しました🎉";
           myRole = "vtuber"; store.set("myRole", "vtuber");
-          if (store.get("vtAgree", 0)) { AUTH.rpc("vt_agree").then(() => store.set("vtAgree", 0)).catch(() => {}); }   // 利用規約への同意（チェック）を記録
           const rf = store.get("vbuiRef", null);
           if (rf?.code && Date.now() - (rf.at || 0) < 30 * 864e5) { await earnApi({ action: "referral_claim", code: rf.code }).catch(() => {}); store.set("vbuiRef", null); }
         }
       }
     }
     const { data: p } = await AUTH.from("profiles").select("*").maybeSingle(); PROFILE = p || null;
+    if (store.get("termsAgree", 0) && PROFILE) AUTH.rpc("terms_agree").then(({ data }) => { if (data?.ok && data.profile) store.set("termsAgree", 0); }).catch(() => {});   // 利用規約への同意（チェック）を記録
     await refreshMine();
     if (payoutBack && MINE.length) setTimeout(() => openEarn(MINE[0].id, true), 600);   // 口座登録のページから戻ってきた
     if (login && MINE.length) { myRole = "vtuber"; store.set("myRole", "vtuber"); }
