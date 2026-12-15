@@ -938,6 +938,9 @@ body.dark-nav .nav button[aria-current="page"]{color:#fff}
 .btn{height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:14px}
 .btn svg{width:18px;height:18px}
 .btn.red{background:var(--live);color:#fff}
+.btn.red.off{opacity:.55;cursor:default;font-size:13px}
+.shpop{position:fixed;z-index:70;background:var(--surface);color:var(--ink);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);padding:6px;display:flex;gap:4px;align-items:center}.shpop::before{content:"";position:absolute;top:-6px;right:16px;border:6px solid transparent;border-top:0;border-bottom-color:var(--surface)}
+.shpop button{display:grid;place-items:center;min-width:42px;height:42px;border-radius:10px;border:0;background:var(--chip);cursor:pointer;color:var(--ink)}.shpop button svg{width:22px;height:22px}.shpop .yt{padding:0 12px;font:inherit;font-weight:700;font-size:13px;background:var(--live);color:#fff;white-space:nowrap}
 .btn.plain{background:var(--surface);border:1px solid var(--line)}
 .btn.gold{background:var(--accent);color:var(--accent-ink)}
 .btn.wide{grid-column:1/-1}
@@ -1024,7 +1027,7 @@ body.dark-nav .nav button[aria-current="page"]{color:#fff}
   <div class="sh-top pad">
     <button class="iconbtn" id="back" aria-label="戻る"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
     <div class="ttl" id="shTitle"></div>
-    <button class="iconbtn" id="share" aria-label="リンクをコピー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
+    <button class="iconbtn" id="share" aria-label="シェア"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
   </div>
   <div class="body pad" id="shBody"></div>
 </div>
@@ -3919,7 +3922,38 @@ function openProfile(id, push = true) {
   $("#shBody").scrollTop = 0;
   if (push) try { history.pushState({ c: id }, "", (watchVid ? `?w=${encodeURIComponent(watchVid)}&` : "?") + `c=${encodeURIComponent(id)}`); } catch {}
 }
+// カードのシェア：右上のボタンから小さな吹き出しで「コピー・X・LINE・YouTubeで見る」（2026-12-15 田岸さん）
+const SH_IC = {
+  copy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>`,
+  x: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.7 3h3.1l-6.8 7.8L22 21h-6.3l-4.9-6.4L5.2 21H2.1l7.3-8.3L2 3h6.4l4.4 5.9zm-1.1 16.2h1.7L7.5 4.7H5.7z"/></svg>`,
+  line: `<svg viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#06C755"/><path fill="#fff" d="M12 5.2c-4.1 0-7.4 2.7-7.4 6 0 3 2.6 5.4 6.1 5.9.3.1.6.2.7.5.1.2 0 .6 0 .8l-.1.6c0 .2-.2.7.6.4s4.4-2.6 6-4.4c1.1-1.2 1.6-2.4 1.6-3.8 0-3.3-3.3-6-7.5-6z"/></svg>`,
+};
+function cardShare(btn) {
+  document.querySelector(".shpop")?.remove();
+  const c = byId.get(curId); if (!c) return;
+  const L = liveOf(c.id), n = nextOf(c.id);
+  const yt = L ? ytWatch(L.id) : n ? ytWatch(n.id) : ytChan(c.id);
+  const pop = document.createElement("div"); pop.className = "shpop";
+  pop.innerHTML = `<button data-csh="copy" aria-label="リンクをコピー">${SH_IC.copy}</button><button data-csh="x" aria-label="Xでポスト">${SH_IC.x}</button><button data-csh="line" aria-label="LINEで送る">${SH_IC.line}</button><button class="yt" data-csh="yt">▶ YouTubeで見る</button>`;
+  document.body.appendChild(pop);
+  const r = btn.getBoundingClientRect(); pop.style.top = r.bottom + 8 + "px"; pop.style.right = Math.max(8, innerWidth - r.right) + "px";
+  const url = `${location.origin}/?c=${encodeURIComponent(c.id)}`;
+  const text = `${c.custom_title || c.title}応援中！\n配信見逃すべからず！\n${url}`;
+  pop.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-csh]"); if (!b) return; e.stopPropagation();
+    const k = b.dataset.csh; logEvent("share_card", c.id, { k: "card_" + k });
+    if (k === "copy") { try { await navigator.clipboard.writeText(url); toast("リンクをコピーしました"); } catch { toast(url); } }
+    else if (k === "x") window.open(`https://x.com/intent/post?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    else if (k === "line") window.open(`https://line.me/R/share?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    else openExt(yt);
+    pop.remove();
+  });
+  setTimeout(() => document.addEventListener("click", function off(ev) { if (!pop.contains(ev.target)) { pop.remove(); document.removeEventListener("click", off, true); } }, true), 0);
+}
+// カードの赤いボタン：Vぶいの中で配信を見る
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-cardwatch]"); if (!b) return; e.stopPropagation(); const v = b.dataset.cardwatch; logEvent("click_watch", curId); closeProfile(); if (watchVid !== v) setTimeout(() => openWatch(v), 50); }, true);
 function closeProfile(fromPop) {
+  document.querySelector(".shpop")?.remove();
   const sh = $("#sheet"); sh.classList.remove("open"); setTimeout(() => { sh.hidden = true; }, 280);
   curId = null;
   if (!fromPop) try { history.pushState({}, "", watchVid ? `?w=${encodeURIComponent(watchVid)}` : location.pathname); } catch {}
@@ -4024,7 +4058,8 @@ function renderProfile() {
     </div></div>
     <div class="flipnote">タップか横スワイプでめくれます</div>
     <div class="cta">
-      <a class="btn red" href="${L ? ytWatch(L.id) : n ? ytWatch(n.id) : ytChan(c.id)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>YouTubeで確認</a>
+      ${L ? `<button class="btn red" data-cardwatch="${esc(L.id)}"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Vぶいで配信を見る</button>`
+        : `<button class="btn red off" disabled>${n ? `次の配信 ${md(n.scheduled_start_at)} ${hm(n.scheduled_start_at)}` : "次の配信予定はまだありません"}</button>`}
       <button class="btn plain" data-fav="${esc(c.id)}" aria-pressed="${favs.has(c.id)}">${favs.has(c.id) ? "推しリスト登録済み" : "推しリスト登録"}</button>
       ${canCollabTo(c) ? `<button class="btn plain" data-collabgo="${esc(c.id)}">🤝 コラボ申請</button>` : ""}
       ${DM.on && c.registered && !MINE.some((m) => m.id === c.id) ? `<button class="btn plain" data-dmch="${esc(c.id)}">✉️ メッセージ</button>` : ""}
@@ -4210,10 +4245,7 @@ document.addEventListener("click", (e) => {
   if (t.dataset.go) { if (curId) closeProfile(); return setTab(t.dataset.go); }
   if (t.id === "back") return closeProfile();
   if (t.id === "tcard") { if (e.target.closest("a,button,[data-btab],input")) return; cardFlip(1); return; }
-  if (t.id === "share") {
-    const url = `${location.origin}${location.pathname}?c=${encodeURIComponent(curId)}`;
-    navigator.clipboard?.writeText(url).then(() => toast("リンクをコピーしました"), () => toast(url));
-  }
+  if (t.id === "share") { e.stopPropagation(); return cardShare(t); }
 });
 document.addEventListener("keydown", (e) => {
   if ((e.key === "Enter" || e.key === " ") && e.target.id === "tcard") { e.preventDefault(); cardFlip(1); }
