@@ -2539,7 +2539,8 @@ function collabBox() {
   if (DM.on) {
     if (!DM.list) { AUTH?.rpc("dm_list").then(({ data }) => { if (data?.ok) { DM.list = data; if (tab === "my") renderMy(); } }).catch(() => {}); }
     const cl = DM.list?.collabs || [];
-    return `<div class="sec-h">コラボ申請${cl.length ? `<span class="redn">${cl.length}件</span>` : `<span>届いた申請はありません</span>`}</div>` +
+    if (!cl.length) return "";   // 申請が来たときだけ出す（2026-12-15 田岸さん）
+    return `<div class="sec-h">コラボ申請<span class="redn">${cl.length}件</span></div>` +
       cl.map((w) => `<div class="dm-row cl-row"><span class="dm-av">${dmAv(w)}</span><span class="dm-bd"><b>${esc(dmName(w))}</b><small>${rel(w.at)}${w.message ? `・${esc(w.message)}` : ""}</small></span><button class="cb-btn" data-dmopen="${esc(w.uid)}">確認</button></div>`).join("");
   }
   const inc = COLLAB.incoming, out = COLLAB.outgoing;
@@ -3429,7 +3430,7 @@ const cos = (a, b) => { let x = 0, y = 0, z = 0; for (let i = 0; i < 24; i++) { 
 const recentN = (id) => { const H = HIST.get(id); return (H ? H.streams : streamsOf(id)).filter((s) => s.actual_start_at && Date.parse(s.actual_start_at) > Date.now() - 14 * 864e5).length; };
 function collabScore(c, me, meta) {
   const why = [];
-  let sc = cFresh(meta) ? 3 : 0;
+  let sc = 0;   // 「いまコラボしたい！」のアピールは一旦なし（2026-12-15 田岸さん）
   const act = Math.min(1, recentN(c.id) / 6); sc += act * 0.6; if (act >= 0.6) why.push("最近よく配信");
   if (me) {
     const a = me.subscriber_hidden ? null : me.subscriber_count, b = c.subscriber_hidden ? null : c.subscriber_count;
@@ -3450,19 +3451,15 @@ async function renderCollab() {
   const list = CH.filter((c) => c.status === "active" && c.registered && c.collab_open && !mineIds.has(c.id) && (meta.get(c.id)?.contact_accept || "all") !== "none")
     .map((c) => ({ c, m: meta.get(c.id), ...collabScore(c, me, meta.get(c.id)) })).sort((a, b) => b.sc - a.sc);
   const top = me ? new Set(list.slice(0, 3).filter((x) => x.why.length).map((x) => x.c.id)) : new Set();
-  const flash = me ? `<div class="cb-flash"><b>📣 いまコラボしたい！をアピール</b><span>押すと一覧のいちばん上に出ます（期限が来たら自動で戻ります）</span>
-      <input id="cfNote" maxlength="40" placeholder="ひとこと（例：22時から雑談できます）" value="${esc(meta.get(me.id)?.collab_note || "")}">
-      <div class="cb-fb">${[["tonight", "🌙 今夜OK"], ["week", "📅 今週OK"], ["off", "やめる"]].map(([k, l]) => `<button class="chip" data-cflash="${k}" data-ch="${esc(me.id)}" aria-pressed="${k === "off" ? !cFresh(meta.get(me.id)) : cFreshLabel(meta.get(me.id)) === l}">${l}</button>`).join("")}</div></div>` : "";
   box.innerHTML = `<p class="note" style="margin-top:0">あなたと<b>登録者の規模・配信の時間帯・ジャンル</b>が近い子ほど上に出ます。申請すると、定型文の1通が相手のメッセージに届きます。</p>
-    ${flash}<div class="count">募集中 ${list.length}人</div>
-    ${list.length ? list.map(({ c, m, why }) => { const s = st.get(c.id), fl = cFreshLabel(m);
+    ${list.length ? list.map(({ c, m, why }) => { const s = st.get(c.id), fl = "";   // アピール欄と「募集中◯人」は出さない（2026-12-15 田岸さん）
       const btn = s === "pending" ? `<span class="cb-btn" aria-disabled="true">申請中</span>` : s === "accepted" ? `<span class="cb-btn" aria-disabled="true">成立</span>` : `<button class="cb-btn" data-collabgo="${esc(c.id)}">申請する</button>`;
       return `<div class="rk-row cb-row"><button class="av" data-open="${esc(c.id)}" aria-label="カードを見る">${img(c.thumbnail_url, c)}</button>
       <span class="bd" data-open="${esc(c.id)}" role="button"><div class="nm">${esc(c.title)}${top.has(c.id) ? `<span class="tag fit">合いそう</span>` : ""}</div>
       <div class="sm">${fl ? `<b class="cfl">${fl}</b>${m.collab_note ? `「${esc(m.collab_note)}」` : ""} ` : ""}${c.first_stream_at ? cohortLabel(cohortOf(c)) : ""}${c.collab_genres?.length ? "・" + esc(c.collab_genres.join("／")) : ""}</div>
       ${why.length ? `<div class="sm why">${why.map(esc).join("・")}</div>` : ""}
       ${isAdmin() ? `<a class="xh" href="${collabXIntent(c, m)}" target="_blank" rel="noopener">公式Xで紹介</a>` : ""}</span>${btn}</div>`; }).join("")
-      : `<div class="empty"><strong>いまコラボ募集中の子はいません</strong>本人登録したVTuberが「コラボ募集」をオンにすると、ここに並びます。</div>`}`;
+      : `<div class="empty"><strong>まだほかに本人登録したVTuberがいません</strong>VTuberがVぶいに本人登録すると、ここに並びます。</div>`}`;
 }
 // ⑤ 公式Xで紹介（運営だけ）：投稿の下書きを開く
 function collabXIntent(c, m) {
