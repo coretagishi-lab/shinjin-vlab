@@ -102,7 +102,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 a{color:inherit;text-decoration:none}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .app{height:100%;display:flex;flex-direction:column}
-.view{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding-bottom:calc(var(--nav-h) + 12px)}
+.view{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding-bottom:calc(var(--nav-h) + 12px + env(safe-area-inset-top,0px) + env(safe-area-inset-bottom,0px))}   /* iPhoneは画面の上下の余白の分だけ下が隠れていた（2026-12-15） */
 .view[hidden]{display:none!important}
 /* 画面のいちばん上（時計・電池の帯のあたり）をタップすると、いま見ている画面がいちばん上へ戻る（2026-12-14） */
 #topTap{position:fixed;top:0;left:0;right:0;height:max(env(safe-area-inset-top,0px),10px);z-index:120;cursor:pointer;-webkit-tap-highlight-color:transparent}
