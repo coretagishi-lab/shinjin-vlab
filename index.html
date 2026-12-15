@@ -2077,7 +2077,7 @@ document.addEventListener("click", (e) => {
 });
 function vtuberLogin(agreed) {
   if (!AUTH) return toast("ログインの準備ができませんでした。通信を確認してください");
-  if (agreed !== true && !MINE.length && !(Date.now() - (store.get("vtAgree", 0) || 0) < 864e5)) return vtAgreeBox();
+  if (agreed !== true && !MINE.length) return vtAgreeBox();   // 本人登録がまだの人には毎回出す（前に同意した端末でも。2026-12-15）
   store.set("tabOnce", "my"); store.set("myRole", "vtuber");
   AUTH.auth.signInWithOAuth({ provider: "google", options: { scopes: "https://www.googleapis.com/auth/youtube.readonly", redirectTo: location.origin + location.pathname + "?claim=1", queryParams: { prompt: "select_account" } } });
 }
