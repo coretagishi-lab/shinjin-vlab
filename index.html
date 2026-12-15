@@ -66,7 +66,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="まだ誰も知らない“推しの原石”にいちばん乗り。デビューしたての個人勢VTuberを毎日自動更新！いま配信中の子・これから初配信の子がひと目でわかります。登録者が少ないうちに見つけて「○人の頃から推してた」を自慢しよう！">
+<meta name="description" content="まだ誰も知らない“推しの原石”にいちばん乗り。デビューしたての個人勢VTuberを毎日自動更新！いま配信中のライバー・これから初配信のライバーがひと目でわかります。登録者が少ないうちに見つけて「○人の頃から推してた」を自慢しよう！">
 <meta property="og:title" content="Vぶい（Vブイ・VV）｜新人VTuberを見つける場所">
 <meta property="og:description" content="まだ誰も知らない“推しの原石”にいちばん乗り。デビューしたての個人勢VTuberを毎日自動更新！">
 <link rel="preconnect" href="https://www.youtube.com">
@@ -1274,7 +1274,7 @@ async function oshiLoad() {
   const { data } = await AUTH.from("oshi").select("*");
   oshiApply(data || []);
 }
-// ログイン前にこの端末で推していた子を、アカウントに引っ越す（1回だけ）
+// ログイン前にこの端末で推していたライバーを、アカウントに引っ越す（1回だけ）
 async function oshiMigrate() {
   const lf = store.get("favs", []), lt = new Set(store.get("tops", [])), lk = store.get("kosan", {});
   if (!lf.length && !Object.keys(lk).length) return;
@@ -1841,7 +1841,7 @@ document.addEventListener("click", (e) => { const b = e.target.closest("[data-wo
 /* ---------- MINI CARD ---------- */
 function miniCard(c, noLive, sub, liveGo) {
   const L = !noLive && liveOf(c.id), lv = L ? `<span class="lv">LIVE</span>` : "";
-  // 推しリスト：配信中の子を押したら、カードではなくそのまま配信を開く
+  // 推しリスト：配信中のライバーを押したら、カードではなくそのまま配信を開く
   const act = liveGo && L ? `data-wv="${esc(L.id)}"` : `data-open="${esc(c.id)}"`;
   const sk = liveGo && BDG.streak[c.id] >= 2 ? `<span class="stk t${stkTier(BDG.streak[c.id])}">🔥${BDG.streak[c.id]}</span>` : "";
   return `<button class="mini${L ? " onair" : ""}" ${act} data-cid="${esc(c.id)}"><div class="in"><div class="art">${img(c.thumbnail_url, c)}${sk}<span class="n">${noStr(c)}</span>${lv}${tops.has(c.id) ? `<span class="tp">★最推し</span>` : ""}</div>
@@ -1888,14 +1888,14 @@ function renderDir() {
     gift: (a, b) => (GIFTM?.get(b.id) || 0) - (GIFTM?.get(a.id) || 0),
     live: (a, b) => (liveOf(b.id) ? 1 : 0) - (liveOf(a.id) ? 1 : 0),
   }[sortMode];
-  if (sortMode === "live") list = list.filter((c) => liveOf(c.id)); // 「配信中」は配信中の子だけ
+  if (sortMode === "live") list = list.filter((c) => liveOf(c.id)); // 「配信中」は配信中のライバーだけ
   if (sortMode === "gift") { if (!GIFTM || Date.now() - giftmAt >= 60000) { loadGiftMonth().then(() => { if (sortMode === "gift") renderDir(); }); if (!GIFTM) { $("#dirCount").textContent = ""; $("#dirGrid").innerHTML = `<div class="empty" style="grid-column:1/-1">読み込み中…</div>`; return; } } list = list.filter((c) => GIFTM.get(c.id) > 0); }
   list = [...list].sort(by);
   $("#dirCount").textContent = sortMode === "live" ? `いま配信中 ${list.length}人 / 全${CH.length}人` : `${list.length}人 / 全${CH.length}人`;
   // 名鑑は1,000人を超えるので、最初は60人だけ描いて、下までスクロールしたら続きを足す（2026-12-08 開いた直後のカクつき対策）
   dirList = list; dirShown = 0; dirIO?.disconnect();
   if (list.length) { $("#dirGrid").innerHTML = ""; dirMore(); return; }
-  $("#dirGrid").innerHTML = `<div class="empty" style="grid-column:1/-1">${sortMode === "live" ? `<strong>いま配信中の子はいません</strong>配信が始まると、ここに出ます。` : sortMode === "gift" ? `<strong>今月はまだギフトが届いていません</strong>ギフトが届くと、多い順にここに並びます。` : `<strong>見つかりませんでした</strong>名前の一部だけでも探せます。`}</div>`;
+  $("#dirGrid").innerHTML = `<div class="empty" style="grid-column:1/-1">${sortMode === "live" ? `<strong>いま配信中のライバーはいません</strong>配信が始まると、ここに出ます。` : sortMode === "gift" ? `<strong>今月はまだギフトが届いていません</strong>ギフトが届くと、多い順にここに並びます。` : `<strong>見つかりませんでした</strong>名前の一部だけでも探せます。`}</div>`;
 }
 
 let dirList = [], dirShown = 0, dirIO = null;
@@ -1946,9 +1946,9 @@ function renderRank() {
   const list = groups.get(rkCohort).map((c) => ({ c, v: get(c) })).filter((x) => x.v != null).sort((a, b) => b.v - a.v);
   const inRank = groups.get("all").length, noDebut = CH.length - inRank;
   const lbl = (k) => (k === "all" ? "総合" : cohortLabel(k));
-  $("#dirRank").innerHTML = `<div class="rk-intro"><b>同じ月にデビューした子同士で比べるランキング</b><br>
+  $("#dirRank").innerHTML = `<div class="rk-intro"><b>同じ月にデビューしたライバー同士で比べるランキング</b><br>
     先頭の「総合」は、デビュー月に関係なく全員で比べます。配信時間・回数・登録者はYouTubeで公開されている情報、ギフトはVぶいで今月届いたコインの数です。<br>
-    <small>ランキングに入っているのは${inRank}人です。まだ初配信をしていない子（${noDebut}人）は、初配信すると入ります。デビューした子がいない月は表示されません。</small></div>
+    <small>ランキングに入っているのは${inRank}人です。まだ初配信をしていないライバー（${noDebut}人）は、初配信すると入ります。デビューしたライバーがいない月は表示されません。</small></div>
     <div class="rk-sub">${["all", ...keys].map((k) => `<button class="chip" data-rkc="${k}" aria-pressed="${k === rkCohort}">${lbl(k)}<b>${groups.get(k).length}</b></button>`).join("")}</div>
     <div class="rk-sub">${Object.entries(M).map(([k, [l]]) => `<button class="chip" data-rkm="${k}" aria-pressed="${k === rkMetric}">${l}</button>`).join("")}</div>
     <div class="count">${lbl(rkCohort)}・${list.length}人</div>
@@ -2089,7 +2089,7 @@ function joinRole(role) {
     <button class="jb" data-join="back">‹ 戻る</button>
     <div class="jh"><span class="jk">🎙 VTuber登録</span><b>新人だって、ブイブイ言わせたい。</b></div>
     <div class="jl"><p>YouTubeのアカウントでログインすると、チャンネルの持ち主か確認して登録します。</p>
-      <ul><li>✅ すでにVぶいに載っている子は、そのまま本人と紐付け</li><li>🆕 まだ載っていない子は、チャンネルの情報を自動で取り込んで新しく登録</li><li>🔝 配信中の一覧でいちばん上・🆘 救援・🤝 コラボ申請</li></ul></div>
+      <ul><li>✅ すでにVぶいに載っているライバーは、そのまま本人と紐付け</li><li>🆕 まだ載っていないライバーは、チャンネルの情報を自動で取り込んで新しく登録</li><li>🔝 配信中の一覧でいちばん上・🆘 救援・🤝 コラボ申請</li></ul></div>
     <button class="gbtn" data-join="go-vtuber">${G_ICON}YouTubeのアカウントで登録（無料）</button>
     <small class="js">見せてもらうのはチャンネル名とIDだけ。投稿や設定の変更は一切できません。<a href="for-vtuber.html">くわしく見る</a>・<a href="reward.html">報酬について</a>・<a href="privacy.html">プライバシーポリシー</a></small></div>`;
 }
@@ -2563,7 +2563,7 @@ function partnersBox() {
   const list = CH.filter((c) => !mineIds.has(c.id) && c.status === "active" && (c.registered || c.x_handle))
     .sort((a, b) => (b.registered && b.collab_open ? 1 : 0) - (a.registered && a.collab_open ? 1 : 0) || Date.parse(b.first_stream_at || 0) - Date.parse(a.first_stream_at || 0));
   return `<div class="sec-h">コラボ相手をさがす<span>募集中 ${list.filter((c) => c.registered && c.collab_open).length}人</span></div>
-    <p class="note" style="margin-top:0">本人登録してコラボ募集中の子に申請できます。OKをもらえると、お互いのXが見えるようになります。</p>
+    <p class="note" style="margin-top:0">本人登録してコラボ募集中のライバーに申請できます。OKをもらえると、お互いのXが見えるようになります。</p>
     ${list.map((c) => { const ok = c.registered && c.collab_open, s = st.get(c.id);
       const btn = s === "pending" ? `<span class="cb-btn" aria-disabled="true">申請中</span>` : s === "accepted" ? `<span class="cb-btn" aria-disabled="true">成立</span>` : ok ? `<button class="cb-btn" data-collab="new" data-to="${esc(c.id)}">申請する</button>` : `<span class="cb-btn" aria-disabled="true">${c.registered ? "募集していません" : "まだ未登録です"}</span>`;
       return `<div class="rk-row cb-row"><button class="av" data-open="${esc(c.id)}" aria-label="カードを見る">${img(c.thumbnail_url, c)}</button>
@@ -3445,13 +3445,13 @@ async function renderCollab() {
   if (!CMETA) box.innerHTML = `<p class="note2">読み込み中…</p>`;
   const meta = await collabMeta();
   if (DM.on && !DM.list) { try { const { data } = await AUTH.rpc("dm_list"); if (data?.ok) DM.list = data; } catch {} }
-  // すでにやりとりしている子・返事待ちの子にも申請できる（定型文がメッセージで届く）2026-12-15
+  // すでにやりとりしているライバー・返事待ちのライバーにも申請できる（定型文がメッセージで届く）2026-12-15
   const mineIds = new Set(MINE.map((m) => m.id)), me = MINE[0] || null;
   const st = new Map((COLLAB.outgoing || []).map((r) => [r.to_channel, r.status]));
   const list = CH.filter((c) => c.status === "active" && c.registered && c.collab_open && !mineIds.has(c.id) && (meta.get(c.id)?.contact_accept || "all") !== "none")
     .map((c) => ({ c, m: meta.get(c.id), ...collabScore(c, me, meta.get(c.id)) })).sort((a, b) => b.sc - a.sc);
   const top = me ? new Set(list.slice(0, 3).filter((x) => x.why.length).map((x) => x.c.id)) : new Set();
-  box.innerHTML = `<p class="note" style="margin-top:0">あなたと<b>登録者の規模・配信の時間帯・ジャンル</b>が近い子ほど上に出ます。申請すると、定型文の1通が相手のメッセージに届きます。</p>
+  box.innerHTML = `<p class="note" style="margin-top:0">あなたと<b>登録者の規模・配信の時間帯・ジャンル</b>が近いライバーほど上に出ます。申請すると、定型文の1通が相手のメッセージに届きます。</p>
     ${list.length ? list.map(({ c, m, why }) => { const s = st.get(c.id), fl = "";   // アピール欄と「募集中◯人」は出さない（2026-12-15 田岸さん）
       const btn = s === "pending" ? `<span class="cb-btn" aria-disabled="true">申請中</span>` : s === "accepted" ? `<span class="cb-btn" aria-disabled="true">成立</span>` : `<button class="cb-btn" data-collabgo="${esc(c.id)}">申請する</button>`;
       return `<div class="rk-row cb-row"><button class="av" data-open="${esc(c.id)}" aria-label="カードを見る">${img(c.thumbnail_url, c)}</button>
@@ -3518,7 +3518,7 @@ async function renderMsg() {
     `;
 }
 async function dmRpc(fn, args, okMsg) { const { data, error } = await AUTH.rpc(fn, args); if (error || data?.error) { toast(DM_ERR[data?.error] || "うまくいきませんでした"); return null; } if (okMsg) toast(okMsg); return data; }
-const DM_ERR = { not_logged_in: "ログインすると使えます", wait_reply: "相手の返信を待っています（返信が来るまで2通目は送れません）", empty: "ひとことを入れてください", closed: "この人はいまリクエストを受け付けていません", too_many: "今日はこれ以上リクエストを送れません（1日20件まで）", not_open: "メッセージはまだ準備中です", no_profile: "先にニックネームを決めてください", not_friend: "フレンドではないので送れません", too_fast: "少し待ってから送ってください", not_registered: "この子はまだ本人登録していません", bad_target: "送れない相手です" };
+const DM_ERR = { not_logged_in: "ログインすると使えます", wait_reply: "相手の返信を待っています（返信が来るまで2通目は送れません）", empty: "ひとことを入れてください", closed: "この人はいまリクエストを受け付けていません", too_many: "今日はこれ以上リクエストを送れません（1日20件まで）", not_open: "メッセージはまだ準備中です", no_profile: "先にニックネームを決めてください", not_friend: "フレンドではないので送れません", too_fast: "少し待ってから送ってください", not_registered: "このライバーはまだ本人登録していません", bad_target: "送れない相手です" };
 // カード・コラボから：リクエストを送る（フレンドならそのまま開く）
 async function dmToChannel(cid) {
   if (!SESSION) return toast("ログインすると使えます");
@@ -3770,7 +3770,7 @@ function renderMy() {
   const fav = CH.filter((c) => favs.has(c.id)).sort((a, b) => (tops.has(b.id) ? 1 : 0) - (tops.has(a.id) ? 1 : 0));
   const listenerView = `
     <div class="sec-h">推しリスト<span>${fav.length}人・★最推し${tops.size}/3</span></div>
-    ${fav.length ? `<div class="grid">${fav.map((c) => miniCard(c, false, null, true)).join("")}</div>` : `<div class="empty"><strong>まだ推しがいません</strong>気になった子のカードで「推しリスト登録」を押すと、ここに集まります。</div>`}
+    ${fav.length ? `<div class="grid">${fav.map((c) => miniCard(c, false, null, true)).join("")}</div>` : `<div class="empty"><strong>まだ推しがいません</strong>気になったライバーのカードで「推しリスト登録」を押すと、ここに集まります。</div>`}
     `;
   const vtuberView = `${ownerBox()}${collabBox()}<div class="sec-h">🤝 コラボ相手をさがす</div><div id="myCollab"></div>`;   // コラボはVTuberタブの中だけ（2026-12-14）
   el.innerHTML = adm + newsBar(MINE.length > 0) + head + seg + badgeBox(role) + (role === "vtuber" ? vtuberView : listenerView);   // 説明リンクは⚙設定の下にある（2026-12-15）
@@ -3804,7 +3804,7 @@ document.addEventListener("click", async (e) => {
     const r = await dmRpc("dm_request_channel", { p_channel: d.to, p_msg: msg, p_via: "collab" });
     t.disabled = false; t.textContent = "申請を送る";
     if (!r) return;
-    closeOv("collabNew"); toast(r.already === "collab" ? "この子にはもうコラボ申請しています（1人に1回までです）" : r.already === "pending" ? "すでに申請しています（返事待ち）" : "🤝 申請を送りました！ 相手のメッセージに届きます");
+    closeOv("collabNew"); toast(r.already === "collab" ? "このライバーにはもうコラボ申請しています（1人に1回までです）" : r.already === "pending" ? "すでに申請しています（返事待ち）" : "🤝 申請を送りました！ 相手のメッセージに届きます");
     DM.list = null; dmPoll(); if (tab === "my") renderCollab(); return;
   }
   if (d.collab === "send") {
@@ -3813,7 +3813,7 @@ document.addEventListener("click", async (e) => {
     t.disabled = true; t.textContent = "送っています…";
     const r = await ownerApi({ action: "collab_send", from_channel: from, to_channel: d.to, message: $("#cnMsg").value });
     t.disabled = false; t.textContent = "申請を送る";
-    if (!r.ok) return toast({ already: "すでに申請しています", already_ok: "すでにコラボが成立しています", not_open: "この子はいまコラボを募集していません", too_many: "申請は1日10件までです" }[r.error] || "送れませんでした");
+    if (!r.ok) return toast({ already: "すでに申請しています", already_ok: "すでにコラボが成立しています", not_open: "このライバーはいまコラボを募集していません", too_many: "申請は1日10件までです" }[r.error] || "送れませんでした");
     closeOv("collabNew"); toast("🤝 申請を送りました！ 返事が来たら通知でお知らせします"); await collabLoad(); return renderMy();
   }
   if (d.collab === "ok" || d.collab === "ng") {
@@ -4037,7 +4037,7 @@ function closeProfile(fromPop) {
   refreshCurrent();
 }
 function streamsOf(id) { return ST.filter((s) => s.channel_id === id); }
-// その子の登録者の記録と配信の記録を、プロフィールを開いたときに取りに行く（全件）
+// そのライバーの登録者の記録と配信の記録を、プロフィールを開いたときに取りに行く（全件）
 async function loadHist(id) {
   if (!live || HIST.has(id)) return;
   HIST.set(id, null);
@@ -4141,7 +4141,7 @@ function renderProfile() {
       ${canCollabTo(c) ? `<button class="btn plain" data-collabgo="${esc(c.id)}">🤝 コラボ申請</button>` : ""}
       ${favs.has(c.id) ? `<button class="btn plain wide topbtn" data-top="${esc(c.id)}" aria-pressed="${tops.has(c.id)}">${tops.has(c.id) ? "★ 最推しです（救援を優先してお知らせ）" : `☆ 最推しにする（あと${3 - tops.size}人）`}</button>` : ""}
     </div>
-    ${near.length ? `<div class="sec-h">いま配信中・同じ時期にデビューした子<span>${near.length}人</span></div><div class="hscroll">${near.map((x) => miniCard(x, true)).join("")}</div>` : ""}
+    ${near.length ? `<div class="sec-h">いま配信中・同じ時期にデビューしたライバー<span>${near.length}人</span></div><div class="hscroll">${near.map((x) => miniCard(x, true)).join("")}</div>` : ""}
     `;
   cardSet(cardAngle, false);
 }
