@@ -2061,21 +2061,22 @@ function plainLogin() {
   store.set("tabOnce", "my");
   AUTH.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname + "?login=1", queryParams: { prompt: "select_account" } } });
 }
-// 新しく登録する前に「利用規約に同意する」にチェックしてもらう（リスナーもVTuberも。2026-12-15 田岸さん）
+// 新しく登録する前に「利用規約とプライバシーポリシーに同意する」にチェックしてもらう（YouTubeのAPI規約 III.A.2：使う前にプライバシーポリシーへの同意が要る）（リスナーもVTuberも。2026-12-15 田岸さん）
 //   利用規約には配信者向け利用条件も含まれるので、あとからVTuberになっても同意済み。同意はサーバー（profiles.terms_agreed_at）に記録する
 let agreeNext = null;
 function agreeBox(next) {
   agreeNext = next;
   overlay("vtAgree", `<div class="jn"><button class="jx" data-vtag="close" aria-label="閉じる">×</button>
     <div class="jh"><span class="jk">${next === "vtuber" ? "🎙 VTuberで登録" : "🎧 リスナーで登録"}</span></div>
-    <label class="vtag-ck"><input type="checkbox" id="vtAgreeCk"> <span>利用規約に同意する</span></label>
+    <label class="vtag-ck"><input type="checkbox" id="vtAgreeCk"> <span>利用規約とプライバシーポリシーに同意する</span></label>
     <button class="gbtn" data-vtag="go" disabled>登録へ進む</button>
-    <small class="js vtag-lk"><a href="terms.html" data-vtag="terms">利用規約</a></small></div>`);
+    <small class="js vtag-lk"><a href="terms.html" data-vtag="terms">利用規約</a>・<a href="privacy.html" data-vtag="privacy">プライバシーポリシー</a></small></div>`);
 }
 document.addEventListener("change", (e) => { if (e.target.id === "vtAgreeCk") { const b = document.querySelector('[data-vtag="go"]'); if (b) b.disabled = !e.target.checked; } });
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-vtag]"); if (!t) return;
-  if (t.dataset.vtag === "terms") { e.preventDefault(); return openLP("terms.html"); }   // 閉じるボタンつきの画面で開く
+  if (t.dataset.vtag === "terms") { e.preventDefault(); return openLP("terms.html"); }
+  if (t.dataset.vtag === "privacy") { e.preventDefault(); return openLP("privacy.html"); }   // 閉じるボタンつきの画面で開く
   if (t.dataset.vtag === "close") return closeOv("vtAgree");
   if (t.dataset.vtag === "go" && $("#vtAgreeCk")?.checked) { store.set("termsAgree", Date.now()); closeOv("vtAgree"); logEvent("terms_agree", null, { role: agreeNext }); return agreeNext === "vtuber" ? vtuberLogin(true) : listenerLogin(true); }
 });
