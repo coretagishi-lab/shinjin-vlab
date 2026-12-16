@@ -2057,7 +2057,7 @@ function needLogin(feature) {
 function ytLink() {
   if (!AUTH || !SESSION) return;
   store.set("ytlinkUid", SESSION.user.id);
-  AUTH.auth.signInWithOAuth({ provider: "google", options: { scopes: "https://www.googleapis.com/auth/youtube.readonly", redirectTo: location.origin + location.pathname + "?ytlink=1", queryParams: { login_hint: SESSION.user.email || "", prompt: "consent" } } });
+  oauthGo({ provider: "google", options: { scopes: "https://www.googleapis.com/auth/youtube.readonly", redirectTo: location.origin + location.pathname + "?ytlink=1", queryParams: { login_hint: SESSION.user.email || "", prompt: "consent" } } });
 }
 async function listenApi(body) {
   const r = await fetch(`${SB_URL}/functions/v1/listen`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${SESSION ? SESSION.access_token : SB_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -2067,13 +2067,13 @@ function listenerLogin(agreed) {
   if (!AUTH) return toast("ログインの準備ができませんでした。通信を確認してください");
   if (agreed !== true && !SESSION) return agreeBox("listener");
   store.set("tabOnce", "my");
-  AUTH.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname + "?reg=1", queryParams: { prompt: "select_account" } } });
+  oauthGo({ provider: "google", options: { redirectTo: location.origin + location.pathname + "?reg=1", queryParams: { prompt: "select_account" } } });
 }
 // 登録済みの人のログイン（リスナーもVTuberも同じGoogleログイン。VTuberかどうかは自動で判定）
 function plainLogin() {
   if (!AUTH) return toast("ログインの準備ができませんでした。通信を確認してください");
   store.set("tabOnce", "my");
-  AUTH.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname + "?login=1", queryParams: { prompt: "select_account" } } });
+  oauthGo({ provider: "google", options: { redirectTo: location.origin + location.pathname + "?login=1", queryParams: { prompt: "select_account" } } });
 }
 // 新しく登録する前に「利用規約とプライバシーポリシーに同意する」にチェックしてもらう（YouTubeのAPI規約 III.A.2：使う前にプライバシーポリシーへの同意が要る）（リスナーもVTuberも。2026-12-15 田岸さん）
 //   利用規約には配信者向け利用条件も含まれるので、あとからVTuberになっても同意済み。同意はサーバー（profiles.terms_agreed_at）に記録する
@@ -2124,7 +2124,7 @@ function vtuberLogin(agreed) {
   if (!AUTH) return toast("ログインの準備ができませんでした。通信を確認してください");
   if (agreed !== true && !SESSION) return agreeBox("vtuber");   // まだログインしていない人（新しく登録する人）だけ。ログイン中のリスナーがVTuberになるときは同意済み
   store.set("tabOnce", "my"); store.set("myRole", "vtuber");
-  AUTH.auth.signInWithOAuth({ provider: "google", options: { scopes: "https://www.googleapis.com/auth/youtube.readonly", redirectTo: location.origin + location.pathname + "?claim=1", queryParams: { prompt: "select_account" } } });
+  oauthGo({ provider: "google", options: { scopes: "https://www.googleapis.com/auth/youtube.readonly", redirectTo: location.origin + location.pathname + "?claim=1", queryParams: { prompt: "select_account" } } });
 }
 
 /* 登録の案内シート（リスナー／VTuberを選ぶ → それぞれの説明 → 登録） */
@@ -2190,12 +2190,21 @@ async function saveNick() {
   if (first) { logEvent("signup", null, { role: myRole }); await oshiLoad(); await oshiMigrate(); toast(`🎉 登録完了！ ようこそ、${v}さん`); } else toast("ニックネームを変えました");
   renderMy(); if (curId) renderProfile();
 }
-async function logout(quiet) {
-  try { if (pushSub) { await pushApi({ action: "unsubscribe", subscription: pushSub.toJSON() }); await pushSub.unsubscribe(); pushSub = null; } } catch {}
-  await AUTH?.auth.signOut();
+// ログアウト：画面はすぐログアウト後に切り替え、裏の処理（通知の解除・サインアウト）が終わるまで次のログインを待たせる
+//   （2026-12-16：ログアウトの処理中にログインを押すと、ログイン用の一時データがサインアウトで消され、ログインできなくなっていた）
+let LOGOUT_P = null;
+function logout(quiet) {
+  const ps = pushSub, tok = SESSION?.access_token; pushSub = null;
   SESSION = null; PROFILE = null; MINE = []; COLLAB = { incoming: [], outgoing: [] }; collabPending = 0; ownMsg = ""; PREVIEW = "me";
   oshiApply([]); navBadge(); renderMy(); if (!quiet) toast("ログアウトしました");
+  LOGOUT_P = (async () => {
+    try { if (ps) { await pushApi({ action: "unsubscribe", subscription: ps.toJSON() }, tok); await ps.unsubscribe(); } } catch {}
+    try { await AUTH?.auth.signOut(); } catch {}
+  })().finally(() => { LOGOUT_P = null; });
+  return LOGOUT_P;
 }
+// Googleのログイン画面へ（ログアウトの処理中なら、終わってから）
+async function oauthGo(opt) { if (LOGOUT_P) await LOGOUT_P; return AUTH.auth.signInWithOAuth(opt); }
 
 async function authInit() {
   if (!AUTH) { authReady = true; return; }
@@ -2204,6 +2213,7 @@ async function authInit() {
   const go = q.get("go");
   if (go) try { history.replaceState({}, "", location.pathname); } catch {}
   const { data } = await AUTH.auth.getSession(); SESSION = data.session;
+  if (!SESSION && (q.get("code") || q.get("error"))) setTimeout(() => toast("ログインがうまくいきませんでした。お手数ですが、もう一度ログインしてください"), 900);   // Googleから戻ったのにログインできていない
   // 端末に残っているログインが、もう消えたアカウント（テストのリセットなど）のものなら、ログアウトして最初から（2026-12-14 ニックネーム画面で固まった件）
   if (SESSION) { try { const { data: u, error: ue } = await AUTH.auth.getUser(); if (ue || !u?.user) { await AUTH.auth.signOut({ scope: "local" }).catch(() => {}); SESSION = null; } } catch {} }
   setTimeout(dmPoll, 1500);
@@ -2662,8 +2672,8 @@ const VAPID_PUB = "BJrS7id_cQ0OmCJaesYBF9vVtk2uuH_PKylZvA1EBDf7bri49x35kbUg3A1K_
 const pushOK = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 let pushSub = null, pushBusy = false;
 const b64u = (s) => { const p = "=".repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...r].map((c) => c.charCodeAt(0))); };
-async function pushApi(body) {
-  const r = await fetch(`${SB_URL}/functions/v1/push`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${SESSION?.access_token || SB_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+async function pushApi(body, tok) {
+  const r = await fetch(`${SB_URL}/functions/v1/push`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${tok || SESSION?.access_token || SB_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   return r.json();
 }
 async function pushInit() {
