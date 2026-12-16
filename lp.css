@@ -121,3 +121,9 @@ html.emb body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 .hback{flex:none;color:var(--ink);font-weight:700;font-size:14px;text-decoration:none;padding:8px 10px;margin-right:6px;border-radius:12px;background:var(--surface);border:1.5px solid var(--line)}
 html.emb .hback{display:none}
 .joinbar a.b.bb,.joinbar a.b{font-weight:700;color:var(--ink);font-size:14px;border:1.5px solid var(--line);border-radius:12px;padding:10px 14px}
+
+/* VVを入れたときの配信画面の見本（動画） */
+.demo{background:var(--surface);border:1.5px solid var(--line);border-radius:18px;padding:16px;margin-top:14px}
+.demo h3{margin:0 0 6px;font-size:16px}
+.demo p{margin:0 0 12px;font-size:13.5px;color:var(--muted);line-height:1.7}
+.demo video{display:block;width:100%;aspect-ratio:16/9;border-radius:12px;background:#1d1830}
