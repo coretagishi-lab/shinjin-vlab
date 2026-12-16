@@ -3881,12 +3881,12 @@ document.addEventListener("click", async (e) => {
 });
 
 // お知らせ：新しいものがあれば、マイページの上に帯で出す（×で消すと、この端末では次のお知らせまで出ない）
-const NEWS = { id: "n20261211b", text: "🎉 紹介ボーナスの数え方と、約85%になる時期を決めました（利用規約を改定）", vt: true };
+const NEWS = null;   // マイページ上のお知らせ帯（2026-12-16 田岸さん：紹介ボーナスのお知らせは消す。出すときはここに { id, text, vt } を入れる）
 function newsBar(isVt) {
   if (!NEWS || (NEWS.vt && !isVt) || store.get("newsSeen", "") === NEWS.id) return "";
   return `<div class="newsbar"><a href="news.html#${NEWS.id}">${esc(NEWS.text)} ›</a><button data-newsx aria-label="閉じる">×</button></div>`;
 }
-document.addEventListener("click", (e) => { if (e.target.closest("[data-newsx]")) { store.set("newsSeen", NEWS.id); e.target.closest(".newsbar")?.remove(); } });
+document.addEventListener("click", (e) => { if (e.target.closest("[data-newsx]")) { store.set("newsSeen", NEWS?.id || ""); e.target.closest(".newsbar")?.remove(); } });
 // お知らせは、ページを移らずに上から下りてくる画面で見せる（ホーム画面のVぶいから開くと、戻るボタンが無くて戻れなかった）2026-12-15
 async function openNews(hash) {
   overlay("newsPop", `<div class="jn"><button class="jx" data-newsclose aria-label="閉じる">×</button><div class="jh"><span class="jk">📣 お知らせ</span><b>Vぶいからのお知らせ</b></div><div class="np-list"><p class="note2">読み込み中…</p></div></div>`);
@@ -3903,7 +3903,7 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("[data-newsclose]")) return closeOv("newsPop");
   const a = e.target.closest('a[href^="news.html"]'); if (!a) return;
   e.preventDefault(); const h = (a.getAttribute("href").split("#")[1] || "");
-  if (a.closest(".newsbar")) { store.set("newsSeen", NEWS.id); a.closest(".newsbar")?.remove(); }
+  if (a.closest(".newsbar")) { store.set("newsSeen", NEWS?.id || ""); a.closest(".newsbar")?.remove(); }
   openNews(h);
 });
 function renderMy() {
