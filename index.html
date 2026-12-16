@@ -535,6 +535,7 @@ html.wopen .view{overflow:hidden}
 .slide.vert .dchat{top:auto;height:34%;bottom:156px;left:10px;right:60px;background:transparent}
 .slide.vert .dchat iframe{opacity:.72}
 /* 縦型配信：幅を「auto」だけにすると中身が無いので幅0になり、動画が消えていた（2026-12-14）→ 高さを決めて幅は縦横比から出す */
+.vtag-ref{display:flex;flex-direction:column;gap:4px;margin:0 2px 12px;font-size:12.5px;color:var(--muted)}.vtag-ref input{font-size:16px;padding:8px 10px;border:1px solid var(--line,#ccc);border-radius:8px;letter-spacing:.08em}
 .vtag-lk{display:block;text-align:center;margin-top:10px}.vtag-lk a{text-decoration:underline;color:inherit}.vtag-ck{display:flex;gap:8px;align-items:flex-start;margin:12px 2px;font-size:13px;line-height:1.5;cursor:pointer}.vtag-ck input{width:18px;height:18px;margin-top:2px;flex:none}
 [data-vtag="go"][disabled]{opacity:.45;cursor:not-allowed}
 /* 縦型の動画が画面の6割を使うと、下のコメント欄が見えなくなっていた（2026-12-15）→ コメント欄に約200px残る高さにする */
@@ -764,7 +765,12 @@ button.me{width:100%;text-align:left;font:inherit;color:inherit}
 .earn .er-sum b{white-space:nowrap}
 .earn .er-sum div{background:var(--chip);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:2px}
 .earn .er-sum small{color:var(--muted);font-size:12px}.earn .er-sum b{font-size:clamp(15px,4.4vw,22px)}
-.earn .er-in{display:flex;flex-direction:column;gap:6px;border-top:1px dashed var(--line);padding-top:10px;margin-top:2px}.earn .er-inrow{display:flex;gap:8px}.earn .er-inrow input{flex:1;min-width:0;font:inherit;font-size:16px;letter-spacing:.1em;text-transform:uppercase;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:inherit}
+:is(.earn,.rfb) .er-in{display:flex;flex-direction:column;gap:6px;border-top:1px dashed var(--line);padding-top:10px;margin-top:2px}:is(.earn,.rfb) .er-inrow{display:flex;gap:8px}:is(.earn,.rfb) .er-inrow input{flex:1;min-width:0;font:inherit;font-size:16px;letter-spacing:.1em;text-transform:uppercase;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:inherit}
+.rfb .rf-code{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border-radius:12px;background:var(--card-navy,#1d2340);color:#fff;text-align:center}
+.rfb .rf-code small{opacity:.8;font-size:12px}.rfb .rf-code b{font-size:30px;letter-spacing:.16em;font-variant-numeric:tabular-nums;color:var(--card-gold,#f3c94b)}
+.rfb .rf-st{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.rfb .rf-st>div{border:1px solid var(--line,#ddd);border-radius:10px;padding:8px;text-align:center}
+.rfb .rf-st small{display:block;font-size:11.5px;color:var(--muted)}.rfb .rf-st b{font-size:22px}.rfb .rf-st b small{display:inline;font-size:12px;margin-left:2px}
+.rfb .lnk2{display:block;margin-top:8px;text-align:left}
 .earn .er-ref{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.earn .er-ref b{font-size:18px;letter-spacing:.12em;font-variant-numeric:tabular-nums}
 .earn .er-head,.earn .er-row{display:grid;grid-template-columns:64px minmax(0,1fr) 62px 44px 62px 64px;gap:6px;align-items:center;font-size:12px}
 .earn .er-head{color:var(--muted);font-size:11px;border-bottom:1px solid var(--line);padding-bottom:4px}
@@ -2075,6 +2081,8 @@ function agreeBox(next) {
   overlay("vtAgree", `<div class="jn"><button class="jx" data-vtag="close" aria-label="閉じる">×</button>
     <div class="jh"><span class="jk">${next === "vtuber" ? "🎙 VTuberで登録" : "🎧 リスナーで登録"}</span></div>
     <label class="vtag-ck"><input type="checkbox" id="vtAgreeCk"> <span>利用規約とプライバシーポリシーに同意する</span></label>
+    ${next === "vtuber" ? (() => { const rf = store.get("vbuiRef", null), pre = rf?.code && Date.now() - (rf.at || 0) < 30 * 864e5 ? rf.code : "";
+      return `<label class="vtag-ref"><span>友だちの招待コード（あれば）</span><input id="vtRefCode" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="16" placeholder="例：AB12CD34" value="${esc(pre)}"></label>`; })() : ""}
     <button class="gbtn" data-vtag="go" disabled>登録へ進む</button>
     <small class="js vtag-lk"><a href="terms.html" data-vtag="terms">利用規約</a>・<a href="privacy.html" data-vtag="privacy">プライバシーポリシー</a></small></div>`);
 }
@@ -2084,7 +2092,10 @@ document.addEventListener("click", (e) => {
   if (t.dataset.vtag === "terms") { e.preventDefault(); return openLP("terms.html"); }
   if (t.dataset.vtag === "privacy") { e.preventDefault(); return openLP("privacy.html"); }   // 閉じるボタンつきの画面で開く
   if (t.dataset.vtag === "close") return closeOv("vtAgree");
-  if (t.dataset.vtag === "go" && $("#vtAgreeCk")?.checked) { store.set("termsAgree", Date.now()); closeOv("vtAgree"); logEvent("terms_agree", null, { role: agreeNext }); return agreeNext === "vtuber" ? vtuberLogin(true) : listenerLogin(true); }
+  if (t.dataset.vtag === "go" && $("#vtAgreeCk")?.checked) {
+    const rc = ($("#vtRefCode")?.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);   // 招待コード：本人登録が終わったときに自動で結びつける
+    if (rc) store.set("vbuiRef", { code: rc, at: Date.now() });
+    store.set("termsAgree", Date.now()); closeOv("vtAgree"); logEvent("terms_agree", null, { role: agreeNext }); return agreeNext === "vtuber" ? vtuberLogin(true) : listenerLogin(true); }
 });
 function vtuberLogin(agreed) {
   if (!AUTH) return toast("ログインの準備ができませんでした。通信を確認してください");
@@ -2181,11 +2192,12 @@ async function authInit() {
   const charged = q.get("charged");
   if (charged) logEvent("charge", null, { ok: charged === "1" });
   if (charged) setTimeout(() => toast(charged === "1" ? "チャージありがとうございます！ 反映まで少しかかることがあります" : "チャージをやめました"), 800);
-  if (claim || reg || login || ytl || charged || refc || payoutBack) try { history.replaceState({}, "", location.pathname); } catch {}
+  const unregQ = q.get("unreg");
+  if (claim || reg || login || ytl || charged || refc || payoutBack || unregQ) try { history.replaceState({}, "", location.pathname); } catch {}
   if (!SESSION && go === "listener") return listenerLogin();
   if (!SESSION && go === "vtuber") return vtuberLogin();
   if (SESSION && go === "vtuber") { myRole = "vtuber"; store.set("myRole", "vtuber"); }
-  if (!SESSION) { authReady = true; if (tab === "my") renderMy(); return; }
+  if (!SESSION) { authReady = true; if (tab === "my") renderMy(); if (unregQ) setTimeout(() => toast("本人登録を解除するには、先にログインしてください"), 800); return; }
   authBusy = true; if (tab === "my") renderMy();
   try {
     if (claim) {
@@ -2200,7 +2212,10 @@ async function authInit() {
           ownMsg = taken ? "このチャンネルは、すでに別のアカウントで登録されています。お心当たりがない場合は公式Xまでご連絡ください。" : added ? "本人登録が完了しました🎉 チャンネルの情報を取り込んで、名鑑に登録しました。" : "本人登録が完了しました🎉";
           myRole = "vtuber"; store.set("myRole", "vtuber");
           const rf = store.get("vbuiRef", null);
-          if (rf?.code && Date.now() - (rf.at || 0) < 30 * 864e5) { await earnApi({ action: "referral_claim", code: rf.code }).catch(() => {}); store.set("vbuiRef", null); }
+          if (rf?.code && Date.now() - (rf.at || 0) < 30 * 864e5) {
+            const rr = await earnApi({ action: "referral_claim", code: rf.code }).catch(() => ({})); store.set("vbuiRef", null);
+            if (rr?.error === "bad_code") ownMsg += " ※ 入力された招待コード（" + rf.code + "）は見つかりませんでした。設定の「友だち招待」から、本人登録から30日以内なら入れ直せます。";
+          }
         }
       }
     }
@@ -2208,6 +2223,7 @@ async function authInit() {
     if (store.get("termsAgree", 0) && PROFILE) AUTH.rpc("terms_agree").then(({ data }) => { if (data?.ok && data.profile) store.set("termsAgree", 0); }).catch(() => {});   // 利用規約への同意（チェック）を記録
     await refreshMine();
     if (payoutBack && MINE.length) setTimeout(() => openEarn(MINE[0].id, true), 600);   // 口座登録のページから戻ってきた
+    if (unregQ) setTimeout(openUnreg, 600);   // 使い方ガイドの「本人登録を解除する」から来た
     if (login && MINE.length) { myRole = "vtuber"; store.set("myRole", "vtuber"); }
     if (go === "vtuber" && !MINE.length) return vtuberLogin();
     if (PROFILE) { await oshiLoad(); await oshiMigrate(); if (MINE.length) await collabLoad(); }
@@ -2328,19 +2344,14 @@ function channelSettings(m) {
     <div class="srow2"><span class="sav">${img(icon || m.thumbnail_url, c)}</span><div class="sact">
       <label class="sbtn">画像を変える<input type="file" accept="image/*" data-set="chicon" data-ch="${esc(m.id)}" hidden></label>
       ${icon ? `<button class="sbtn gray" data-set="chiconreset" data-ch="${esc(m.id)}">YouTubeの画像に戻す</button>` : `<small>いまはYouTubeのアイコンを使っています</small>`}</div></div>
-    <small class="note2">このアイコンと名前が、アカウントのアイコンと名前にもなります</small>
     <label class="sl">表示名（20文字まで・名鑑やトレカに表示）</label>
     <input type="text" data-f="title" maxlength="20" value="${esc(m.custom_title || m.title || "")}" autocomplete="off">
     ${m.custom_title ? `<small class="note2">YouTubeの名前：${esc(m.title)}</small>` : ""}
-    <label class="sl">プロフィール（トレカの裏に表示・300文字まで）</label>
-    <textarea data-f="bio" maxlength="300" rows="4" placeholder="空のままだとYouTubeの概要欄を表示します">${esc(m.custom_bio || "")}</textarea>
+    <label class="sl">プロフィール（トレカの裏に表示・1,000文字まで。書かないときは、YouTubeのプロフィールがそのまま表示されます）</label>
+    <textarea data-f="bio" maxlength="1000" rows="6" placeholder="URLを書くと、トレカの裏で押せるリンクになります">${esc(m.custom_bio || "")}</textarea>
     <label class="sl">得意なジャンル（5つまで・押した順に順位）</label>
     ${genreEditor(m.id)}
-    <label class="sl">XのID（コラボが成立した相手にだけ見えます）</label>
-    <input type="text" data-f="x" value="${esc(m.x_handle ? "@" + m.x_handle : "")}" placeholder="@your_id" autocomplete="off">
     <label class="row3">コラボ相手を募集する<input type="checkbox" class="sw" data-f="collab" ${m.collab_open ? "checked" : ""}></label>
-    <small class="note2">変えたところは自動で保存されます</small>
-    <button class="lnk2" data-set="unreg" data-ch="${esc(m.id)}">このチャンネルの本人登録を解除する</button>
   </section>`;
 }
 // アイコンは1アカウント1枚：VTuberはチャンネルのアイコンをそのまま使う
@@ -2388,34 +2399,36 @@ function ytBox() {
 const setAsVtuber = () => viewAs() === "vtuber" && MINE.length > 0;
 function settingsHTML() {
   const vt = setAsVtuber();
-  const chs = MINE.map((m) => channelSettings(m) + obsBlock(m) + earnBlock(m) + closetBlock(m)).join("");
+  const chs = MINE.map((m) => channelSettings(m) + obsBlock(m) + earnBlock(m) + refBlock(m) + closetBlock(m)).join("");
   const addCh = `<button class="sbox addch" data-own="login">＋ 別のチャンネルも本人登録する<small>Googleの画面で、登録したいチャンネルを選んでください</small></button>`;
-  const beVt = `<button class="sbox addch" data-own="login">🎙 VTuberとして配信を始めた方へ<small>YouTubeのアカウントでVtuber登録すると、ギフト・SOS・コラボ申請が使えます。登録が終わると、VTuberのマイページに切り替わります</small></button>`;
+  const beVt = `<button class="sbox addch" data-own="login">🎙 VTuberとして配信を始めた方へ<small>YouTubeのアカウントでVtuber登録すると、ギフト・SOS・コラボ申請が使えます。登録が終わると、VTuberのマイページに切り替わります。<br>※ このアカウントのままVTuberになる場合の手順です。別のGoogleアカウント（YouTubeチャンネル）で始める場合は、いったんログアウトして、そのアカウントで新しくVtuber登録してください</small></button>`;
   return `<div class="jn"><button class="jx" data-set="close" aria-label="閉じる">×</button>
     <div class="jh"><span class="jk">⚙ 設定</span><b>${vt ? "VTuberの設定" : "リスナーの設定"}</b></div>
     ${setMsg ? `<p class="smsg">${esc(setMsg)}</p>` : ""}
     ${vt ? chs + addCh + MINE.map(modBlock).join("") + accountSettings() + pushSettings() + msgSettings(true) : accountSettings() + pushSettings() + msgSettings(false) + (MINE.length ? "" : beVt)}
     <div class="sfoot">${isAdmin() ? `<a href="hq.html">📊 HQ 分析</a>` : ""}${vt ? `<a href="guide-vtuber.html">使い方ガイド</a><a href="reward.html">報酬について</a><a href="terms-vtuber.html">配信者向け利用条件</a>` : ""}<a href="privacy.html">プライバシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特商法の表記</a><a href="news.html">お知らせ</a></div>
-    <div class="sfoot end"><button data-set="switch">アカウントを切り替える</button><button data-set="logout">ログアウト</button></div></div>`;
+    <div class="sfoot end"><button data-set="logout">ログアウト</button></div></div>`;
 }
 function openSettings(focusCh) {
   if (!needLogin("設定")) return;
   GED = {}; ICON_PEND = {}; MINE.forEach((m) => { GED[m.id] = [...(m.collab_genres || [])]; });
   overlay("settings", settingsHTML());
-  if (MINE.length) Promise.all([loadKeys(), loadOverlayStatus(), loadMods()]).then(() => rerenderSettings());
+  if (MINE.length) { Promise.all([loadKeys(), loadOverlayStatus(), loadMods()]).then(() => rerenderSettings()); refLoad(); }
   if (DM.on && AUTH) AUTH.rpc("dm_list").then(({ data }) => { if (data?.ok) { DM.acc = data.accept; DM.blocked = data.blocked || []; rerenderSettings(); } }).catch(() => {});
   if (focusCh) setTimeout(() => document.querySelector(`#settings [data-chset="${CSS.escape(focusCh)}"]`)?.scrollIntoView({ block: "start" }), 60);
 }
 function rerenderSettings() {
   const el = $("#settings .ovp"); if (!el) return;
   const st = el.scrollTop, vals = {};
-  el.querySelectorAll("[data-chset]").forEach((s) => { vals[s.dataset.chset] = { title: s.querySelector('[data-f="title"]').value, bio: s.querySelector('[data-f="bio"]').value, x: s.querySelector('[data-f="x"]').value, collab: s.querySelector('[data-f="collab"]').checked }; });
-  const nk = $("#setNick")?.value, ngv = {};
+  el.querySelectorAll("[data-chset]").forEach((s) => { vals[s.dataset.chset] = { title: s.querySelector('[data-f="title"]').value, bio: s.querySelector('[data-f="bio"]').value, collab: s.querySelector('[data-f="collab"]').checked }; });
+  const nk = $("#setNick")?.value, ngv = {}, rfv = {};
+  el.querySelectorAll("[data-rfch] [data-rfcode]").forEach((i) => { rfv[i.closest("[data-rfch]").dataset.rfch] = i.value; });
   el.querySelectorAll("textarea[data-ng]").forEach((t) => { ngv[t.dataset.ng] = { open: t.closest("details").open, v: t.dataset.dirty ? t.value : null }; });
   el.innerHTML = settingsHTML();
   el.querySelectorAll("textarea[data-ng]").forEach((t) => { const o = ngv[t.dataset.ng]; if (!o) return; t.closest("details").open = o.open; if (o.v != null && !t.disabled) { t.value = o.v; t.dataset.dirty = "1"; } });
-  el.querySelectorAll("[data-chset]").forEach((s) => { const v = vals[s.dataset.chset]; if (!v) return; s.querySelector('[data-f="bio"]').value = v.bio; s.querySelector('[data-f="title"]').value = v.title; s.querySelector('[data-f="x"]').value = v.x; s.querySelector('[data-f="collab"]').checked = v.collab; });
+  el.querySelectorAll("[data-chset]").forEach((s) => { const v = vals[s.dataset.chset]; if (!v) return; s.querySelector('[data-f="bio"]').value = v.bio; s.querySelector('[data-f="title"]').value = v.title; s.querySelector('[data-f="collab"]').checked = v.collab; });
   if (nk != null && $("#setNick")) $("#setNick").value = nk;
+  el.querySelectorAll("[data-rfch] [data-rfcode]").forEach((i) => { const v = rfv[i.closest("[data-rfch]").dataset.rfch]; if (v) i.value = v; });
   el.scrollTop = st;
 }
 // チャンネルの設定は自動で保存（2026-12-15 田岸さん：「保存する」ボタンはなし）。文字は入力を終えたとき、スイッチ・ジャンル・画像は押したとき
@@ -2423,7 +2436,7 @@ const CHSAVE_T = {};
 function chSaveLater(ch, ms = 600) { clearTimeout(CHSAVE_T[ch]); CHSAVE_T[ch] = setTimeout(() => chSave(ch), ms); }
 async function chSave(ch) {
   const s = document.querySelector(`[data-chset="${CSS.escape(ch)}"]`); if (!s) return;
-  const body = { action: "update", channel_id: ch, collab_open: s.querySelector('[data-f="collab"]').checked, collab_genres: GED[ch] || [], x_handle: s.querySelector('[data-f="x"]').value, custom_bio: s.querySelector('[data-f="bio"]').value };
+  const body = { action: "update", channel_id: ch, collab_open: s.querySelector('[data-f="collab"]').checked, collab_genres: GED[ch] || [], custom_bio: s.querySelector('[data-f="bio"]').value };
   const nt = s.querySelector('[data-f="title"]').value.trim(), mm = MINE.find((x) => x.id === ch);
   if (!nt) return toast("表示名を入れてください");
   body.custom_title = nt === mm?.title ? "" : nt;
@@ -3306,9 +3319,28 @@ document.addEventListener("click", async (e) => {
   const r = await giftApi({ action: "equip", channel_id: CLO.cid, ...body }).catch(() => ({}));
   if (r.ok) { CLO = { cid: CLO.cid, ...r }; toast(t.dataset.csave ? "位置を保存しました" : body.slug ? "着けました" : "外しました"); closetRender(); } else { t.disabled = false; toast("できませんでした"); }
 });
+// ---- 本人登録の解除：設定からは外して、使い方ガイドのいちばん下のリンク（?unreg=1）からだけ開く（2026-12-16 田岸さん） ----
+function openUnreg() {
+  if (!SESSION) return toast("ログインしてから、もう一度開いてください");
+  if (!MINE.length) return toast("本人登録しているチャンネルはありません");
+  overlay("unregOv", `<div class="jn"><button class="jx" data-unreg="close" aria-label="閉じる">×</button>
+    <div class="jh"><span class="jk">本人登録の解除</span><b>チャンネルを選んでください</b></div>
+    <p class="note2">解除すると、本人登録のバッジ・ギフト・救援・コラボ申請が使えなくなります。名鑑には、ふつうのチャンネルとして残ります。もう一度使いたいときは、また本人登録できます。</p>
+    ${MINE.map((m) => `<div class="srow2" style="margin-top:10px"><span class="sav">${img(m.custom_icon_url || m.thumbnail_url, byId.get(m.id) || m)}</span><div class="sact"><b>${esc(m.custom_title || m.title)}</b><button class="sbtn gray" data-unreg="go" data-ch="${esc(m.id)}">本人登録を解除する</button></div></div>`).join("")}</div>`);
+}
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("[data-unreg]"); if (!t) return;
+  if (t.dataset.unreg === "close") return closeOv("unregOv");
+  if (!t.dataset.sure) { t.dataset.sure = "1"; t.textContent = "本当に解除する？（もう一度押す）"; return; }
+  t.disabled = true; const ch = t.dataset.ch;
+  await ownerApi({ action: "unregister", channel_id: ch });
+  const c = byId.get(ch); if (c) Object.assign(c, { registered: false, collab_open: false });
+  await refreshMine(); if (!MINE.length) { myRole = "listener"; store.set("myRole", "listener"); }
+  toast("本人登録を解除しました"); closeOv("unregOv"); if (MINE.length) openUnreg(); return renderMy();
+});
 // ---- 収益・払い出し（配信者にだけ見える） ----
 function earnBlock(m) {
-  return `<section class="sbox"><h4>💰 収益・払い出し</h4><small class="note2">ギフトの明細、未払いの残高、払い出しの口座、紹介コードを確認できます。</small><div><button class="sbtn" data-earn="${esc(m.id)}">収益を見る</button></div></section>`;
+  return `<section class="sbox"><h4>💰 収益・払い出し</h4><small class="note2">ギフトの明細、未払いの残高、払い出しの口座を確認できます。</small><div><button class="sbtn" data-earn="${esc(m.id)}">収益を見る</button></div></section>`;
 }
 let EARN = null;
 const yen = (n) => Math.floor(Number(n || 0)).toLocaleString("ja-JP") + "円";
@@ -3341,17 +3373,6 @@ function earnRender() {
     <p class="note2">毎月末に締めて、未払いの残高が${yen(r.min_yen)}以上なら翌月${r.pay_day}日に口座へ振り込みます（振込手数料${yen(r.fee_yen)}は差し引き）。${yen(r.min_yen)}未満は翌月へ繰り越します。</p>
     <section class="sbox"><h4>獲得コイン（日ごと・今月）</h4>${days || `<p class="note2">今月はまだギフトが届いていません</p>`}</section>
     <section class="sbox"><h4>🏦 受け取り口座</h4>${acct}</section>
-    <section class="sbox"><h4>🤝 紹介</h4>
-      ${(() => { const b = rf.bonus; if (!b) return `<p class="note2">紹介リンクからVTuberがVtuber登録すると、紹介した人数として記録されます。</p>`;
-        const inv = b.invites || 0, left = Math.max(0, 10 - inv), cd = b.code_on && b.code_until ? Math.max(0, Math.ceil((Date.parse(b.code_until) - Date.now()) / 864e5)) : 0;
-        return `<div class="er-bonus"><p>ベース <b>約${rf.pct_base}%</b>${b.total_pts > 0 ? ` ＋ 紹介ボーナス <b>+${Math.round(b.total_pts * 100)}%</b>` : ""} ＝ 今月の暫定 <b>約${rf.pct_now}%</b></p>
-          <ul><li>今月成立した紹介：<b>${inv}人</b>（1人で+1%・上限+10%）${b.waiting ? `・初配信待ち ${b.waiting}人` : ""}${left ? `　あと1人で +1%` : "　上限に届きました"}</li>
-          <li>${inv >= 10 ? "🎉 今月10人紹介：+5%" : `今月あと${left}人で、さらに +5%`}（紹介コードの+5%とは重なりません）</li>
-          <li>${b.code_on ? `紹介コードのボーナス +5%：あと${cd}日` : "紹介コードのボーナス：なし"}</li></ul>
-          <p class="note2">ボーナスは合計+15%まで・報酬の目安は100%まで。紹介した人数は毎月1日にリセットされます。紹介ボーナスは、その月の最後に決まった分を、その月に届いたギフト全部に当てます（月の途中の数字は暫定）。紹介した人が、OBSにVVをつないだ状態で初めて配信したら1人と数えます（登録しただけでは数えません）。ベースの約85%（登録者1,000人超え）は、月末時点の人数で翌月から変わります。自分の別チャンネルや同じ受け取り口座は数えません。%は獲得コインの額面に対する割合です。</p></div>`; })()}
-      <div class="er-ref"><span>紹介コード</span><b>${esc(rf.code || "—")}</b>${link ? `<button class="sbtn gray" data-ecopy="${esc(link)}">紹介リンクをコピー</button>` : ""}</div>
-      <p class="note2">これまでに紹介した人数：${rf.referred_total || 0}人</p>
-      ${!rf.referred_by && rf.can_enter ? `<div class="er-in"><b>紹介してくれた人のコード</b><div class="er-inrow"><input id="erCode" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="16" placeholder="例：AB12CD34"><button class="sbtn" data-erclaim>登録する</button></div><p class="note2">${rf.enter_until ? `${new Date(rf.enter_until).getMonth() + 1}月${new Date(rf.enter_until).getDate()}日まで` : "本人登録から30日以内"}に入力できます（1回だけ・あとから変更はできません）。</p></div>` : ""}</section>
     <section class="sbox"><h4>📤 払い出しの履歴</h4>${pays || `<p class="note2">まだありません</p>`}</section>
     <section class="sbox"><h4>🧾 明細</h4><div class="er-head"><span>日時</span><span>ギフト</span><span>金額</span><span>還元率</span><span>取り分</span><span>状態</span></div>${items || `<p class="note2">まだギフトは届いていません</p>`}</section></div>`);
 }
@@ -3374,7 +3395,35 @@ document.addEventListener("click", async (e) => {
     if (!r.ok) return toast({ bad_code: "その紹介コードは見つかりませんでした", own_code: "自分の紹介コードは使えません", too_late: "入力できる期間（本人登録から30日）を過ぎています", already: "すでに紹介コードが登録されています", mutual: "おたがいに紹介しあうことはできません" }[r.error] || "登録できませんでした");
     toast("紹介コードを登録しました"); return openEarn(EARN.channel.id);
   }
-  if (t.dataset.ecopy) { try { await navigator.clipboard.writeText(t.dataset.ecopy); toast("紹介リンクをコピーしました"); } catch { toast(t.dataset.ecopy); } }
+  if (t.dataset.ecopy) { try { await navigator.clipboard.writeText(t.dataset.ecopy); toast("招待リンクをコピーしました"); } catch { toast(t.dataset.ecopy); } }
+});
+// ---- 友だち招待（設定の「収益・払い出し」と「クローゼット」の間・2026-12-16 田岸さん） ----
+//   自分の招待コードを大きく → 今月の招待人数と、それを足した今月の還元率 → こまかい説明は reward.html#invite へ
+const REFD = {};
+function refLoad() {
+  MINE.forEach((m) => earnApi({ action: "earnings", channel_id: m.id }).then((r) => { if (r?.ok) { REFD[m.id] = r; rerenderSettings(); } }).catch(() => {}));
+}
+function refBlock(m) {
+  const r = REFD[m.id], rf = r?.referral || {}, b = rf.bonus;
+  const link = rf.code ? `${rf.link}${rf.code}` : "";
+  const rate = !r ? "…" : "約" + (rf.pct_now != null ? rf.pct_now + "%" : pct(rewardPct(rf.rate_now, r)));
+  const until = rf.enter_until ? `${new Date(rf.enter_until).getMonth() + 1}月${new Date(rf.enter_until).getDate()}日まで` : "本人登録から30日以内";
+  return `<section class="sbox rfb" data-rfch="${esc(m.id)}"><h4>🤝 友だち招待${MINE.length > 1 ? `<small class="note2">（${esc(m.custom_title || m.title)}）</small>` : ""}</h4>
+    <div class="rf-code"><small>あなたの招待コード</small><b>${esc(rf.code || (r ? "—" : "…"))}</b>${link ? `<button class="sbtn" data-ecopy="${esc(link)}">招待リンクをコピー</button>` : ""}</div>
+    <div class="rf-st"><div><small>今月の招待</small><b>${r ? (b?.invites || 0) : "…"}<small>人</small></b></div><div><small>今月の還元率（暫定）</small><b>${rate}</b></div></div>
+    ${r && !rf.referred_by && rf.can_enter ? `<div class="er-in"><b>友だちの招待コードを入れる</b><div class="er-inrow"><input data-rfcode inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="16" placeholder="例：AB12CD34"><button class="sbtn" data-rfclaim="${esc(m.id)}">登録する</button></div><p class="note2">${until}に入力できます（1回だけ）</p></div>` : ""}
+    ${rf.referred_by ? `<p class="note2">${esc(rf.referred_by.title || "友だち")}さんの招待で登録しました</p>` : ""}
+    <a class="lnk2" href="reward.html#invite" data-lp>招待ミッションのくわしい説明・招待コードの使い方 ›</a></section>`;
+}
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("[data-rfclaim]"); if (!t) return;
+  const ch = t.dataset.rfclaim, box = t.closest("[data-rfch]");
+  const code = (box?.querySelector("[data-rfcode]")?.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!code) return toast("招待コードを入れてください");
+  t.disabled = true; const r = await earnApi({ action: "referral_claim", code, channel_id: ch }).catch(() => ({}));
+  t.disabled = false;
+  if (!r.ok) return toast({ bad_code: "その招待コードは見つかりませんでした", own_code: "自分の招待コードは使えません", too_late: "入力できる期間（本人登録から30日）を過ぎています", already: "すでに招待コードが登録されています", mutual: "おたがいに招待しあうことはできません" }[r.error] || "登録できませんでした");
+  toast("招待コードを登録しました"); refLoad();
 });
 function closetBlock(m) {
   if (!DRESS_ON) return `<section class="sbox"><h4>👗 クローゼット<small class="note2">（導入予定）</small></h4><p class="note2">リスナーから着せ替えアイテムを贈ってもらえる機能を準備中です。</p></section>`;
@@ -3683,7 +3732,7 @@ addEventListener("message", (e) => {
 });
 // サイト内のLP・ガイドへのリンクはシートで開く
 document.addEventListener("click", (e) => {
-  const a = e.target.closest('a[href^="for-"],a[href^="guide-"]'); if (!a || e.metaKey || e.ctrlKey) return;
+  const a = e.target.closest('a[href^="for-"],a[href^="guide-"],a[data-lp]'); if (!a || e.metaKey || e.ctrlKey) return;
   e.preventDefault(); openLP(a.getAttribute("href"));
 }, true);
 
@@ -4146,7 +4195,7 @@ function backPane(c) {
     <div class="lbl">名鑑に載ってからの登録者</div><div class="box">${spark(c.id)}</div>
     <div class="lbl">よく配信している時間帯</div><div class="box">${hoursBox(ss)}</div>
     ${c.collab_genres?.length ? `<div class="lbl">得意ジャンル</div><div class="box gnr">${c.collab_genres.map((g, i) => `<em><i>${i + 1}</i>${esc(g)}</em>`).join("")}</div>` : ""}
-    <div class="lbl">自己紹介</div><div class="box desc">${esc((c.description || "自己紹介はまだありません。").slice(0, 600))}</div>`;
+    <div class="lbl">自己紹介</div><div class="box desc">${linkText((c.description || "自己紹介はまだありません。").slice(0, 1000))}</div>`;
   if (backTab === "log") return `<div class="lbl" style="margin-top:0">配信の記録</div><div class="box">
     ${ss.length ? ss.slice(0, 30).map((s) => { const sec = s.actual_end_at ? (Date.parse(s.actual_end_at) - Date.parse(s.actual_start_at)) / 1000 : (now() - Date.parse(s.actual_start_at)) / 1000; return `<div class="srow"><span class="t">${jst(s.actual_start_at, { month: "numeric", day: "numeric" })} ${esc(s.title)}</span><span class="v">${hours(sec)}h${s.peak_viewers ? `・${s.peak_viewers}人` : ""}</span></div>`; }).join("") : `<p style="opacity:.75;margin:0">まだ配信の記録がありません。</p>`}</div>`;
   // 歴代トレカ（応援が集まると本物のトレカに）は準備中（2026-12-02 本人決定）。グレード一覧は出さない
@@ -4188,6 +4237,14 @@ function renderProfile() {
   cardSet(cardAngle, false);
 }
 
+// 自己紹介の中のURLを押せるリンクにする（2026-12-16 田岸さん）。文字は全部エスケープしてから、URLの部分だけ <a> にする
+function linkText(s) {
+  return String(s || "").split(/(https?:\/\/[^\s<>"'（）「」『』【】、。]+)/).map((p, i) => {
+    if (!(i % 2)) return esc(p);
+    const u = p.replace(/[.,!?:;)\]]+$/, ""), tail = p.slice(u.length);
+    return `<a href="${esc(u)}" target="_blank" rel="noopener nofollow ugc">${esc(u)}</a>${esc(tail)}`;
+  }).join("");
+}
 /* ---------- カードのめくり（角度で管理して、逆回転しないようにする） ---------- */
 let cardAngle = 0;
 function cardSet(a, anim = true) {
