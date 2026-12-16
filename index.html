@@ -3660,7 +3660,7 @@ async function renderMsg() {
   if (error || !data?.ok) { el.innerHTML = `<div class="empty"><strong>読み込めませんでした</strong></div>`; return; }
   DM.list = data;
   const fr = data.friends || [], inc = data.incoming || [], out = data.outgoing || [];
-  const row = (w, right, sub) => `<div class="dm-row" ${w._open ? `data-dmopen="${esc(w.uid)}"` : ""}><span class="dm-av">${dmAv(w)}</span><span class="dm-bd"><b>${esc(dmName(w))}${w.channel ? `<span class="tag reg">VTuber</span>` : ""}</b><small>${sub || ""}</small></span>${right || ""}</div>`;
+  const row = (w, right, sub) => `<div class="dm-row" ${w._open ? `data-dmopen="${esc(w.uid)}"` : ""}><span class="dm-av">${dmAv(w)}</span><span class="dm-bd"><b>${esc(dmName(w))}</b><small>${sub || ""}</small></span>${right || ""}</div>`;
   DM.acc = data.accept; DM.blocked = data.blocked || [];
   el.innerHTML = `<div class="seg" style="margin:6px 0 10px"><button data-dmseg="friends" aria-selected="${DM.seg === "friends"}">フレンド</button><button data-dmseg="req" aria-selected="${DM.seg === "req"}">リクエスト${inc.length ? `<i class="segn">${inc.length}</i>` : ""}</button></div>
     ${DM.seg === "friends"
