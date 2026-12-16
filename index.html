@@ -766,6 +766,7 @@ button.me{width:100%;text-align:left;font:inherit;color:inherit}
 .earn .er-sum div{background:var(--chip);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:2px}
 .earn .er-sum small{color:var(--muted);font-size:12px}.earn .er-sum b{font-size:clamp(15px,4.4vw,22px)}
 :is(.earn,.rfb) .er-in{display:flex;flex-direction:column;gap:6px;border-top:1px dashed var(--line);padding-top:10px;margin-top:2px}:is(.earn,.rfb) .er-inrow{display:flex;gap:8px}:is(.earn,.rfb) .er-inrow input{flex:1;min-width:0;font:inherit;font-size:16px;letter-spacing:.1em;text-transform:uppercase;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:inherit}
+.coinb .cb-bal{display:flex;align-items:baseline;gap:6px}.coinb .cb-bal b{font-size:30px;font-variant-numeric:tabular-nums}.coinb .cb-bal small{font-size:13px;color:var(--muted)}.coinb .cb-exp{margin:4px 0 6px;font-size:13px;color:#c2410c}.coinb .note2 a{text-decoration:underline;color:inherit}
 .rfb .rf-code{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border-radius:12px;background:var(--card-navy,#1d2340);color:#fff;text-align:center}
 .rfb .rf-code small{opacity:.8;font-size:12px}.rfb .rf-code b{font-size:30px;letter-spacing:.16em;font-variant-numeric:tabular-nums;color:var(--card-gold,#f3c94b)}
 .rfb .rf-st{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.rfb .rf-st>div{border:1px solid var(--line,#ddd);border-radius:10px;padding:8px;text-align:center}
@@ -2429,7 +2430,7 @@ function settingsHTML() {
   return `<div class="jn"><button class="jx" data-set="close" aria-label="閉じる">×</button>
     <div class="jh"><span class="jk">⚙ 設定</span><b>${vt ? "VTuberの設定" : "リスナーの設定"}</b></div>
     ${setMsg ? `<p class="smsg">${esc(setMsg)}</p>` : ""}
-    ${vt ? chs + addCh + MINE.map(modBlock).join("") + accountSettings() + pushSettings() + msgSettings(true) : accountSettings() + pushSettings() + msgSettings(false) + (MINE.length ? "" : beVt)}
+    ${vt ? chs + addCh + MINE.map(modBlock).join("") + accountSettings() + pushSettings() + coinBox() + msgSettings(true) : accountSettings() + pushSettings() + coinBox() + msgSettings(false) + (MINE.length ? "" : beVt)}
     <div class="sfoot">${isAdmin() ? `<a href="hq.html">📊 HQ 分析</a>` : ""}${vt ? `<a href="guide-vtuber.html">使い方ガイド</a><a href="reward.html">報酬について</a><a href="terms-vtuber.html">配信者向け利用条件</a>` : ""}<a href="privacy.html">プライバシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特商法の表記</a><a href="news.html">お知らせ</a></div>
     <div class="sfoot end"><button data-set="logout">ログアウト</button></div></div>`;
 }
@@ -2438,6 +2439,7 @@ function openSettings(focusCh) {
   GED = {}; ICON_PEND = {}; MINE.forEach((m) => { GED[m.id] = [...(m.collab_genres || [])]; });
   overlay("settings", settingsHTML());
   if (MINE.length) { Promise.all([loadKeys(), loadOverlayStatus(), loadMods()]).then(() => rerenderSettings()); refLoad(); }
+  SET_WAL = null; if (SESSION) giftApi({ action: "wallet" }).then((w) => { if (w?.ok) { SET_WAL = w; rerenderSettings(); } }).catch(() => {});
   if (DM.on && AUTH) AUTH.rpc("dm_list").then(({ data }) => { if (data?.ok) { DM.acc = data.accept; DM.blocked = data.blocked || []; rerenderSettings(); } }).catch(() => {});
   if (focusCh) setTimeout(() => document.querySelector(`#settings [data-chset="${CSS.escape(focusCh)}"]`)?.scrollIntoView({ block: "start" }), 60);
 }
@@ -2670,6 +2672,15 @@ async function pushInit() {
   if (tab === "my") renderMy();
 }
 // 設定画面の「🆘 推しのSOS通知」：オン／オフのスイッチと、小さくテスト送信・ホーム画面に追加の案内（2026-12-14）
+// 所持コイン（設定の「推しのSOS通知」の下・2026-12-16 田岸さん）：いまのVコインと、次に期限が切れる分
+let SET_WAL = null;
+function coinBox() {
+  const w = SET_WAL, n = w?.next_expire, d = n ? new Date(n.at) : null;
+  return `<section class="sbox coinb"><h4>💰 所持コイン</h4>
+    <div class="cb-bal"><b>${w ? coinFmt(w.balance) : "…"}</b><small>Vコイン</small></div>
+    ${d ? `<p class="cb-exp">${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日に <b>${coinFmt(n.amount)}コイン</b> の期限が切れます</p>` : ""}
+    <small class="note2">Vコインの有効期限は、購入した日から6か月です（購入ごとに数えます）。<a href="terms.html#coin-expire" data-lp>利用規約</a></small></section>`;
+}
 function pushSettings() {
   const vt = MINE.length ? "。コラボ申請も届きます" : "";
   const can = pushOK && Notification.permission !== "denied";
