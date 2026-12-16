@@ -81,21 +81,26 @@
 
 <section>
   <h2>VVを入れると、配信画面はこうなります</h2>
-  <p class="lead">OBSに「VV（Vぶいの演出画面）」を1つ追加するだけ。下の動画は、仮のキャラクターで作った見本です。</p>
+  <p class="lead">OBSに「VV（Vぶいの演出画面）」を1つ追加するだけ。下の動画は見本です（配信画面は仮のものです）。</p>
   <div class="demo">
     <h3>💬 わんコメを使っている場合</h3>
     <p>Vぶいから届いたコメントが、いつものコメント欄にYouTubeのコメントとまざって出ます。名前のうしろに「［Vぶい］」、前には連続で見に来てくれた日数（🔥）と、リスナーさんが選んだバッジが付きます。</p>
-    <video src="media/lp/vv-wancome.mp4" poster="media/lp/vv-wancome.jpg" autoplay muted loop playsinline preload="metadata"></video>
+    <video data-src="media/lp/vv-wancome.mp4" poster="media/lp/vv-wancome.jpg" muted loop playsinline preload="none"></video>
   </div>
   <div class="demo">
     <h3>🖥 わんコメを使っていない場合</h3>
     <p>わんコメが無くても大丈夫。VVの画面のすみっこに、Vぶいのコメントがそのまま出ます。</p>
-    <video src="media/lp/vv-nowancome.mp4" poster="media/lp/vv-nowancome.jpg" autoplay muted loop playsinline preload="metadata"></video>
+    <video data-src="media/lp/vv-nowancome.mp4" poster="media/lp/vv-nowancome.jpg" muted loop playsinline preload="none"></video>
   </div>
   <div class="demo">
-    <h3>🎁 ギフトが届いたとき</h3>
-    <p>小さいギフトは右下に「〇〇さんから」と出て、続けて贈られると「×6」のように数が増えます。大きいギフトは画面いっぱいに動画で出ます（動画の最後は、いちばん大きい「ガラスのお城」）。</p>
-    <video src="media/lp/vv-gift.mp4" poster="media/lp/vv-gift.jpg" autoplay muted loop playsinline preload="metadata"></video>
+    <h3>🎁 小さいギフトが届いたとき</h3>
+    <p>右下に「〇〇さんから」と札が出ます。続けて贈られると「×6」のように数が増えていきます。左下のコメント欄にも1行出ます。</p>
+    <video data-src="media/lp/vv-gift-small.mp4" poster="media/lp/vv-gift-small.jpg" muted loop playsinline preload="none"></video>
+  </div>
+  <div class="demo">
+    <h3>🏰 大きいギフトが届いたとき</h3>
+    <p>画面いっぱいに動画で出ます。見本は、いちばん大きい「ガラスのお城」のあとに「鳳凰」が続いたところです。</p>
+    <video data-src="media/lp/vv-gift-big.mp4" poster="media/lp/vv-gift-big.jpg" muted loop playsinline preload="none"></video>
   </div>
 </section>
 
@@ -137,6 +142,12 @@ if(m){e.preventDefault();parent.postMessage({vbui:"join",role:m[1]},location.ori
 if(h==="./"||h.indexOf("./?")===0){e.preventDefault();parent.postMessage({vbui:"close"},location.origin);return}
 if(/^(for-|guide-|privacy|terms)/.test(h)){return}
 },true);})();
+</script>
+<script>
+// 見本の動画：画面に入ったら読み込んで再生、外れたら止める（通信を少なく）
+(() => { const vs = document.querySelectorAll("video[data-src]"); if (!("IntersectionObserver" in window)) { vs.forEach((v) => { v.src = v.dataset.src; v.play().catch(() => {}); }); return; }
+  const io = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target; if (e.isIntersecting) { if (!v.src) v.src = v.dataset.src; v.play().catch(() => {}); } else v.pause(); }), { threshold: 0.3 });
+  vs.forEach((v) => io.observe(v)); })();
 </script>
 </body>
 </html>
