@@ -535,7 +535,7 @@ html.wopen .view{overflow:hidden}
 .slide.vert .dchat{top:auto;height:34%;bottom:156px;left:10px;right:60px;background:transparent}
 .slide.vert .dchat iframe{opacity:.72}
 /* 縦型配信：幅を「auto」だけにすると中身が無いので幅0になり、動画が消えていた（2026-12-14）→ 高さを決めて幅は縦横比から出す */
-.vtag-ref{display:flex;flex-direction:column;gap:4px;margin:0 2px 12px;font-size:12.5px;color:var(--muted)}.vtag-ref input{font-size:16px;padding:8px 10px;border:1px solid var(--line,#ccc);border-radius:8px;letter-spacing:.08em}
+.vtag-ref{display:flex;flex-direction:column;gap:4px;margin:0 2px 12px;font-size:12.5px;color:var(--muted)}.vtag-msg{min-height:0;font-size:12px;color:#d33;line-height:1.5}.vtag-msg:empty{display:none}.vtag-msg.ok{color:#1a8f4c}.vtag-ref input{font-size:16px;padding:8px 10px;border:1px solid var(--line,#ccc);border-radius:8px;letter-spacing:.08em}
 .vtag-lk{display:block;text-align:center;margin-top:10px}.vtag-lk a{text-decoration:underline;color:inherit}.vtag-ck{display:flex;gap:8px;align-items:flex-start;margin:12px 2px;font-size:13px;line-height:1.5;cursor:pointer}.vtag-ck input{width:18px;height:18px;margin-top:2px;flex:none}
 [data-vtag="go"][disabled]{opacity:.45;cursor:not-allowed}
 /* 縦型の動画が画面の6割を使うと、下のコメント欄が見えなくなっていた（2026-12-15）→ コメント欄に約200px残る高さにする */
@@ -2082,18 +2082,35 @@ function agreeBox(next) {
     <div class="jh"><span class="jk">${next === "vtuber" ? "🎙 VTuberで登録" : "🎧 リスナーで登録"}</span></div>
     <label class="vtag-ck"><input type="checkbox" id="vtAgreeCk"> <span>利用規約とプライバシーポリシーに同意する</span></label>
     ${next === "vtuber" ? (() => { const rf = store.get("vbuiRef", null), pre = rf?.code && Date.now() - (rf.at || 0) < 30 * 864e5 ? rf.code : "";
-      return `<label class="vtag-ref"><span>友だちの招待コード（あれば）</span><input id="vtRefCode" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="16" placeholder="例：AB12CD34" value="${esc(pre)}"></label>`; })() : ""}
+      return `<label class="vtag-ref"><span>友だちの招待コード</span><input id="vtRefCode" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="16" placeholder="例：AB12CD34" value="${esc(pre)}"><small id="vtRefMsg" class="vtag-msg" aria-live="polite"></small></label>`; })() : ""}
     <button class="gbtn" data-vtag="go" disabled>登録へ進む</button>
     <small class="js vtag-lk"><a href="terms.html" data-vtag="terms">利用規約</a>・<a href="privacy.html" data-vtag="privacy">プライバシーポリシー</a></small></div>`);
 }
+// 招待コードの確認（2026-12-16 田岸さん）：8けたでなければその場で赤字。8けたなら、本当にあるコードかサーバーに聞く
+const REF_LEN = 8, refNorm = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
+const refExists = (code) => fetch(`${SB_URL}/functions/v1/refcheck`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ code }) })
+  .then((r) => r.json()).then((d) => (d && typeof d.ok === "boolean" && d.error !== "server" ? d.ok : null)).catch(() => null);   // null＝確かめられなかった（そのときは止めない）
+function refMsg(t, ok) { const m = $("#vtRefMsg"); if (!m) return; m.textContent = t || ""; m.classList.toggle("ok", !!ok); }
+// 戻り値：true＝進んでよい／false＝直してもらう
+async function refValidate(final) {
+  const code = refNorm($("#vtRefCode")?.value);
+  if (!code) { refMsg(""); return true; }
+  if (code.length !== REF_LEN) { if (final || code.length > REF_LEN) refMsg(`招待コードは${REF_LEN}けたの英数字です（いま${code.length}けた）`); else refMsg(""); return false; }
+  const ok = await refExists(code);
+  if (refNorm($("#vtRefCode")?.value) !== code) return false;   // 確かめている間に書きかえられた
+  if (ok === false) { refMsg("この招待コードは見つかりませんでした。もう一度確かめてください（招待コードがなければ、空欄のままで登録できます）"); return false; }
+  refMsg(ok ? "✓ 招待コードを確認しました" : "", ok); return true;
+}
+document.addEventListener("input", (e) => { if (e.target.id === "vtRefCode") { clearTimeout(refValidate.t); refValidate.t = setTimeout(() => refValidate(false), 350); } });
 document.addEventListener("change", (e) => { if (e.target.id === "vtAgreeCk") { const b = document.querySelector('[data-vtag="go"]'); if (b) b.disabled = !e.target.checked; } });
-document.addEventListener("click", (e) => {
+document.addEventListener("click", async (e) => {
   const t = e.target.closest("[data-vtag]"); if (!t) return;
   if (t.dataset.vtag === "terms") { e.preventDefault(); return openLP("terms.html"); }
   if (t.dataset.vtag === "privacy") { e.preventDefault(); return openLP("privacy.html"); }   // 閉じるボタンつきの画面で開く
   if (t.dataset.vtag === "close") return closeOv("vtAgree");
   if (t.dataset.vtag === "go" && $("#vtAgreeCk")?.checked) {
-    const rc = ($("#vtRefCode")?.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);   // 招待コード：本人登録が終わったときに自動で結びつける
+    if ($("#vtRefCode")) { clearTimeout(refValidate.t); t.disabled = true; const okRef = await refValidate(true); t.disabled = false; if (!okRef) return $("#vtRefCode").focus(); }
+    const rc = refNorm($("#vtRefCode")?.value);   // 招待コード：本人登録が終わったときに自動で結びつける
     if (rc) store.set("vbuiRef", { code: rc, at: Date.now() });
     store.set("termsAgree", Date.now()); closeOv("vtAgree"); logEvent("terms_agree", null, { role: agreeNext }); return agreeNext === "vtuber" ? vtuberLogin(true) : listenerLogin(true); }
 });
@@ -3421,6 +3438,7 @@ document.addEventListener("click", async (e) => {
   const ch = t.dataset.rfclaim, box = t.closest("[data-rfch]");
   const code = (box?.querySelector("[data-rfcode]")?.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (!code) return toast("招待コードを入れてください");
+  if (code.length !== REF_LEN) return toast(`招待コードは${REF_LEN}けたの英数字です（いま${code.length}けた）`);
   t.disabled = true; const r = await earnApi({ action: "referral_claim", code, channel_id: ch }).catch(() => ({}));
   t.disabled = false;
   if (!r.ok) return toast({ bad_code: "その招待コードは見つかりませんでした", own_code: "自分の招待コードは使えません", too_late: "入力できる期間（本人登録から30日）を過ぎています", already: "すでに招待コードが登録されています", mutual: "おたがいに招待しあうことはできません" }[r.error] || "登録できませんでした");
