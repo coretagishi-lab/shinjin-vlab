@@ -2129,7 +2129,7 @@ function vtuberLogin(agreed) {
 /* 登録の案内シート（リスナー／VTuberを選ぶ → それぞれの説明 → 登録） */
 const JOIN_FEAT = {
   listener: ["推しリストと★最推し（3人まで）", "配信を見るとバッジが集まる", "推しの救援要請をスマホに通知"],
-  vtuber: ["🎁 ギフトが届く・獲得ギフト数の約7割が報酬に（登録者1,000人を超えた翌月から約8.5割）", "本人登録バッジ・配信中の一覧でいちばん上に", "人が少ない時に🆘救援を呼べる（1日1回）", "同期とコラボ申請・同期ランキング"],
+  vtuber: ["🎁 ギフトが届く・獲得ギフト数の7割が報酬に（登録者1,000人を超えた翌月から8.5割）", "本人登録バッジ・配信中の一覧でいちばん上に", "人が少ない時に🆘救援を呼べる（1日1回）", "同期とコラボ申請・同期ランキング"],
 };
 function joinPick(feature, inline) {
   return `<div class="jn jpick">
@@ -3063,8 +3063,8 @@ async function giftApi(body) {
   return r.json();
 }
 const coinFmt = (n) => Number(n || 0).toLocaleString("ja-JP");
-// 報酬の目安：獲得コイン1枚が何円になるか（還元率×1コインの金額×（1−決済手数料））を5%きざみで切り下げ。配信者向けページの「約70%／約85%」と同じ数え方
-const rewardPct = (rate, r) => Math.floor(Number(rate || 0) * Number(r?.coin_yen || 500 / 330) * (1 - Number(r?.card_fee ?? 0.036)) * 20) / 20;
+// 報酬の割合：獲得Vコイン数に対する割合（2026-12-16から、取り分＝獲得コイン数×70%／85%＋招待ボーナス。1コイン＝1円で計算）
+const rewardPct = (rate) => Math.round(Number(rate || 0) * 100) / 100;
 // チャージパックの付与コイン（まとめ買いボーナス込み）と、基準（500円＝330コイン）に比べたボーナス率
 const gCoins = (cat, y) => Number(cat?.pack_coins?.[y]) || Math.floor(y / (cat?.yen_per_coin || 1));
 const gBonus = (cat, y) => { const base = Math.round(y / (cat?.yen_per_coin || 1)), c = gCoins(cat, y); return c > base && base > 0 ? Math.round(((c - base) / base) * 100) : 0; };
@@ -3390,16 +3390,16 @@ function earnRender() {
     : `<p class="ngc">● ${a?.details_submitted ? "Stripeで確認中です" : "まだ受け取り口座が登録されていません"}</p><div><button class="sbtn" data-eacct>${a ? "口座登録の続きをする" : "口座を登録する"}</button></div><small class="note2">口座番号や本人確認の情報は、決済会社Stripeの画面で入力します（Vぶいには保存されません）。</small>`;
   const link = rf.code ? `${r.referral.link}${rf.code}` : "";
   const items = (r.items || []).map((x) => `<div class="er-row"><span class="er-d">${new Date(x.at).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
-    <span class="er-g">${giftIc(x.icon, "eri")} ${esc(x.gift)}${x.qty > 1 ? ` ×${x.qty}` : ""}</span><span class="er-y">${yen(x.yen)}</span><span class="er-r">${pct(x.rate)}</span><b class="er-s">${yen(x.share)}</b><span class="er-p ${x.paid ? "paid" : ""}">${x.paid ? "払い出し済み" : "未払い"}</span></div>`).join("");
+    <span class="er-g">${giftIc(x.icon, "eri")} ${esc(x.gift)}${x.qty > 1 ? ` ×${x.qty}` : ""}</span><span class="er-y">${coinFmt(x.coins)}<small>コイン</small></span><span class="er-r">${pct(x.rate)}</span><b class="er-s">${yen(x.share)}</b><span class="er-p ${x.paid ? "paid" : ""}">${x.paid ? "払い出し済み" : "未払い"}</span></div>`).join("");
   const pays = (r.payouts || []).map((p) => `<div class="er-row"><span class="er-d">${String(p.period_month).slice(0, 7).replace("-", "年")}月分</span><span class="er-g">取り分 ${yen(p.gross)} − 振込手数料 ${yen(p.fee)}</span><b class="er-s">${yen(p.net)}</b><span class="er-p ${p.status === "paid" ? "paid" : ""}">${stTxt[p.status] || p.status}</span></div>`).join("");
   overlay("earn", `<div class="jn earn"><button class="jx" data-ex aria-label="閉じる">×</button>
     <div class="jh"><span class="jk">💰 収益・払い出し</span><b>${esc(r.channel?.title || "")}</b></div>
-    <div class="er-sum"><div><small>今月のコイン</small><b>${coinFmt(r.month_coins || 0)}<small>コイン</small></b></div><div><small>未払いの残高</small><b>${yen(r.unpaid)}</b></div><div><small>${rf.bonus ? "今月の報酬の目安（暫定）" : "報酬の目安"}</small><b>約${rf.pct_now != null ? rf.pct_now + "%" : pct(rewardPct(rf.rate_now, r))}</b></div></div>
+    <div class="er-sum"><div><small>今月のコイン</small><b>${coinFmt(r.month_coins || 0)}<small>コイン</small></b></div><div><small>未払いの残高</small><b>${yen(r.unpaid)}</b></div><div><small>${rf.bonus ? "今月の還元率（暫定）" : "還元率"}</small><b>${rf.pct_now != null ? rf.pct_now + "%" : pct(rewardPct(rf.rate_now))}</b></div></div>
     <p class="note2">毎月末に締めて、未払いの残高が${yen(r.min_yen)}以上なら翌月${r.pay_day}日に口座へ振り込みます（振込手数料${yen(r.fee_yen)}は差し引き）。${yen(r.min_yen)}未満は翌月へ繰り越します。</p>
     <section class="sbox"><h4>獲得コイン（日ごと・今月）</h4>${days || `<p class="note2">今月はまだギフトが届いていません</p>`}</section>
     <section class="sbox"><h4>🏦 受け取り口座</h4>${acct}</section>
     <section class="sbox"><h4>📤 払い出しの履歴</h4>${pays || `<p class="note2">まだありません</p>`}</section>
-    <section class="sbox"><h4>🧾 明細</h4><div class="er-head"><span>日時</span><span>ギフト</span><span>金額</span><span>還元率</span><span>取り分</span><span>状態</span></div>${items || `<p class="note2">まだギフトは届いていません</p>`}</section></div>`);
+    <section class="sbox"><h4>🧾 明細</h4><div class="er-head"><span>日時</span><span>ギフト</span><span>コイン</span><span>還元率</span><span>取り分</span><span>状態</span></div>${items || `<p class="note2">まだギフトは届いていません</p>`}</section></div>`);
 }
 document.addEventListener("click", async (e) => {
   const t = e.target.closest("[data-earn],[data-ex],[data-eacct],[data-ecopy],[data-erclaim]"); if (!t) return;
@@ -3432,10 +3432,10 @@ function refBlock(m) {
   const r = REFD[m.id], rf = r?.referral || {}, b = rf.bonus;
   const link = rf.code ? `${rf.link}${rf.code}` : "";
   // 還元率は、案内している数字（約70%／約85%）＋招待ボーナスで見せる（2026-12-16：計算そのままだと73%になり、案内とずれるため）
-  const basePct = rf.pct_base != null ? Math.floor(rf.pct_base / 5) * 5 : Math.round(rewardPct(rf.rate_now, r) * 100);
+  const basePct = rf.pct_base != null ? Number(rf.pct_base) : Math.round(rewardPct(rf.rate_now) * 100);
   const bonusPct = Math.round(Number(b?.total_pts || 0) * 100);
-  const rate = !r ? "…" : `約${Math.min(100, basePct + bonusPct)}%`;
-  const rateNote = r && bonusPct > 0 ? `<small class="rf-sub">約${basePct}%＋招待ボーナス${bonusPct}%</small>` : "";
+  const rate = !r ? "…" : `${Math.min(100, basePct + bonusPct)}%`;
+  const rateNote = r && bonusPct > 0 ? `<small class="rf-sub">${basePct}%＋招待ボーナス${bonusPct}%</small>` : "";
   const until = rf.enter_until ? `${new Date(rf.enter_until).getMonth() + 1}月${new Date(rf.enter_until).getDate()}日まで` : "本人登録から7日以内";
   return `<section class="sbox rfb" data-rfch="${esc(m.id)}"><h4>🤝 友だち招待${MINE.length > 1 ? `<small class="note2">（${esc(m.custom_title || m.title)}）</small>` : ""}</h4>
     <div class="rf-code"><small>あなたの招待コード</small><b>${esc(rf.code || (r ? "—" : "…"))}</b>${rf.code ? `<div class="rf-btns"><button class="sbtn" data-ecopy="${esc(rf.code)}" data-ckind="code">コードをコピー</button>${link ? `<button class="sbtn" data-ecopy="${esc(link)}" data-ckind="link">招待リンクをコピー</button>` : ""}</div><small class="rf-hint">招待リンクなら、コードは自動で入ります</small>` : ""}</div>

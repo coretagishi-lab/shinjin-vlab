@@ -91,11 +91,8 @@ Deno.serve(async (req) => {
     if (body.action === "earnings") {
       const c = await ownCh(String(body.channel_id || "")); if (!c) return j({ error: "not_owner" }, 403);
       const ps = await cfg("payout_settings");
-      // 報酬の目安を画面で出すため：1コインの金額と決済手数料率（どちらも gift_settings の値をそのまま返す）
-      const gs = await cfg("gift_settings");
-      const coin_yen = gs.yen_num && gs.yen_den ? Number(gs.yen_num) / Number(gs.yen_den) : Number(gs.yen_per_coin || 1);
-      const card_fee = Number(gs.card_fee ?? 0.036);
-      const { data: rows } = await sb.from("gift_sends").select("id,created_at,gift_id,qty,price,yen,creator_rate,creator_share,status,payout_id")
+      // 配信者には「獲得Vコイン数 × 還元率」だけを見せる（コインの円換算や決済手数料は返さない・2026-12-16）
+      const { data: rows } = await sb.from("gift_sends").select("id,created_at,gift_id,qty,price,creator_rate,creator_share,status,payout_id")
         .eq("channel_id", c.id).neq("status", "refunded").order("created_at", { ascending: false }).limit(300);
       const ids = [...new Set((rows || []).map((r) => r.gift_id))];
       const { data: cat } = await sb.from("gift_catalog").select("id,name,icon").in("id", ids.length ? ids : ["-"]);
@@ -118,11 +115,10 @@ Deno.serve(async (req) => {
       const enter_until = reg?.registered_at ? new Date(Date.parse(reg.registered_at) + REF_DAYS * 864e5).toISOString() : null;
       const can_enter = !referred_by && !!enter_until && Date.parse(enter_until) > Date.now();
       return j({ ok: true, channel: { id: c.id, title: c.title }, unpaid, month_coins, daily, min_yen: ps.min_yen ?? 30000, fee_yen: ps.fee_yen ?? 0, pay_day: ps.pay_day ?? 25,
-        coin_yen, card_fee,
         referral: { ...(ref || {}), code: await codeOf(c.id), link: `${SITE}?ref=`, referred_by, can_enter, enter_until },
         account: acct || null, stripe: !!STRIPE_KEY, payouts: payouts || [],
         items: (rows || []).map((r) => ({ at: r.created_at, gift: r.gift_id.startsWith("dress:") ? "着せ替え" : nm.get(r.gift_id)?.name || r.gift_id, icon: nm.get(r.gift_id)?.icon || "🎁",
-          qty: r.qty, coins: r.price, yen: Number(r.yen), rate: Number(r.creator_rate), share: Number(r.creator_share), paid: !!r.payout_id })) });
+          qty: r.qty, coins: r.price, rate: Number(r.creator_rate), share: Number(r.creator_share), paid: !!r.payout_id })) });
     }
 
     // ---- 口座登録・変更：StripeのページへのURLを作る ----
