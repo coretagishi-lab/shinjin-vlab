@@ -3428,7 +3428,17 @@ document.addEventListener("click", async (e) => {
   if ("eacct" in t.dataset) {
     t.disabled = true; const r = await earnApi({ action: "connect_onboard", channel_id: EARN?.channel?.id }).catch(() => ({}));
     // 口座登録は別の画面（新しいタブ）で開く。Vぶいに戻ってきたら状態を取り直す
-    if (r.url) { const w = window.open(r.url, "_blank"); if (!w) location.href = r.url; else { try { w.opener = null; } catch {} t.disabled = false; const ch = EARN?.channel?.id; addEventListener("focus", () => { if (ch && document.getElementById("earn")?.hidden === false) openEarn(ch, true); }, { once: true }); } } else { toast(r.error === "stripe_not_ready" ? "口座の登録はただいま準備中です" : "口座登録のページを開けませんでした"); t.disabled = false; }
+    if (r.url) {
+      // 口座登録は外のブラウザ（iPhoneのホーム画面アプリならSafari）で開く。戻ってきたら状態を取り直す（2026-12-16 田岸さん）
+      const ch = EARN?.channel?.id; t.disabled = false;
+      const back = () => { if (ch && document.getElementById("earn")?.hidden === false) openEarn(ch, true); };
+      if (isIOSApp) {
+        let left = false; const onHide = () => { if (document.visibilityState === "hidden") left = true; else if (left) { document.removeEventListener("visibilitychange", onHide); back(); } };
+        document.addEventListener("visibilitychange", onHide);
+        setTimeout(() => { if (!left && document.visibilityState === "visible") { document.removeEventListener("visibilitychange", onHide); window.open(r.url, "_blank"); addEventListener("focus", back, { once: true }); } }, 1200);
+        location.href = "x-safari-" + r.url;   // iOS 17以降：Safariで開く（開けないときは1.2秒後にふつうに開く）
+      } else { const w = window.open(r.url, "_blank"); if (!w) location.href = r.url; else { try { w.opener = null; } catch {} addEventListener("focus", back, { once: true }); } }
+    } else { toast(r.error === "stripe_not_ready" ? "口座の登録はただいま準備中です" : "口座登録のページを開けませんでした"); t.disabled = false; }
     return;
   }
   // 紹介してくれた人のコードを手で入れる（本人登録から7日以内・1回だけ）

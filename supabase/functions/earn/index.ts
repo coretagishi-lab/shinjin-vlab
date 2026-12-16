@@ -130,16 +130,17 @@ Deno.serve(async (req) => {
         const base = { type: "express", country: "JP", ...(user.email ? { email: user.email } : {}),
           "capabilities[transfers][requested]": "true", "settings[payouts][schedule][interval]": "manual",   // 振込はVぶいが毎月25日着で行う
           "metadata[channel_id]": c.id, "metadata[user_id]": user.id };
-        // 先入れ付きで作る。Stripeに断られたら、先入れなしで作り直す（登録できなくなるのを防ぐ）
-        const a = await stripe("accounts", { ...base, ...prefill(c.id) }, { idem: `acct2-${c.id}` })
-          .catch((e) => { console.log("prefill create", String(e)); return stripe("accounts", base, { idem: `acct3-${c.id}` }); });
+        // 先入れ付きで作る。Stripeに断られたら、先入れなしで作り直す（登録できなくなるのを防ぐ）。同じ人の二重作成を防ぐキーに user.id を入れる（テストで作り直したときに古い口座が返ってこないように）
+        const a = await stripe("accounts", { ...base, ...prefill(c.id) }, { idem: `acct4-${c.id}-${user.id}` })
+          .catch((e) => { console.log("prefill create", String(e)); return stripe("accounts", base, { idem: `acct5-${c.id}-${user.id}` }); });
         await sb.from("connect_accounts").insert({ channel_id: c.id, owner_user_id: user.id, stripe_account_id: a.id });
         acct = { stripe_account_id: a.id, details_submitted: false };
       } else if (!acct.details_submitted) {
         // 登録の途中の人にも、あとから先入れ（入っていない項目だけStripeが聞く）
         try { await stripe(`accounts/${acct.stripe_account_id}`, prefill(c.id)); } catch (e) { console.log("prefill", String(e)); }
       }
-      const lk = { account: acct.stripe_account_id, type: "account_onboarding", refresh_url: `${SITE}?payout=refresh`, return_url: `${SITE}?payout=done` };
+      // 口座登録はSafariなど外のブラウザで開くので、戻り先は「アプリに戻ってください」の案内ページ（2026-12-16）
+      const lk = { account: acct.stripe_account_id, type: "account_onboarding", refresh_url: `${SITE}payout-done.html?s=refresh`, return_url: `${SITE}payout-done.html?s=done` };
       const link = await stripe("account_links", { ...lk, "collection_options[fields]": "currently_due" }).catch(() => stripe("account_links", lk));
       return j({ ok: true, url: link.url });
     }

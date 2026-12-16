@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>口座の登録 | Vぶい</title>
+<style>
+:root{--bg:#fff7fb;--ink:#1d1b2e;--muted:#6b6880;--navy:#2b2342;--pink:#ff5fa8;--surface:#fff;--line:#eadff0}
+@media (prefers-color-scheme:dark){:root{--bg:#141220;--ink:#f3f1fa;--muted:#b4b0c8;--surface:#1f1c2e;--line:#332e48}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;line-height:1.7;min-height:100vh;display:grid;place-items:center;padding:24px 16px}
+.box{max-width:420px;width:100%;background:var(--surface);border:1.5px solid var(--line);border-radius:20px;padding:28px 22px;text-align:center}
+.ic{font-size:48px;line-height:1}
+h1{font-size:20px;margin:12px 0 8px}
+p{margin:0 0 10px;color:var(--muted);font-size:14.5px}
+.btn{display:inline-block;margin-top:10px;background:var(--navy);color:#fff;text-decoration:none;font-weight:700;border-radius:14px;padding:13px 22px;box-shadow:0 5px 0 var(--pink)}
+</style>
+</head>
+<body>
+<!-- Stripeの口座登録（外のブラウザで開く）から戻ってくるページ（2026-12-16） -->
+<main class="box">
+  <div class="ic" id="ic">✅</div>
+  <h1 id="h">口座の登録画面を閉じました</h1>
+  <p id="t1">Vぶいのアプリ（または前の画面）に戻ってください。登録の状況は自動で更新されます。</p>
+  <p id="t2">このページは閉じてかまいません。</p>
+  <a class="btn" href="./?payout=done">Vぶいを開く</a>
+</main>
+<script>
+if (new URLSearchParams(location.search).get("s") === "refresh") {
+  document.getElementById("ic").textContent = "⏳";
+  document.getElementById("h").textContent = "登録画面の有効期限が切れました";
+  document.getElementById("t1").textContent = "Vぶいに戻って、設定の「収益を見る」から、もう一度「口座登録の続きをする」を押してください。";
+}
+</script>
+</body>
+</html>
