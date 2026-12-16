@@ -41,8 +41,8 @@
     <p>リスナーさんから届くギフトは、コメントに色がつくだけのスパチャとは違います。<b>豪華なエフェクト</b>が配信画面いっぱいに広がって、あなたの配信をいっしょに盛り上げてくれます。</p>
   </div>
   <div class="rate">
-    <div><span>登録者1,000人まで</span><b>獲得ギフト数の約70%を還元</b><small>ミッション（紹介ボーナス）クリアで最大85%</small></div>
-    <div><span>登録者1,000人から</span><b>獲得ギフト数の約85%を還元</b><small>ミッション（紹介ボーナス）クリアで最大100%</small></div>
+    <div><span>登録者1,000人まで</span><b>獲得ギフト数の約70%を還元</b><small>友だち招待ミッションで <b class="nb">最大85%</b></small></div>
+    <div><span>登録者1,000人から</span><b>獲得ギフト数の約85%を還元</b><small>友だち招待ミッションで <b class="nb">最大100%</b></small></div>
     <div class="max100"><span>登録者1,000人超え＋ミッションクリアで</span><b>最大100%</b><small>獲得ギフト数の100%が、そのまま報酬に</small></div>
     <p>例：獲得ギフト数100万で、還元85%なら <b>約85万円</b><br><small>※％は、獲得ギフト数（贈られたギフトのVコインの数）に対する割合です。</small></p>
   </div>
@@ -159,5 +159,6 @@ if(/^(for-|guide-|privacy|terms)/.test(h)){return}
   const io = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target; if (e.isIntersecting) { if (!v.src) v.src = v.dataset.src; v.play().catch(() => {}); } else v.pause(); }), { threshold: 0.3 });
   vs.forEach((v) => io.observe(v)); })();
 </script>
+<script src="js/budoux-ja.min.js"></script><script src="js/jp-wrap.js"></script>
 </body>
 </html>
