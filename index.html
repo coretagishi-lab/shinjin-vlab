@@ -2675,11 +2675,11 @@ async function pushInit() {
 // 所持コイン（設定の「推しのSOS通知」の下・2026-12-16 田岸さん）：いまのVコインと、次に期限が切れる分
 let SET_WAL = null;
 function coinBox() {
-  const w = SET_WAL, n = w?.next_expire, d = n ? new Date(n.at) : null;
+  const w = SET_WAL, n = w?.next_expire, d = n && Date.parse(n.at) - Date.now() <= 7 * 864e5 ? new Date(n.at) : null;   // 期限切れの1週間前から出す
   return `<section class="sbox coinb"><h4>💰 所持コイン</h4>
     <div class="cb-bal"><b>${w ? coinFmt(w.balance) : "…"}</b><small>Vコイン</small></div>
     ${d ? `<p class="cb-exp">${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日に <b>${coinFmt(n.amount)}コイン</b> の期限が切れます</p>` : ""}
-    <small class="note2">Vコインの有効期限は、購入した日から6か月です（購入ごとに数えます）。<a href="terms.html#coin-expire" data-lp>利用規約</a></small></section>`;
+    <small class="note2">Vコインの有効期限は、購入した日から6か月です（購入ごとに数え、古いものから使います）。</small></section>`;
 }
 function pushSettings() {
   const vt = MINE.length ? "。コラボ申請も届きます" : "";
