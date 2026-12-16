@@ -3717,6 +3717,7 @@ function dmOpen(uid) {
   DM.peer = uid; DM.after = 0;
   overlay("dmThread", `<div class="dm-th"><div class="dm-top"><button class="iconbtn" data-dmclose aria-label="戻る">‹</button><b id="dmPeer">…</b><button class="iconbtn" data-dmmenu aria-label="メニュー">⋯</button></div>
     <div class="dm-msgs" id="dmMsgs"></div><div class="dm-ok" id="dmOkBar" hidden><span>返信しなくても、承認するとフレンドになります</span><button class="cb-btn" data-dmok-th>承認する</button></div><form class="dm-in" id="dmForm"><textarea id="dmText" rows="1" maxlength="1000" placeholder="メッセージ"></textarea><button type="submit">送信</button></form></div>`);
+  setupPTR($("#dmMsgs"), () => dmLoad(false));   // やりとりの画面も、いちばん上で下に引っぱると新しいメッセージを読み込む
   dmLoad(true); clearInterval(DM.t); DM.t = setInterval(() => { if (!$("#dmThread") || $("#dmThread").hidden) return clearInterval(DM.t); if (!document.hidden) dmLoad(false); }, 4000);
 }
 // スマホで返信を打つとき、キーボードで画面が押し上げられてメッセージが見えなくなるのを防ぐ（2026-12-16）
@@ -3734,7 +3735,7 @@ document.addEventListener("focusin", (e) => { if (e.target.id === "dmText") setT
 document.addEventListener("focusout", (e) => { if (e.target.id === "dmText") setTimeout(dmFit, 350); });
 async function dmLoad(first) {
   const { data } = await AUTH.rpc("dm_thread", { p_peer: DM.peer, p_after: DM.after });
-  if (!data?.ok) { if (first) $("#dmMsgs").innerHTML = `<p class="note2">読み込めませんでした</p>`; return; }
+  if (!data?.ok) { if (first) $("#dmMsgs")?.insertAdjacentHTML("beforeend", `<p class="note2">読み込めませんでした</p>`); return; }
   if (first) { $("#dmPeer").textContent = dmName(data.peer);
     const f = $("#dmForm"), st = data.state; DM.state = st; $("#dmOkBar").hidden = st !== "received";
     f.querySelector("textarea").disabled = st === "sent"; f.querySelector("textarea").placeholder = st === "sent" ? "相手の返信を待っています（返信が来るまで送れません）" : st === "received" ? "返信すると、やりとりが始まります" : "メッセージ"; f.querySelector("button").disabled = st === "sent"; }
@@ -3743,7 +3744,7 @@ async function dmLoad(first) {
   (data.items || []).forEach((m) => { if (box.querySelector(`[data-mid="${m.id}"]`)) return; DM.after = Math.max(DM.after, m.id);
     box.insertAdjacentHTML("beforeend", `<div class="dm-m${m.mine ? " mine" : ""}" data-mid="${m.id}"><p>${esc(m.body)}</p><small>${hm(m.at)}</small></div>`); });
   if (!first && DM.state !== "friend") { const st = data.state; if (st && st !== DM.state) { DM.state = st; $("#dmOkBar").hidden = st !== "received"; const ta = $("#dmText"); if (ta) { ta.disabled = st === "sent"; ta.placeholder = "メッセージ"; $("#dmForm button").disabled = st === "sent"; } } }
-  if (first && !(data.items || []).length) box.innerHTML = `<p class="note2" style="text-align:center">まだメッセージはありません。最初のひとことを送ってみましょう</p>`;
+  if (first && !(data.items || []).length) box.insertAdjacentHTML("beforeend", `<p class="note2" style="text-align:center">まだメッセージはありません。最初のひとことを送ってみましょう</p>`);   // 引っぱって更新の部品を消さないように
   if (first || near) box.scrollTop = box.scrollHeight;
   if ((data.items || []).length) dmPoll();
 }
@@ -4522,7 +4523,7 @@ addEventListener("popstate", () => {
 function setupPTR(view, refresh) {
   if (!view || view.querySelector(".ptr")) return;
   const ptr = document.createElement("div"); ptr.className = "ptr"; ptr.innerHTML = `<div class="ptrw"><i></i><span>引っぱって更新</span></div>`;
-  (view.querySelector(":scope > .top") || view.firstElementChild).after(ptr);
+  const top = view.querySelector(":scope > .top"); if (top) top.after(ptr); else view.prepend(ptr);   // 上のヘッダーがない画面（メッセージのやりとり）はいちばん上に
   const lab = ptr.querySelector("span"), ic = ptr.querySelector("i");
   let y0 = null, x0 = 0, busy = false, on = false;
   // 引っぱって更新で上の余白が伸び縮みする間も、再生中の動画をカードの位置に付いていかせる（2026-12-08 動画がずれて下のタイトルを隠していた）
@@ -4575,6 +4576,7 @@ async function ptrRefresh() {
 
 load().then(() => {
   setupPTR($("#v-home"), ptrRefresh); setupPTR($("#v-dir"), ptrRefresh);
+  setupPTR($("#v-msg"), async () => { await renderMsg(); dmPoll(); });   // メッセージの一覧も引っぱって更新（2026-12-16 田岸さん）
   const qs0 = new URLSearchParams(location.search), qt = qs0.get("tab") || (qs0.get("go") ? "my" : null); const saved = qt || store.get("tabOnce", null) || "home"; store.set("tabOnce", null);   // ふだんは必ずホームから。ログインから戻ったときだけマイ
   if (saved === "sched") dirSeg = "sched";   // 予定は名鑑の中に引っ越した
   setTab(["home", "discover", "dir", "msg", "my"].includes(saved) ? saved : saved === "sched" ? "dir" : "home");
