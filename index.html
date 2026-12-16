@@ -202,8 +202,10 @@ html.wopen .view{overflow:hidden}
 /* Vぶいのコメント欄（OBSとつながっている配信では、開いたときはこちら。さかのぼって読める）2026-12-14 */
 .w-chat .w-vv{position:absolute;inset:0;overflow:auto;background:#14121c;color:#fff;padding:10px 12px 14px;display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain}
 .w-vv .vr{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5}
-.w-vv .vr img,.w-vv .vr .av0{flex:none;width:28px;height:28px;border-radius:50%;object-fit:cover;background:#ff5fa8;display:grid;place-items:center;font-size:12px;font-weight:900;color:#fff}
-.w-vv .vr b{display:block;color:#ffb3d6;font-size:12px;font-weight:700}
+.w-vv .vr>img,.w-vv .vr>.av0{flex:none;width:28px;height:28px;border-radius:50%;object-fit:cover;background:#ff5fa8;display:grid;place-items:center;font-size:12px;font-weight:900;color:#fff}
+.w-vv .vr>div{min-width:0;flex:1}
+.w-vv .vr b{display:block;color:#ffb3d6;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.w-vv .vr b .nbdg{width:15px;height:15px;vertical-align:-3px}
 .w-vv .vr.g .tx{color:#ffd25e;font-weight:700}
 .w-vv .vr.r .tx{color:#8be3ff;font-weight:700}
 .w-vv .vr .gx{font-style:normal;font-weight:900;color:#ffd25e;margin-left:6px}
@@ -306,8 +308,9 @@ html.wopen .view{overflow:hidden}
 /* Vぶいのコメント：YouTubeのチャットの上に重ねて流す */
 .w-vbf{position:absolute;left:8px;right:8px;bottom:8px;z-index:2;display:flex;flex-direction:column;gap:4px;pointer-events:none}
 .w-vbf .vf{display:flex;gap:6px;align-items:flex-start;background:rgba(29,24,48,.92);color:#fff;border:1.5px solid #ff7ab8;border-radius:12px;padding:5px 9px;font-size:13px;line-height:1.45;animation:gwfade .25s ease both;box-shadow:0 2px 8px rgba(0,0,0,.25)}
-.w-vbf .vf img,.w-vbf .vf .av0{flex:none;width:22px;height:22px;border-radius:50%;object-fit:cover;background:#ff5fa8;display:grid;place-items:center;font-size:11px;font-weight:900}
-.w-vbf .vf b{color:#ffb3d6;margin-right:6px;font-size:12px}
+.w-vbf .vf>img,.w-vbf .vf>.av0{flex:none;width:22px;height:22px;border-radius:50%;object-fit:cover;background:#ff5fa8;display:grid;place-items:center;font-size:11px;font-weight:900}
+.w-vbf .vf b{color:#ffb3d6;margin-right:6px;font-size:12px;white-space:nowrap;display:inline-block;max-width:60%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.w-vbf .vf b .nbdg{width:14px;height:14px;vertical-align:-3px}
 .w-vbf .vf i{font-style:normal;font-size:9.5px;background:#ff5fa8;color:#fff;border-radius:4px;padding:0 4px;margin-right:5px;vertical-align:1px}
 .w-vbf .vf.out{opacity:0;transition:opacity .5s}
 .w-vbf .vf .gx{font-style:normal;font-weight:900;color:#ffd25e;margin-left:6px}
