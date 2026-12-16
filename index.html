@@ -27,6 +27,8 @@
 .er-bonus{background:var(--chip);border-radius:12px;padding:10px 12px;margin:6px 0;font-size:13px}.er-bonus p{margin:0 0 6px}.er-bonus ul{margin:0 0 6px;padding-left:18px;line-height:1.7}
 .bs-mon{margin:14px 0 6px;font-size:15px;font-weight:800;font-family:var(--f-num)}
 .bs-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+@media (min-width:900px){.bs-grid{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media (min-width:1300px){.bs-grid{grid-template-columns:repeat(10,minmax(0,1fr))}}
 .bs{position:relative;aspect-ratio:1;border:0;background:none;padding:0;cursor:pointer}
 .bs:not(.on){filter:grayscale(1);opacity:.35}
 .bs-img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.15))}
@@ -124,7 +126,12 @@ a{color:inherit;text-decoration:none}
 .chip b{font-family:var(--f-num);margin-left:4px}
 
 /* home feed (YouTube-like) */
-.feed{display:flex;flex-direction:column;gap:18px}
+.feed{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
+.feed>.empty,.feed>.boot{grid-column:1/-1}
+/* ホームはPCで最大4列（2026-12-16 田岸さん） */
+@media (min-width:760px){.feed{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1100px){.feed{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1450px){.feed{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .vid{display:block;position:relative}
 .vid.vv .thumb{box-shadow:0 0 0 3px #ff5fa8;border-radius:12px}
 .vid.sos-on .thumb{box-shadow:0 0 0 4px #ff2d4a,0 0 18px rgba(255,45,74,.7);animation:sosb 1.2s ease-in-out infinite}
@@ -223,13 +230,14 @@ html.wopen .view{overflow:hidden}
 .pn-a2{font-size:12.5px;color:var(--muted);margin-top:6px}.pn-a2 summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.pn-a2 ol{margin:6px 0 0;padding-left:20px;line-height:1.7}
 .wsh{display:flex;flex-direction:column;gap:10px;margin-top:6px}.wsh-b{border:0;border-radius:14px;padding:14px;font:inherit;font-weight:700;font-size:15px;cursor:pointer}.wsh-b.x{background:#000;color:#fff}.wsh-b.line{background:#06C755;color:#fff}.wsh-b.cp{background:var(--chip);color:var(--ink)}
 .dm-acc{margin:8px 0 0}.dm-bl{margin-top:10px;font-size:13px}.dm-bl .dm-row{padding:8px 0}
-#dmThread .ovp{height:calc(100% - env(safe-area-inset-top,0px) - 12px);display:flex;flex-direction:column;padding:0}
+#dmThread.kb .ovp{height:100%;border-radius:0}
+#dmThread .ovp{height:calc(100% - env(safe-area-inset-top,0px) - 56px);max-height:none;display:flex;flex-direction:column;padding:0}
 .dm-th{display:flex;flex-direction:column;height:100%}
 .dm-top{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}.dm-top b{flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dm-msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
 .dm-m{max-width:78%;align-self:flex-start}.dm-m p{margin:0;background:var(--chip);border-radius:16px 16px 16px 4px;padding:8px 12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px;line-height:1.5}
-.dm-m.me{align-self:flex-end}.dm-m.me p{background:var(--accent);color:#fff;border-radius:16px 16px 4px 16px}
-.dm-m small{display:block;font-size:10.5px;color:var(--muted);margin:2px 6px}.dm-m.me small{text-align:right}
+.dm-m.mine{align-self:flex-end}.dm-m.mine p{background:var(--accent);color:#fff;border-radius:16px 16px 4px 16px}
+.dm-m small{display:block;font-size:10.5px;color:var(--muted);margin:2px 6px}.dm-m.mine small{text-align:right}
 .dm-rp{border:0;background:none;color:var(--muted);font-size:10.5px;text-decoration:underline;cursor:pointer;padding:0 0 0 6px}
 .dm-ok{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);background:var(--chip);font-size:12.5px}.dm-ok span{flex:1;color:var(--muted)}
 .dm-in{display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
@@ -589,6 +597,10 @@ html.wopen .view{overflow:hidden}
 .cb-btn[aria-disabled="true"]{background:var(--chip);color:var(--muted);pointer-events:none}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media (min-width:640px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* PCで大きくなりすぎないように：名鑑・推しリストは最大6列（2026-12-16 田岸さん） */
+@media (min-width:900px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:1200px){.grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media (min-width:1500px){.grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .mini{display:block;border-radius:12px;padding:6px;background:linear-gradient(145deg,#cfd3dc,#8f96a6 40%,#e6e9ef 60%,#9aa1b0);color:var(--card-navy)}
 .mini .in{background:var(--card-navy);border-radius:8px;overflow:hidden;color:#fff}
 .mini .art{aspect-ratio:1;position:relative;background:#3a3156;max-width:100%}
@@ -1905,10 +1917,10 @@ function renderDir() {
     gift: (a, b) => (GIFTM?.get(b.id) || 0) - (GIFTM?.get(a.id) || 0),
     live: (a, b) => (liveOf(b.id) ? 1 : 0) - (liveOf(a.id) ? 1 : 0),
   }[sortMode];
-  if (sortMode === "live") list = list.filter((c) => liveOf(c.id)); // 「配信中」は配信中のライバーだけ
+  if (sortMode === "live" && !q) list = list.filter((c) => liveOf(c.id)); // 「配信中」は配信中のライバーだけ（名前で探すときは全体から・2026-12-16）
   if (sortMode === "gift") { if (!GIFTM || Date.now() - giftmAt >= 60000) { loadGiftMonth().then(() => { if (sortMode === "gift") renderDir(); }); if (!GIFTM) { $("#dirCount").textContent = ""; $("#dirGrid").innerHTML = `<div class="empty" style="grid-column:1/-1">読み込み中…</div>`; return; } } list = list.filter((c) => GIFTM.get(c.id) > 0); }
   list = [...list].sort(by);
-  $("#dirCount").textContent = sortMode === "live" ? `いま配信中 ${list.length}人 / 全${CH.length}人` : `${list.length}人 / 全${CH.length}人`;
+  $("#dirCount").textContent = sortMode === "live" && !q ? `いま配信中 ${list.length}人 / 全${CH.length}人` : `${list.length}人 / 全${CH.length}人`;
   // 名鑑は1,000人を超えるので、最初は60人だけ描いて、下までスクロールしたら続きを足す（2026-12-08 開いた直後のカクつき対策）
   dirList = list; dirShown = 0; dirIO?.disconnect();
   if (list.length) { $("#dirGrid").innerHTML = ""; dirMore(); return; }
@@ -3554,7 +3566,7 @@ document.addEventListener("click", (e) => {
    ・コラボ：名鑑の「🤝 コラボ」でログインなしでも見られる。合いそうな順（規模・時間帯・最近の配信）。
      「今夜OK」「今週OK」の期限つき募集は上に出る。視聴画面とカードに「🤝 コラボ申請」。運営は公式Xで紹介できる
    ・メッセージ：電気通信事業の届出が受理されるまでは運営だけ（サーバーの dm_enabled で切り替え）。
-     既読は付けない。ブロック・通報あり。受け取る相手を「全員／VTuberだけ／受け取らない」から選べる
+     既読は付けない。ブロックあり（通報は2026-12-16になくした）。受け取る相手を「全員／VTuberだけ／受け取らない」から選べる
    ========================================================================== */
 let CMETA = null, cmetaAt = 0;
 async function collabMeta() {
@@ -3707,6 +3719,19 @@ function dmOpen(uid) {
     <div class="dm-msgs" id="dmMsgs"></div><div class="dm-ok" id="dmOkBar" hidden><span>返信しなくても、承認するとフレンドになります</span><button class="cb-btn" data-dmok-th>承認する</button></div><form class="dm-in" id="dmForm"><textarea id="dmText" rows="1" maxlength="1000" placeholder="メッセージ"></textarea><button type="submit">送信</button></form></div>`);
   dmLoad(true); clearInterval(DM.t); DM.t = setInterval(() => { if (!$("#dmThread") || $("#dmThread").hidden) return clearInterval(DM.t); if (!document.hidden) dmLoad(false); }, 4000);
 }
+// スマホで返信を打つとき、キーボードで画面が押し上げられてメッセージが見えなくなるのを防ぐ（2026-12-16）
+//   メッセージの画面を「キーボードを除いた見えている範囲」にぴったり合わせ、いちばん下（最新）を見せる
+function dmFit() {
+  const el = document.getElementById("dmThread"), vv = window.visualViewport; if (!el || !vv) return;
+  if (el.hidden || !el.classList.contains("on")) { el.style.top = el.style.height = el.style.bottom = ""; return; }
+  const kb = window.innerHeight - vv.height > 80;   // キーボードが出ている
+  if (kb) { el.style.top = vv.offsetTop + "px"; el.style.height = vv.height + "px"; el.style.bottom = "auto"; } else { el.style.top = el.style.height = el.style.bottom = ""; }
+  el.classList.toggle("kb", kb);
+  const box = $("#dmMsgs"); if (box && kb) box.scrollTop = box.scrollHeight;
+}
+if (window.visualViewport) { visualViewport.addEventListener("resize", dmFit); visualViewport.addEventListener("scroll", dmFit); }
+document.addEventListener("focusin", (e) => { if (e.target.id === "dmText") setTimeout(dmFit, 350); });
+document.addEventListener("focusout", (e) => { if (e.target.id === "dmText") setTimeout(dmFit, 350); });
 async function dmLoad(first) {
   const { data } = await AUTH.rpc("dm_thread", { p_peer: DM.peer, p_after: DM.after });
   if (!data?.ok) { if (first) $("#dmMsgs").innerHTML = `<p class="note2">読み込めませんでした</p>`; return; }
@@ -3716,7 +3741,7 @@ async function dmLoad(first) {
   const box = $("#dmMsgs"); if (!box) return;
   const near = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   (data.items || []).forEach((m) => { if (box.querySelector(`[data-mid="${m.id}"]`)) return; DM.after = Math.max(DM.after, m.id);
-    box.insertAdjacentHTML("beforeend", `<div class="dm-m${m.mine ? " me" : ""}" data-mid="${m.id}"><p>${esc(m.body)}</p><small>${hm(m.at)}${m.mine ? "" : ` <button class="dm-rp" data-dmreport="${m.id}">通報</button>`}</small></div>`); });
+    box.insertAdjacentHTML("beforeend", `<div class="dm-m${m.mine ? " mine" : ""}" data-mid="${m.id}"><p>${esc(m.body)}</p><small>${hm(m.at)}</small></div>`); });
   if (!first && DM.state !== "friend") { const st = data.state; if (st && st !== DM.state) { DM.state = st; $("#dmOkBar").hidden = st !== "received"; const ta = $("#dmText"); if (ta) { ta.disabled = st === "sent"; ta.placeholder = "メッセージ"; $("#dmForm button").disabled = st === "sent"; } } }
   if (first && !(data.items || []).length) box.innerHTML = `<p class="note2" style="text-align:center">まだメッセージはありません。最初のひとことを送ってみましょう</p>`;
   if (first || near) box.scrollTop = box.scrollHeight;
