@@ -1065,6 +1065,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   window.VBUI_PEEK = () => peekPlay();
   window.VBUI_PEEK_STATE = () => ({ count: peekLog.length, quietMs: Date.now() - peekLast, needMs: peekNeed, on: !!S.peek });
   window.VBUI_CAT = (arr) => (arr || []).forEach((g) => (CAT[g.id] = g)); // お試し用：ギフトの一覧を外から渡す
+  window.VBUI_COMMENT = (c) => showComment(c);   // 説明用の動画づくり・お試し用：この画面にコメントを1件出す
   window.VBUI_GIFT = (gid, nick, combo, res) => giftIn({ body: `gift:${gid}:${combo || 1}:1${res ? ":" + res : ""}`, nickname: nick || "テスト" }); // 確認用
 
   // ---- 届いたものを、届いた順に1つずつ処理する（同じものが2回届いても1回だけ） ----
