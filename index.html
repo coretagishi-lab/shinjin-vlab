@@ -707,6 +707,7 @@ html.wopen .view{overflow:hidden}
 .lpgrab{flex:none;height:30px;position:relative;touch-action:none;display:grid;place-items:center;background:var(--surface)}
 .lpgrab i{width:42px;height:5px;border-radius:3px;background:var(--line)}
 .lpgrab .lpx{position:absolute;right:10px;top:2px;width:28px;height:26px;font-size:20px;color:var(--muted)}
+.lpb{position:absolute;left:10px;top:2px;height:26px;padding:0 8px;border:0;background:none;font:inherit;font-size:14px;font-weight:700;color:var(--ink);cursor:pointer}
 .lpsh iframe{flex:1 1 0;min-height:0;height:100%;width:100%;border:0;background:var(--bg);display:block}
 @media (min-width:700px){.lpsh{left:50%;right:auto;width:620px;margin-left:-310px}}
 .ov{position:fixed;inset:0;z-index:70;background:rgba(10,8,18,.62);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .2s}
@@ -2095,7 +2096,7 @@ function vtuberLogin(agreed) {
 /* 登録の案内シート（リスナー／VTuberを選ぶ → それぞれの説明 → 登録） */
 const JOIN_FEAT = {
   listener: ["推しリストと★最推し（3人まで）", "配信を見るとバッジが集まる", "推しの救援要請をスマホに通知"],
-  vtuber: ["🎁 ギフトが届く・獲得ギフトの約7割が報酬に（登録者1,000人を超えた翌月から約8.5割）", "本人登録バッジ・配信中の一覧でいちばん上に", "人が少ない時に🆘救援を呼べる（1日1回）", "同期とコラボ申請・同期ランキング"],
+  vtuber: ["🎁 ギフトが届く・獲得ギフト数の約7割が報酬に（登録者1,000人を超えた翌月から約8.5割）", "本人登録バッジ・配信中の一覧でいちばん上に", "人が少ない時に🆘救援を呼べる（1日1回）", "同期とコラボ申請・同期ランキング"],
 };
 function joinPick(feature, inline) {
   return `<div class="jn jpick">
@@ -3651,9 +3652,18 @@ function openLP(url) {
   let el = $("#lp");
   if (!el) {
     el = document.createElement("div"); el.id = "lp"; el.className = "lpov";
-    el.innerHTML = `<div class="lpsh"><div class="lpgrab" aria-label="下にスワイプで閉じる"><i></i><button class="lpx" aria-label="閉じる">×</button></div><iframe title="Vぶいの説明"></iframe></div>`;
+    el.innerHTML = `<div class="lpsh"><div class="lpgrab" aria-label="下にスワイプで閉じる"><button class="lpb" hidden aria-label="前のページに戻る">‹ 戻る</button><i></i><button class="lpx" aria-label="閉じる">×</button></div><iframe title="Vぶいの説明"></iframe></div>`;
     document.body.appendChild(el);
     el.addEventListener("click", (e) => { if (e.target === el || e.target.closest(".lpx")) closeLP(); });
+    // ポップの中で別のページへ進んだら、左上に「‹ 戻る」を出す（2026-12-16 田岸さん）
+    const fr0 = el.querySelector("iframe"), bk = el.querySelector(".lpb");
+    fr0.addEventListener("load", () => {
+      let u = ""; try { u = fr0.contentWindow.location.href; } catch {}
+      const st = openLP.stack;
+      if (st.length > 1 && st[st.length - 2] === u) st.pop(); else if (st[st.length - 1] !== u) st.push(u);
+      bk.hidden = st.length < 2;
+    });
+    bk.addEventListener("click", (e) => { e.stopPropagation(); try { fr0.contentWindow.history.back(); } catch {} });
     const sh = el.querySelector(".lpsh"), gr = el.querySelector(".lpgrab");
     let y0 = null, dy = 0, t0 = 0;
     gr.addEventListener("touchstart", (e) => { y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); sh.style.transition = "none"; }, { passive: true });
@@ -3661,9 +3671,10 @@ function openLP(url) {
     gr.addEventListener("touchend", () => { if (y0 == null) return; y0 = null; sh.style.transition = ""; const fast = Date.now() - t0 < 250 && dy > 30; if (dy > 110 || fast) closeLP(); else sh.style.transform = ""; });
   }
   const fr = el.querySelector("iframe"), sh = el.querySelector(".lpsh");
-  if (fr.getAttribute("src") !== url) fr.setAttribute("src", url);
+  if (fr.getAttribute("src") !== url || openLP.stack.length > 1) { openLP.stack = []; el.querySelector(".lpb").hidden = true; fr.setAttribute("src", url); }
   sh.style.transform = ""; el.hidden = false; requestAnimationFrame(() => el.classList.add("on"));
 }
+openLP.stack = [];
 function closeLP() { const el = $("#lp"); if (!el) return; el.classList.remove("on"); el.querySelector(".lpsh").style.transform = ""; setTimeout(() => { el.hidden = true; }, 260); }
 addEventListener("message", (e) => {
   if (e.origin !== location.origin || !e.data || !e.data.vbui) return;
