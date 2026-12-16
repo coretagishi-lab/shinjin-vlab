@@ -3326,6 +3326,7 @@ function openUnreg() {
   overlay("unregOv", `<div class="jn"><button class="jx" data-unreg="close" aria-label="閉じる">×</button>
     <div class="jh"><span class="jk">本人登録の解除</span><b>チャンネルを選んでください</b></div>
     <p class="note2">解除すると、本人登録のバッジ・ギフト・救援・コラボ申請が使えなくなります。名鑑には、ふつうのチャンネルとして残ります。もう一度使いたいときは、また本人登録できます。</p>
+    <p class="note2" style="color:#d33"><b>⚠ まだ払い出していない報酬（未払いの残高）は、解除すると額にかかわらず受け取れなくなります。</b>受け取りたい場合は、振り込みが終わってから解除してください。</p>
     ${MINE.map((m) => `<div class="srow2" style="margin-top:10px"><span class="sav">${img(m.custom_icon_url || m.thumbnail_url, byId.get(m.id) || m)}</span><div class="sact"><b>${esc(m.custom_title || m.title)}</b><button class="sbtn gray" data-unreg="go" data-ch="${esc(m.id)}">本人登録を解除する</button></div></div>`).join("")}</div>`);
 }
 document.addEventListener("click", async (e) => {
