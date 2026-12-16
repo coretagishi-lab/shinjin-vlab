@@ -2777,7 +2777,7 @@ function ocQuestion(ch, cur) {
     <button class="lnk2" data-set="ocstep" data-v="q2" data-ch="${esc(ch)}">わんコメをまだ入れていない人はこちら ›</button>
   </div>`;
   if (step === "q2") return `<div class="ocq">
-    <p class="ocqt">Q2. わんコメを入れて、使ってみますか？<small>あとから入れることもできます。いま決めなくても大丈夫！</small></p>
+    <p class="ocqt">Q2. わんコメ（無料）を入れて、使ってみますか？<small>あとから入れることもできます。いま決めなくても大丈夫！</small></p>
     <div class="ocpicks">
       <div class="ocpick">${ocDiagram("yes")}<p><b>入れてみる（無料・10分くらい）</b><br>YouTubeのコメントも配信画面に出せて、<b>Vぶいのコメントとまとめて</b>1つのコメント欄に並びます。</p><button class="gbtn" data-set="ocstep" data-v="install" data-ch="${esc(ch)}">わんコメを入れてみる</button></div>
       <div class="ocpick">${ocDiagram("no")}<p><b>いまはこのまま</b><br>アプリは増やさず、Vぶいから来たコメントだけを<b>画面のすみっこ</b>に出します。</p><button class="sbtn" data-set="occhoice" data-v="no" data-ch="${esc(ch)}">いまはこのままでいい</button></div>
