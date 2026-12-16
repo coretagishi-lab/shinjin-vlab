@@ -18,7 +18,9 @@ const isTestKey = (k: string) => /^(sk|rk)_test_/.test(k), isLiveKey = (k: strin
 const KEY_TEST = Deno.env.get("STRIPE_TEST_SECRET_KEY") || (isTestKey(STRIPE_KEY) ? STRIPE_KEY : "");
 const KEY_LIVE = Deno.env.get("STRIPE_LIVE_SECRET_KEY") || (isLiveKey(STRIPE_KEY) ? STRIPE_KEY : "");
 const isTester = (user: any) => !!user && TESTERS.includes(String(user.email || "").toLowerCase());
-const keyFor = (user: any) => (isTester(user) ? KEY_TEST : KEY_LIVE);
+// 2026-12-16 ローンチ：本番サイトは全員が本物の決済（テスト役も）。テスト用データベース（テストサイト）は全員テスト決済
+const IS_TEST_DB = (Deno.env.get("SUPABASE_URL") || "").includes("mlsgbbgbrwseqswtypzr");
+const keyFor = (_user: any) => (IS_TEST_DB ? KEY_TEST : KEY_LIVE);
 // Webhookの署名シークレット：Vぶい自身のイベント用と、連結アカウント（Connect）のイベント用（テスト用・本番用とも同じURLで受ける）
 const STRIPE_WHS = [Deno.env.get("STRIPE_WEBHOOK_SECRET"), Deno.env.get("STRIPE_CONNECT_WEBHOOK_SECRET"), Deno.env.get("STRIPE_LIVE_WEBHOOK_SECRET"), Deno.env.get("STRIPE_LIVE_CONNECT_WEBHOOK_SECRET")].filter((x): x is string => !!x);
 const SITE = "https://vvbuibui.com/";
@@ -160,9 +162,8 @@ Deno.serve(async (req) => {
       };
       // テストの知らせ（livemode=false）は、テスト役のアカウントの分だけコインを入れる（本番の利用者にテストのお金で入らないように）
       const okMode = async (uid: string) => {
-        if (ev.livemode) return true;
-        const { data } = await sb.auth.admin.getUserById(uid); if (isTester(data?.user)) return true;
-        note = "テストの支払いだが、テスト役のアカウントではないので付与しない"; return false;
+        if (ev.livemode || IS_TEST_DB) return true;   // 本番：本物の支払いだけ。テスト用データベース：テストの支払いも入れる
+        note = "本番のデータベースではテストの支払いでコインを入れない（2026-12-16 ローンチ）"; return false;
       };
       // ① チャージ：支払いが「確定」したときだけ、サーバー側でコインを入れる（コンビニ・銀行振込は入金確定の知らせが来るまで入れない）
       if (ev.type === "checkout.session.completed" || ev.type === "checkout.session.async_payment_succeeded") {
@@ -253,7 +254,7 @@ Deno.serve(async (req) => {
       const { data } = await sb.from("gift_catalog").select("id,name,price,tier,effect,icon,sort,video_url").eq("active", true).order("sort");
       const viewer = await userOf(req).catch(() => null);
       return j({ ok: true, gifts: data || [], coin: st.coin, packs: st.packs, pack_coins: Object.fromEntries(st.packs.map((y: number) => [String(y), coinsFor(st, y)])), yen_per_coin: st.yen_per_coin, expire_months: st.expire_months,
-        stripe: !!keyFor(viewer), test_pay: isTester(viewer) && !!KEY_TEST });
+        stripe: !!keyFor(viewer), test_pay: IS_TEST_DB && !!KEY_TEST });
     }
 
     // だれでも：ギフトランキング（この配信／30日）
@@ -294,6 +295,7 @@ Deno.serve(async (req) => {
         "line_items[0][price_data][product_data][name]": `${st.coin} ${coins.toLocaleString("ja-JP")}`, "line_items[0][price_data][product_data][description]": `有効期限：購入から${st.expire_months}か月`,
         success_url: `${SITE}?charged=1${back}`, cancel_url: `${SITE}?charged=0${back}`, client_reference_id: user.id, "metadata[user_id]": user.id, "metadata[coins]": String(coins),
         "payment_intent_data[metadata][user_id]": user.id, locale: "ja",
+        "custom_text[submit][message]": "購入後のキャンセル・払い戻しはできません。",
       });
       // 次回からワンタップにするため、お客さまに紐づけてカードを保存する（カード番号はStripeだけが持つ）
       try { f.set("customer", await customerOf(user, KEY)); f.set("payment_intent_data[setup_future_usage]", "on_session"); }

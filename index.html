@@ -333,6 +333,7 @@ html.wopen .view{overflow:hidden}
 .gp-pay{border:2px dashed #d9c3ea;border-radius:14px;padding:12px;margin-top:10px;display:flex;flex-direction:column;gap:6px}
 .gp-pay span{font-size:12px;color:#7a7190}.gp-pay .row{display:flex;gap:8px}.gp-pay .row button{flex:1}
 .gp-note{font-size:11.5px;color:#7a7190;margin:10px 0 0;line-height:1.6}
+.gp-fine{font-size:10.5px;color:#9a91ad;text-align:center}.gp-fine a{color:inherit}
 .gp-load{padding:20px;text-align:center;color:#7a7190;font-size:13px}
 .gp-in .gwait,.pp-body .gwait{position:absolute;inset:58px 0 0;z-index:3;background:rgba(10,8,18,.74);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;color:#fff;padding:24px;animation:gwfade .35s ease both}
 .gwait .z{font-size:44px}.gwait b{font-size:18px}.gwait span{font-size:13px;color:#ddd6ea;line-height:1.7}
@@ -2022,7 +2023,7 @@ let SESSION = null, PROFILE = null, MINE = [], SOS_TODAY = [], COLLAB = { incomi
 let myRole = store.get("myRole", "listener"), PREVIEW = "me";
 // 通しテスト（2026-12-10）：テスト役の4アカウントは、運営の機能を隠して一般の人と同じ画面にする。決済だけテスト用（本物のお金は動かない）
 //   テストが終わったら TEST_RUN を false にすると、運営の画面に戻る
-const TEST_RUN = true;
+const TEST_RUN = false;
 const TESTERS = ["sinjin.vtuber.lab@gmail.com", "core.tagishi@gmail.com", "haziwoodjapan@gmail.com", "drivers.collection.jp@gmail.com"];
 const isTester = () => !!(SESSION && TESTERS.includes(String(SESSION.user?.email || "").toLowerCase()));
 const isAdmin = () => !!(SESSION && ADMINS.includes(SESSION.user?.email)) && !(TEST_RUN && isTester());
@@ -3159,12 +3160,13 @@ function giftHTML() {
       <div class="row"><button class="sbtn gray" data-gpcancel>やめる</button><button class="sbtn" data-gpok>支払う</button></div></div>`
       : `<div class="gp-pay"><b>${coinFmt(gPay)}円で ${coinFmt(gCoins(cat, gPay))} ${esc(cat.coin)}</b>
       <div class="row">${gCard ? `<button class="sbtn" data-gquick>💳 ${esc(gCard.brand || "カード")} •••• ${esc(gCard.last4 || "")} で支払う</button>` : ""}<button class="sbtn ${gCard ? "gray" : ""}" data-gcheckout>${gCard ? "別の方法で支払う" : "支払いへ進む"}</button></div>
+      <small class="gp-fine">購入後の払い戻しはできません・<a href="tokushoho.html" target="_blank" rel="noopener">特定商取引法にもとづく表記</a></small>
       <button class="gp-back" data-gpcancel>やめる</button></div>`;
     return `${head}<div class="gp-body"><button class="gp-back" data-gback>← ギフトにもどる</button>
       <div class="gp-packs">${cat.packs.map((y) => { const bo = gBonus(cat, y); return `<button data-gpack="${y}"${gPay === y ? ' aria-pressed="true"' : ""}>${bo ? `<em>＋${bo}%</em>` : ""}<b>${coinFmt(gCoins(cat, y))}</b><small>${esc(cat.coin)}</small><span>${coinFmt(y)}円</span></button>`; }).join("")}</div>${pay}
       ${demo ? `<button class="sbtn" data-gmax style="margin-top:10px;width:100%">🧪 お試し：コインを最大（999,999）にする</button>
       <button class="sbtn gray" data-greal style="margin-top:8px;width:100%">💳 本物の決済でチャージする（お試しを止める）</button>` : gAdminDemo() ? `<button class="sbtn gray" data-gdemo style="margin-top:10px;width:100%">🧪 お試しモードに戻す</button>` : ""}
-      ${cat.test_pay ? `<p class="gp-note" style="color:#8a6a00">🧪 テスト決済です（本物のお金は動きません）。カード番号 4242 4242 4242 4242・期限は未来の日付・セキュリティコードは好きな3けた</p>` : ""}<p class="gp-note">まとめて買うとボーナスつき・購入から${cat.expire_months}か月で使えなくなります${cat.stripe || demo ? "" : "。カード払いはただいま準備中です"}<br>購入後のキャンセル・払い戻しはできません。<a href="terms.html" target="_blank" rel="noopener">利用規約</a>・<a href="tokushoho.html" target="_blank" rel="noopener">特定商取引法にもとづく表記</a></p></div>`;   // チャージは推しの設定に関係なくできる（「設定待ち」で覆わない）
+      ${cat.test_pay ? `<p class="gp-note" style="color:#8a6a00">🧪 テスト決済です（本物のお金は動きません）。カード番号 4242 4242 4242 4242・期限は未来の日付・セキュリティコードは好きな3けた</p>` : ""}${cat.stripe || demo ? "" : `<p class="gp-note">カード払いはただいま準備中です</p>`}</div>`;   // チャージは推しの設定に関係なくできる（「設定待ち」で覆わない）
   }
   // 着せ替えはいったん休止（2026-11-24 本人決定・導入予定）。DRESS_ON を true にすればタブが戻る
   if (!DRESS_ON) gTab = "gift";
