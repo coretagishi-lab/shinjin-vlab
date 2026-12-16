@@ -650,6 +650,8 @@ html.wopen .view{overflow:hidden}
 .ocpick.on{border-color:var(--accent)}
 .ocpick p{margin:0;font-size:12.5px;line-height:1.6}
 .ocpick button{width:100%}
+/* 左右のカードのボタンを同じ高さ・同じ位置（カードのいちばん下）にそろえる（2026-12-16 田岸さん） */
+.ocpick :is(.gbtn,.sbtn){margin-top:auto;min-height:52px;padding:12px 14px;font-size:15px;font-weight:800;border-radius:14px;display:flex;align-items:center;justify-content:center;line-height:1.3}
 .scr{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:linear-gradient(160deg,#3a3f6b,#1f2240)}
 .sfig{position:absolute;left:16%;bottom:0;width:30%;height:78%}
 .sfig i{position:absolute;left:30%;top:0;width:40%;aspect-ratio:1;border-radius:50%;background:#ffb3d6}
