@@ -1082,7 +1082,7 @@ if (!SID) { SID = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random(
 setTimeout(() => { try {
   const q = new URLSearchParams(location.search), rh = (() => { try { const h = new URL(document.referrer).hostname; return h && h !== location.hostname ? h.replace(/^www\./, "").slice(0, 60) : ""; } catch { return ""; } })();
   const land = q.get("w") ? "watch" : q.get("c") ? "card" : q.get("ref") ? "ref" : q.get("charged") ? "charge_back" : "home";
-  logEvent("visit", q.get("c") || null, { ref: rh || "direct", src: (q.get("utm_source") || "").slice(0, 40) || undefined, land, dev: /iPhone|Android.+Mobile|Mobile/i.test(navigator.userAgent) ? "phone" : /iPad|Android/i.test(navigator.userAgent) ? "tablet" : "pc", pwa: matchMedia("(display-mode: standalone)").matches || undefined, first: FIRST_VISIT || undefined });
+  logEvent("visit", q.get("c") || null, { ref: rh || "direct", src: (q.get("utm_source") || "").slice(0, 40) || undefined, med: (q.get("utm_medium") || "").slice(0, 40) || undefined, cmp: (q.get("utm_campaign") || "").slice(0, 40) || undefined, cnt: (q.get("utm_content") || "").slice(0, 40) || undefined, land, dev: /iPhone|Android.+Mobile|Mobile/i.test(navigator.userAgent) ? "phone" : /iPad|Android/i.test(navigator.userAgent) ? "tablet" : "pc", pwa: matchMedia("(display-mode: standalone)").matches || undefined, first: FIRST_VISIT || undefined });
 } catch {} }, 0);
 const favs = new Set(), tops = new Set(); // ログインすると推しリストが入る
 const seen = new Set(store.get("seen", []));

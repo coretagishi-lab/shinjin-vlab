@@ -558,6 +558,7 @@ function pageBehave() {
     <h3>タブごとに、どこまで下にスクロールしたか（中央・％）</h3>${hbars(scroll, { unit: "%", digits: 0, max: 100 })}</section>
   <section class="card"><h2>どこから来たか</h2>${hbars(hiTop(list(S.sources, (x) => ({ label: refName(x.ref), value: x.n }))), { unit: "人", digits: 0 })}
     ${(S.utm || []).length ? `<h3>キャンペーン（utm_source）</h3>${hbars(list(S.utm, (x) => ({ label: x.src, value: x.n })), { unit: "人", digits: 0 })}` : ""}
+    ${(S.utm_detail || []).length ? `<h3>くわしい流入元（source／medium／campaign）</h3>${hbars(list(S.utm_detail, (x) => ({ label: [x.src, x.med, x.cmp].filter(Boolean).join(" ／ "), value: x.n })), { unit: "人", digits: 0 })}` : ""}
     <h3>入口</h3>${hbars(list(S.landing, (x) => ({ label: { home: "トップ", card: "カードの共有リンク", watch: "配信の共有リンク", ref: "紹介リンク", charge_back: "チャージから戻る", return: "30分以上あけて戻ってきた" }[x.land] || x.land, value: x.n })), { unit: "回", digits: 0 })}
     <h3>端末</h3>${hbars(list(S.device, (x) => ({ label: `${{ phone: "スマホ", tablet: "タブレット", pc: "パソコン" }[x.dev] || x.dev}（ホーム画面から ${fmt(x.pwa)}）`, value: x.n })), { unit: "人", digits: 0 })}
     <h3>来た時間帯（日本時間）</h3>${vbars(Array.from({ length: 8 }, (_, i) => ({ label: `${i * 3}時〜`, value: (S.hours || []).filter((x) => Math.floor(x.h / 3) === i).reduce((t, x) => t + x.n, 0) })), { unit: "回", digits: 0 })}</section>
