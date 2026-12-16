@@ -2312,6 +2312,7 @@ function ownerBox() {
       <div class="mc"><span class="av">${img(m.custom_icon_url || m.thumbnail_url, c)}</span><div style="flex:1;min-width:0"><b>${esc(m.custom_title || m.title)}</b><span class="ok">✅ 本人登録済み</span></div></div>
       <div class="osum">${m.collab_open ? `<span>🤝 コラボ募集中</span>` : ""}${gs.length ? `<span class="gnr">${gs.map((g, i) => `<em><i>${i + 1}</i>${esc(g)}</em>`).join("")}</span>` : `<span style="opacity:.7">得意ジャンル未設定</span>`}</div>
       <span class="osum">${vbuiOK(m.id) ? "📺 OBSとつながっています" : "📺 OBS連携はまだです（右上の⚙から設定できます）"}</span>
+      ${liveAll(m.id).some((s) => s.embeddable === false) ? `<p class="obswarn" style="margin:6px 0 0">⚠️ <b>いまの配信は、Vぶいのホームに出ていません。</b>YouTubeの設定で「埋め込みを許可」がオフになっています。YouTube Studio → 配信の「編集」→「その他の設定」（または「詳細」）の<b>「埋め込みを許可」にチェック</b>を入れると、1分ほどでVぶいに出ます。</p>` : ""}
       <a href="guide-vtuber.html" style="color:var(--accent);font-size:12.5px;font-weight:700">📖 使い方ガイド（コラボ・救援のやり方）</a>
       ${sosBlock(m)}</div>`;
   }).join("");
