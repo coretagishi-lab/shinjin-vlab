@@ -140,3 +140,5 @@ html.emb .hback{display:none}
 .max100 span{display:block;font-size:14px;font-weight:700}
 .max100 b{display:block;font-family:var(--f-d);font-size:clamp(44px,14vw,68px);line-height:1.15}
 .max100 small{display:block;font-size:13px;opacity:.9}
+.nb{white-space:nowrap}
+.rate>div small b{font-size:inherit;color:inherit}
