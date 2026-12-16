@@ -779,6 +779,7 @@ button.me{width:100%;text-align:left;font:inherit;color:inherit}
 .earn .er-sum small{color:var(--muted);font-size:12px}.earn .er-sum b{font-size:clamp(15px,4.4vw,22px)}
 :is(.earn,.rfb) .er-in{display:flex;flex-direction:column;gap:6px;border-top:1px dashed var(--line);padding-top:10px;margin-top:2px}:is(.earn,.rfb) .er-inrow{display:flex;gap:8px}:is(.earn,.rfb) .er-inrow input{flex:1;min-width:0;font:inherit;font-size:16px;letter-spacing:.1em;text-transform:uppercase;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:inherit}
 .coinb .cb-bal{display:flex;align-items:baseline;gap:6px}.coinb .cb-bal b{font-size:30px;font-variant-numeric:tabular-nums}.coinb .cb-bal small{font-size:13px;color:var(--muted)}.coinb .cb-exp{margin:4px 0 6px;font-size:13px;color:#c2410c}.coinb .note2 a{text-decoration:underline;color:inherit}
+.obsback{display:inline-flex!important;width:auto!important;align-self:flex-start;justify-self:start;max-width:max-content;align-items:center;border:0;background:var(--chip,#eee);color:var(--ink);font:inherit;font-size:13px;font-weight:700;border-radius:999px;padding:5px 12px;margin:0 0 8px;cursor:pointer}
 .rfb .rf-code{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border-radius:12px;background:var(--card-navy,#1d2340);color:#fff;text-align:center}
 .rfb .rf-code small{opacity:.8;font-size:12px}.rfb .rf-code b{font-size:30px;letter-spacing:.16em;font-variant-numeric:tabular-nums;color:var(--card-gold,#f3c94b)}
 .rfb .rf-st{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.rfb .rf-st>div{border:1px solid var(--line,#ddd);border-radius:10px;padding:8px;text-align:center}
@@ -2869,7 +2870,12 @@ function obsBlock(m) {
     <div class="opart"><h5><i>2</i>確認</h5><p class="note2">ボタンを押して、わんコメのコメント欄にテストのコメントが出たら完了です。</p><button class="gbtn" data-set="obstest" data-ch="${esc(m.id)}">設定確認</button></div>
     <p class="obsres" data-obsres="${esc(m.id)}"></p>`;
   else body = `${ocLine}<p class="note2">やることは<b>全部で${n0 + 2}つ</b>です。上から順番にやれば大丈夫！</p>${steps}<p class="obsres" data-obsres="${esc(m.id)}"></p>`;
+  // 左上の「‹ 戻る」：設定の途中で、ひとつ前の画面にもどる（2026-12-16 田岸さん）
+  let back = null;
+  if (!oc || OC_ASK.has(m.id)) { const sp = OC_STEP.get(m.id) || "q1"; back = sp === "install" ? "q2" : sp === "q2" ? "q1" : (sp === "mix" || sp === "q1") && oc ? "close" : null; }
+  else if (!(done && !ocMissing)) back = "q1";
   return `<section class="sbox" data-obs="${esc(m.id)}">
+    ${back ? `<button class="obsback" data-set="ocback" data-v="${back}" data-ch="${esc(m.id)}">‹ 戻る</button>` : ""}
     <h4>📺 OBS連携（Vぶいのコメント・演出を配信画面に出す）</h4>
     ${stat}
     ${body}
@@ -2994,6 +3000,7 @@ document.addEventListener("click", async (e) => {
   if (d.set === "ocask") { OC_ASK.add(ch); OC_STEP.set(ch, "q1"); return rerenderSettings(); }
   if (d.set === "ocask2") { OC_ASK.add(ch); OC_STEP.set(ch, "q2"); return rerenderSettings(); }
   if (d.set === "ocstep") { OC_ASK.add(ch); OC_STEP.set(ch, d.v); return rerenderSettings(); }
+  if (d.set === "ocback") { if (d.v === "close") OC_ASK.delete(ch); else { OC_ASK.add(ch); OC_STEP.set(ch, d.v); } rerenderSettings(); return document.querySelector(`#settings [data-obs="${CSS.escape(ch)}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" }); }
   if (d.set === "occhoice") {
     const v = d.v; t.disabled = true; store.set("ocNew:" + ch, !!d.new);
     try { const r = await overlayApi({ action: "settings", channel_id: ch, settings: { ...OSET0, ...(OSET[ch] || {}), oc: v, show: v === "yes" ? "auto" : "on" } }); if (r.ok) { OSET[ch] = r.settings; OC_ASK.delete(ch); OC_STEP.delete(ch); rerenderSettings(); toast(v === "yes" ? "わんコメを使う設定にしました" : "わんコメを使わない設定にしました"); } else toast("保存できませんでした"); } catch { toast("保存できませんでした"); }
