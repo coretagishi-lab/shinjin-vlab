@@ -2312,7 +2312,7 @@ function ownerBox() {
       <div class="mc"><span class="av">${img(m.custom_icon_url || m.thumbnail_url, c)}</span><div style="flex:1;min-width:0"><b>${esc(m.custom_title || m.title)}</b><span class="ok">✅ 本人登録済み</span></div></div>
       <div class="osum">${m.collab_open ? `<span>🤝 コラボ募集中</span>` : ""}${gs.length ? `<span class="gnr">${gs.map((g, i) => `<em><i>${i + 1}</i>${esc(g)}</em>`).join("")}</span>` : `<span style="opacity:.7">得意ジャンル未設定</span>`}</div>
       <span class="osum">${vbuiOK(m.id) ? "📺 OBSとつながっています" : "📺 OBS連携はまだです（右上の⚙から設定できます）"}</span>
-      ${liveAll(m.id).some((s) => s.embeddable === false) ? `<p class="obswarn" style="margin:6px 0 0">⚠️ <b>いまの配信は、Vぶいのホームに出ていません。</b>YouTubeの設定で「埋め込みを許可」がオフになっています。YouTube Studio → 配信の「編集」→「その他の設定」（または「詳細」）の<b>「埋め込みを許可」にチェック</b>を入れると、1分ほどでVぶいに出ます。</p>` : ""}
+      ${liveAll(m.id).some((s) => s.embeddable === false) ? `<p class="obswarn" style="margin:6px 0 0">⚠️ <b>いまの配信は、Vぶいのホームに出ていません。</b>YouTubeの設定で「埋め込みを許可」がオフになっています。YouTubeのライブ管理画面の「管理」→ この配信 →「編集」→ 下の「ライセンス」の<b>「埋め込みを許可」にチェック</b>→「保存」で、1分ほどでVぶいに出ます（次からの配信のために、⚙のOBS連携の手順も見てください）。</p>` : ""}
       <a href="guide-vtuber.html" style="color:var(--accent);font-size:12.5px;font-weight:700">📖 使い方ガイド（コラボ・救援のやり方）</a>
       ${sosBlock(m)}</div>`;
   }).join("");
@@ -2846,10 +2846,19 @@ function obsBlock(m) {
       <label class="sl">サーバーパスワード（手順3でコピーしたもの）</label>
       <input type="password" data-f="obspw" placeholder="ここに貼り付け" autocomplete="off">
       <button class="gbtn" data-set="obsadd" data-ch="${esc(m.id)}">⚡ OBSに自動で追加</button></div>`;
-  const partTest = `<div class="opart"><h5><i>${n0 + 2}</i>ちゃんとつながったか確認</h5>
+  // YouTubeの「埋め込みを許可」：オフだと、配信してもVぶいのホームに出ない（2026-12-16 田岸さん：OBS連携の手順に入れる）
+  const partEmbed = `<div class="opart"><h5><i>${n0 + 2}</i>YouTubeで「埋め込みを許可」をオンにする（最初の1回だけ）</h5>
+      <p class="note2">これがオフだと、配信してもVぶいの中で再生できないので、<b>Vぶいのホームに出ません</b>。</p>
+      <ol class="obsteps">
+        <li><a href="https://studio.youtube.com/" target="_blank" rel="noopener"><b>YouTube Studio</b></a>を開いて、右上の<b>「作成」→「ライブ配信を開始」</b>（ライブ管理画面が開きます）</li>
+        <li>左の<b>「ストリーム」</b>を選んで、<b>「編集」</b>を押す</li>
+        <li>下のほうの<b>「ライセンス」</b>のところにある<b>「埋め込みを許可」にチェック</b>を入れて、<b>「保存」</b></li>
+      </ol>
+      <p class="note2">一度オンにすると、次からのOBSでの配信にも使われます。いま配信中の枠がオフのときは、ライブ管理画面の<b>「管理」</b>→その配信→<b>「編集」</b>から同じようにオンにしてください（1分ほどでVぶいに出ます）。</p></div>`;
+  const partTest = `<div class="opart"><h5><i>${n0 + 3}</i>ちゃんとつながったか確認</h5>
       <p class="note2">下のボタンを押して、<b>OBSの画面</b>に「✅ Vぶいと接続できました」と出たら完了です。${oc === "yes" ? "わんコメのコメント欄にも、テストのコメントが出ます。" : ""}</p>
       <button class="gbtn" data-set="obstest" data-ch="${esc(m.id)}">設定確認</button></div>`;
-  const steps = partOC + partOBS + partTest;
+  const steps = partOC + partOBS + partEmbed + partTest;
   const ocLine = oc === "yes" ? `<div class="ocsum"><span>💬 <b>いまの出し方：</b>わんコメのコメント欄に、YouTubeとVぶいのコメントをまぜて出す</span><button class="lnk2" data-set="ocstep" data-v="mix" data-ch="${esc(m.id)}">出し方を変える ›</button></div>`
     : oc === "no" ? `<div class="ocsum"><span>💬 <b>いまの出し方：</b>Vぶいから来たコメントだけを、画面のすみっこに出す</span><button class="lnk2" data-set="ocstep" data-v="mix" data-ch="${esc(m.id)}">わんコメのコメント欄にまぜて出す ›</button></div>` : "";
   const layoutBtn = `<div class="opart"><h5>📺 配信画面での見え方を確かめる</h5>
@@ -2872,7 +2881,7 @@ function obsBlock(m) {
     <div class="opart"><h5><i>1</i>わんコメの準備</h5><ol class="obsteps"><li>わんコメを起動しておく</li><li>${ocApiStep()}</li></ol></div>
     <div class="opart"><h5><i>2</i>確認</h5><p class="note2">ボタンを押して、わんコメのコメント欄にテストのコメントが出たら完了です。</p><button class="gbtn" data-set="obstest" data-ch="${esc(m.id)}">設定確認</button></div>
     <p class="obsres" data-obsres="${esc(m.id)}"></p>`;
-  else body = `${ocLine}<p class="note2">やることは<b>全部で${n0 + 2}つ</b>です。上から順番にやれば大丈夫！</p>${steps}<p class="obsres" data-obsres="${esc(m.id)}"></p>`;
+  else body = `${ocLine}<p class="note2">やることは<b>全部で${n0 + 3}つ</b>です。上から順番にやれば大丈夫！</p>${steps}<p class="obsres" data-obsres="${esc(m.id)}"></p>`;
   // 左上の「‹ 戻る」：設定の途中で、ひとつ前の画面にもどる（2026-12-16 田岸さん）
   let back = null;
   if (!oc || OC_ASK.has(m.id)) { const sp = OC_STEP.get(m.id) || "q1"; back = sp === "install" ? "q2" : sp === "q2" ? "q1" : (sp === "mix" || sp === "q1") && oc ? "close" : null; }
