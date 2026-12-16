@@ -13,8 +13,8 @@ const sb = createClient(URL0, SERVICE);
 const STRIPE_KEY = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
 const SITE = "https://vvbuibui.com/";
 const ADMINS = ["sinjin.vtuber.lab@gmail.com", "core.tagishi@gmail.com"];
-// 紹介コードを入れられるのは、本人登録から30日以内（紹介リンクの有効期限と同じ）
-const REF_DAYS = 30;
+// 招待コードを入れられるのは、本人登録から7日以内（2026-12-16 田岸さん：30日→7日）
+const REF_DAYS = 7;
 
 async function stripe(path: string, params: Record<string, string> = {}, o: { method?: string; idem?: string; account?: string; version?: string } = {}) {
   if (!STRIPE_KEY) throw new Error("stripe_not_ready");
