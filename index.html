@@ -338,6 +338,7 @@ html.wopen .view{overflow:hidden}
 .gp-pay{border:2px dashed #d9c3ea;border-radius:14px;padding:12px;margin-top:10px;display:flex;flex-direction:column;gap:6px}
 .gp-pay span{font-size:12px;color:#7a7190}.gp-pay .row{display:flex;gap:8px}.gp-pay .row button{flex:1}
 .gp-note{font-size:11.5px;color:#7a7190;margin:10px 0 0;line-height:1.6}
+.er-f{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.er-f b{color:var(--accent);font-weight:700;cursor:pointer}
 .gp-fine{font-size:10.5px;color:#9a91ad;text-align:center}.gp-fine a{color:inherit}
 .gp-load{padding:20px;text-align:center;color:#7a7190;font-size:13px}
 .gp-in .gwait,.pp-body .gwait{position:absolute;inset:58px 0 0;z-index:3;background:rgba(10,8,18,.74);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;color:#fff;padding:24px;animation:gwfade .35s ease both}
@@ -3480,7 +3481,7 @@ function earnRender() {
     : `<p class="ngc">● ${a?.details_submitted ? "Stripeで確認中です" : "まだ受け取り口座が登録されていません"}</p><div><button class="sbtn" data-eacct>${a ? "口座登録の続きをする" : "口座を登録する"}</button></div><small class="note2">口座番号や本人確認の情報は、決済会社Stripeの画面で入力します（Vぶいには保存されません）。</small>`;
   const link = rf.code ? `${r.referral.link}${rf.code}` : "";
   const items = (r.items || []).map((x) => `<div class="er-row"><span class="er-d">${new Date(x.at).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
-    <span class="er-g">${giftIc(x.icon, "eri")} ${esc(x.gift)}${x.qty > 1 ? ` ×${x.qty}` : ""}</span><span class="er-y">${coinFmt(x.coins)}<small>コイン</small></span><span class="er-r">${pct(x.rate)}</span><b class="er-s">${yen(x.share)}</b><span class="er-p ${x.paid ? "paid" : ""}">${x.paid ? "払い出し済み" : "未払い"}</span></div>`).join("");
+    <span class="er-g">${giftIc(x.icon, "eri")} ${esc(x.gift)}${x.qty > 1 ? ` ×${x.qty}` : ""}${x.from ? `<small class="er-f">from <b${x.k ? ` class="vnm" data-dmk="${esc(x.k)}" data-dmn="${esc(x.from)}"` : ""}>${esc(x.from)}</b></small>` : ""}</span><span class="er-y">${coinFmt(x.coins)}<small>コイン</small></span><span class="er-r">${pct(x.rate)}</span><b class="er-s">${yen(x.share)}</b><span class="er-p ${x.paid ? "paid" : ""}">${x.paid ? "払い出し済み" : "未払い"}</span></div>`).join("");
   const pays = (r.payouts || []).map((p) => `<div class="er-row"><span class="er-d">${String(p.period_month).slice(0, 7).replace("-", "年")}月分</span><span class="er-g">取り分 ${yen(p.gross)} − 振込手数料 ${yen(p.fee)}</span><b class="er-s">${yen(p.net)}</b><span class="er-p ${p.status === "paid" ? "paid" : ""}">${stTxt[p.status] || p.status}</span></div>`).join("");
   overlay("earn", `<div class="jn earn"><button class="jx" data-ex aria-label="閉じる">×</button>
     <div class="jh"><span class="jk">💰 収益・払い出し</span><b>${esc(r.channel?.title || "")}</b></div>

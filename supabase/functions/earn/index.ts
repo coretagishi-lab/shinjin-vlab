@@ -10,7 +10,9 @@ const cors = {
 const j = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, URL0 = Deno.env.get("SUPABASE_URL")!;
 const sb = createClient(URL0, SERVICE);
-const STRIPE_KEY = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
+// 2026-12-20 ローンチ：本番のデータベースでは本番の鍵（STRIPE_LIVE_SECRET_KEY）があればそれを使う。テスト用データベースはテストの鍵
+const IS_TEST_DB = (Deno.env.get("SUPABASE_URL") || "").includes("mlsgbbgbrwseqswtypzr");
+const STRIPE_KEY = (!IS_TEST_DB && Deno.env.get("STRIPE_LIVE_SECRET_KEY")) || Deno.env.get("STRIPE_SECRET_KEY") || "";
 const SITE = "https://vvbuibui.com/";
 const ADMINS = ["sinjin.vtuber.lab@gmail.com", "core.tagishi@gmail.com"];
 // 招待コードを入れられるのは、本人登録から7日以内（2026-12-16 田岸さん：30日→7日）
@@ -92,11 +94,15 @@ Deno.serve(async (req) => {
       const c = await ownCh(String(body.channel_id || "")); if (!c) return j({ error: "not_owner" }, 403);
       const ps = await cfg("payout_settings");
       // 配信者には「獲得Vコイン数 × 還元率」だけを見せる（コインの円換算や決済手数料は返さない・2026-12-16）
-      const { data: rows } = await sb.from("gift_sends").select("id,created_at,gift_id,qty,price,creator_rate,creator_share,status,payout_id")
+      const { data: rows } = await sb.from("gift_sends").select("id,created_at,gift_id,qty,price,creator_rate,creator_share,status,payout_id,nickname,user_id")
         .eq("channel_id", c.id).neq("status", "refunded").order("created_at", { ascending: false }).limit(300);
       const ids = [...new Set((rows || []).map((r) => r.gift_id))];
       const { data: cat } = await sb.from("gift_catalog").select("id,name,icon").in("id", ids.length ? ids : ["-"]);
       const nm = new Map((cat || []).map((g) => [g.id, g]));
+      // 誰からのギフトか（名前をタップでメッセージを送れるように、メッセージ用の鍵も返す。2026-12-16 田岸さん）
+      const uids = [...new Set((rows || []).map((r: any) => r.user_id).filter(Boolean))];
+      const { data: profs } = uids.length ? await sb.from("profiles").select("user_id,dm_key").in("user_id", uids) : { data: [] as any[] };
+      const keyOf = new Map((profs || []).map((p: any) => [p.user_id, p.dm_key]));
       const { data: unpaidRows } = await sb.from("gift_sends").select("creator_share").eq("channel_id", c.id).neq("status", "refunded").is("payout_id", null);
       const unpaid = (unpaidRows || []).reduce((a, r) => a + Number(r.creator_share || 0), 0);
       // 今月の獲得コイン（日ごと）：円ではなくコインの数で見せる
@@ -118,7 +124,8 @@ Deno.serve(async (req) => {
         referral: { ...(ref || {}), code: await codeOf(c.id), link: `${SITE}?ref=`, referred_by, can_enter, enter_until },
         account: acct || null, stripe: !!STRIPE_KEY, payouts: payouts || [],
         items: (rows || []).map((r) => ({ at: r.created_at, gift: r.gift_id.startsWith("dress:") ? "着せ替え" : nm.get(r.gift_id)?.name || r.gift_id, icon: nm.get(r.gift_id)?.icon || "🎁",
-          qty: r.qty, coins: r.price, rate: Number(r.creator_rate), share: Number(r.creator_share), paid: !!r.payout_id })) });
+          qty: r.qty, coins: r.price, rate: Number(r.creator_rate), share: Number(r.creator_share), paid: !!r.payout_id,
+          from: r.nickname || "リスナー", k: keyOf.get(r.user_id) || null })) });
     }
 
     // ---- 口座登録・変更：StripeのページへのURLを作る ----
