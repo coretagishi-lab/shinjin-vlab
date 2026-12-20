@@ -175,7 +175,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
 #gtop canvas{position:absolute;inset:0;width:100%;height:100%}
 .gchip{position:relative;animation:inr .35s ease both;display:flex;align-items:center;gap:14px;background:rgba(20,16,32,.86);color:#fff;border:3px solid #ff7ab8;border-radius:999px;padding:10px 26px 10px 12px;font-size:30px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.35);animation:inr .4s ease both}
 .gchip .gi{font-size:56px;line-height:1}
-.gchip small{display:block;font-size:20px;font-weight:700;color:#ffb3d6}
+.gchip small{display:block;font-size:20px;font-weight:700;color:#ffb3d6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:520px}
 .gchip .cb{font-size:40px;color:#ffd25e;font-weight:900;margin-left:6px}
 .gchip .cb:empty{display:none}
 .gchip .cb.hit{animation:cbhit .25s ease-out}
@@ -213,7 +213,9 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
 .gbig{position:absolute;inset:0;display:grid;place-items:center;animation:gfade .6s ease both}
 .gbig .gi{font-size:380px;line-height:1;filter:drop-shadow(0 0 60px rgba(160,140,255,.9));animation:gzoom 5.5s ease-out both}
 @keyframes gzoom{from{transform:scale(.3) rotate(-20deg);opacity:0}15%{transform:scale(1.15) rotate(4deg);opacity:1}25%{transform:scale(1)}to{transform:scale(1.08)}}
-.gbig .gname{position:absolute;bottom:130px;font-size:64px;padding:16px 48px}
+/* 送った人の名前は、いままでの半分くらいの大きさで右上に（演出のじゃまにならないように。2026-12-16 田岸さん） */
+.gbig .gname{position:absolute;top:24px;right:24px;bottom:auto;font-size:32px;padding:8px 24px;max-width:60%;overflow:hidden;text-overflow:ellipsis}
+.gmidv .gname{position:fixed;top:24px;right:24px;font-size:22px;padding:6px 18px;max-width:50%;overflow:hidden;text-overflow:ellipsis}
 @keyframes gfade{from{opacity:0}to{opacity:1}}
 .gout{animation:out .6s ease both!important}
 /* ---- 救援ヒーロー（救援通知から駆けつけたリスナーさんの登場演出） ---- */
@@ -457,6 +459,8 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     if (el && el.isConnected && !el.classList.contains("out")) { el.querySelector("div").insertAdjacentHTML("beforeend", `<span class="gx">×${n.toLocaleString("ja-JP")}</span>`); clearTimeout(el._t); el._t = setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 600); }, 15000); }
     else if (showMode() !== "off") { const e2 = showComment(c, { cls: "gl", text: gText(s), ms: 15000 }); e2.querySelector("div").insertAdjacentHTML("beforeend", `<span class="gx">×${n.toLocaleString("ja-JP")}</span>`); }
   } catch {} };
+  // 演出に出す名前は、バッジの絵文字を含まない名前（plain_nick）を使う（2026-12-16 田岸さん：バッジがめちゃくちゃ）
+  const nmOf = (s) => (s && s.c && s.c.plain_nick) || (s && s.nick) || "リスナー";
   function gEl(html, cls, parent) { const el = document.createElement("div"); el.className = cls; el.innerHTML = html; (parent || $("#gfx")).appendChild(el); return el; }
   async function gEnd(els, ms) { await wait(ms); els.forEach((e) => e && e.classList.add("gout")); await wait(600); els.forEach((e) => e && e.remove()); }
   const lvOf = (n) => Math.min(9, Math.floor(n / 100));   // 100コンボごとに札が豪華になる
@@ -526,7 +530,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     msEl?.remove(); msCv?.remove();
     const lv = lvOf(n), cols = lv >= 5 ? ["#ffffff", "#ffd25e", "#ff7ab8", "#8be3ff", "#b6ff8a"] : lv >= 2 ? ["#ffd25e", "#ffb347", "#fff2b0"] : ["#ff7ab8", "#ffd25e", "#ffffff"];
     msCv = sparkle(2600, cols, 1 + lv * 0.15);
-    msEl = gEl(`<span class="gi">${gIc(s.g)}</span><b>${n.toLocaleString("ja-JP")}コンボ！</b><small>${esc(s.nick)} さんの ${esc(s.g.name)}</small>`, "gms lv" + lv);
+    msEl = gEl(`<span class="gi">${gIc(s.g)}</span><b>${n.toLocaleString("ja-JP")}コンボ！</b><small>${esc(nmOf(s))} さんの ${esc(s.g.name)}</small>`, "gms lv" + lv);
     const a = msEl, b = msCv; setTimeout(() => gEnd([a, b], 0), 2400);
   }
   // 中・大ギフトの演出（1回のまとまりにつき1回。数は札が数える）
@@ -536,7 +540,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     try { await gPlay(s); } catch { try { await gFallback(s); } catch {} }
     await wait(250); fxNext();
   }
-  async function gFallback(s) { const el = gEl(`<div class="gname"><em>${esc(s.nick)}</em> さんから ${esc(s.g.name)}</div>`, "gmid"); await gEnd([el], 3500); }
+  async function gFallback(s) { const el = gEl(`<div class="gname"><em>${esc(nmOf(s))}</em> さんから ${esc(s.g.name)}</div>`, "gmid"); await gEnd([el], 3500); }
   // ---- 着せ替えが贈られた：画面中央でプレゼントボックスが開いて、アイテムが出てくる ----
   let DCAT = null, DSET = {};
   let DCATP = null;
@@ -570,7 +574,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   async function dressBox(s) {
     const d = s.dress, gold = !!d.gold, url = gold ? DSET.present_gold : DSET.present_normal;
     const itemHtml = `${d.thumb ? `<img class="${d.tinted ? "gold" : ""}" src="${esc(d.thumb)}" alt="">` : `<span>👗</span>`}${"<i class='tw'>✦</i>".repeat(6)}`;
-    const text = gold ? "" : `<small><em>${esc(s.nick)}</em> さんから</small><b>${esc(d.name)}</b><span>が届きました！</span>`;
+    const text = gold ? "" : `<small><em>${esc(nmOf(s))}</em> さんから</small><b>${esc(d.name)}</b><span>が届きました！</span>`;
     const dim = gEl("", "gdim" + (gold ? " gold" : ""));
     // ふわ作の動画があれば動画の箱（開く瞬間にアイテムを出す）
     if (url) {
@@ -623,7 +627,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
       if (vid) {
         const c = ["tl", "tr", "bl", "br"].includes(S.mpos) ? S.mpos : "br";
         vid.el.classList.add("q", c);
-        const el = gEl(`<div class="gname"><em>${esc(s.nick)}</em> さんから ${esc(g.name)}</div>`, "gqn " + c);
+        const el = gEl(`<div class="gname"><em>${esc(nmOf(s))}</em> さんから ${esc(g.name)}</div>`, "gqn " + c);
         await wait(Math.max(3000, vid.dur)); await gEnd([el, vid.el], 0); return;
       }
     }
@@ -632,13 +636,13 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
       const vid = await gVideo(g.video_url);
       if (vid) {
         vid.el.classList.add("mid");
-        const el = gEl(`<div class="gname"><em>${esc(s.nick)}</em> さんから ${esc(g.name)}</div>`, "gmidv");
+        const el = gEl(`<div class="gname"><em>${esc(nmOf(s))}</em> さんから ${esc(g.name)}</div>`, "gmidv");
         await wait(Math.max(3000, vid.dur)); await gEnd([el, vid.el], 0); return;
       }
     }
     if (g.tier === "mid") {
       const cv = sparkle(4200, ["#ff7ab8", "#ffd25e", "#8be3ff"], 0.75);
-      const el = gEl(`<span class="gi">${ic}</span><div class="gname"><em>${esc(s.nick)}</em> さんから ${esc(g.name)}</div>`, "gmid");
+      const el = gEl(`<span class="gi">${ic}</span><div class="gname"><em>${esc(nmOf(s))}</em> さんから ${esc(g.name)}</div>`, "gmid");
       await wait(4200); await gEnd([el, cv], 0); return;
     }
     // 大：全画面。動画（背景が透けるWebM）が登録されていれば動画、なければ絵の演出
@@ -647,7 +651,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     const bg = gEl("", "gbig"); bg.style.background = g.effect === "galaxy" ? "radial-gradient(circle at 50% 45%,rgba(120,80,255,.55),rgba(10,6,30,.85) 70%)" : "radial-gradient(circle at 50% 40%,rgba(255,190,90,.35),rgba(20,10,40,.75) 70%)";
     if (vid) bg.style.background = "none";
     const cv = vid ? vid.el : g.effect === "galaxy" ? galaxy(6500) : starfall(6500);
-    const el = gEl(`${vid ? "" : `<span class="gi">${ic}</span>`}<div class="gname"><em>${esc(s.nick)}</em> さんから ${esc(g.name)}！</div>`, "gbig");
+    const el = gEl(`${vid ? "" : `<span class="gi">${ic}</span>`}<div class="gname"><em>${esc(nmOf(s))}</em> さんから ${esc(g.name)}！</div>`, "gbig");
     await wait(vid ? Math.max(3000, vid.dur) : 6500);
     await gEnd([el, bg, cv], 0);
   }
@@ -729,7 +733,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     if (pv) {                                                        // 鳳凰の動画があれば動画で
       const bg = gEl("", "gphx-bg", $("#gtop")); const vid = await gVideo(pv.video_url, $("#gtop"));
       if (vid) {
-        const tx = gEl(`<b>鳳凰降臨</b><small><em>${esc(s.nick)}</em> さん　${esc(s.g.name)} 1,000コンボ！</small>`, "gphx", $("#gtop"));
+        const tx = gEl(`<b>鳳凰降臨</b><small><em>${esc(nmOf(s))}</em> さん　${esc(s.g.name)} 1,000コンボ！</small>`, "gphx", $("#gtop"));
         setTimeout(() => { gEnd([bg, vid.el, tx], 0); setTimeout(() => (phx = false), 700); }, Math.max(4000, vid.dur));
         return;
       }
@@ -737,7 +741,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     }
     const MS = 7500, bg = gEl("", "gphx-bg", $("#gtop"));
     const { cv, x: px } = mkCv($("#gtop"));
-    const tx = gEl(`<b>鳳凰降臨</b><small><em>${esc(s.nick)}</em> さん　${esc(s.g.name)} 1,000コンボ！</small>`, "gphx", $("#gtop"));
+    const tx = gEl(`<b>鳳凰降臨</b><small><em>${esc(nmOf(s))}</em> さん　${esc(s.g.name)} 1,000コンボ！</small>`, "gphx", $("#gtop"));
     const x = px, W = GW, H = GH, U = Math.min(W, H) / 1080, P = [], t0 = performance.now();
     const step = (now) => {
       const t = (now - t0) / 1000, k = t * 1000 / MS; if (k > 1.05 || !cv.isConnected) return;
@@ -896,7 +900,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     };
     const draw = () => { if (!cv.isConnected) return; x.clearRect(0, 0, GW, GH); bowl(); for (const d of state.dice) drawDie(x, d.x, d.y, DS, d.r, d.f); requestAnimationFrame(draw); };
     requestAnimationFrame(draw);
-    const tx = gEl(`<small><em>${esc(s.nick)}</em> さんのチンチロ</small>`, "grb sub");
+    const tx = gEl(`<small><em>${esc(nmOf(s))}</em> さんのチンチロ</small>`, "grb sub");
     for (let ti = 0; ti < rolls.length; ti++) {
       const t = rolls[ti], shon = t === "000", faces = shon ? [rrnd(6) + 1, rrnd(6) + 1, rrnd(6) + 1] : [...t].map(Number);
       const ends = [[-120, -6], [8, 30], [128, -18]].map(([dx, dy]) => [cx + (dx + (Math.random() - 0.5) * 40) * U, cy + (dy + (Math.random() - 0.5) * 24) * U]);
@@ -985,7 +989,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
         spin: (9 + Math.random() * 9) * Math.PI, dur: CC_FAST ? 0.25 : 2.1 + Math.random() * 0.7, delay: CC_FAST ? 0 : i * 0.09 + Math.random() * 0.06,
         hop: 1.6 + Math.random() * 1.4, nb: 2 + Math.random() * 1.5, q: new T.Quaternion() };
     });
-    const tx = gEl(`<small><em>${esc(s.nick)}</em> さんのチンチロ</small>`, "grb sub");
+    const tx = gEl(`<small><em>${esc(nmOf(s))}</em> さんのチンチロ</small>`, "grb sub");
     const T0 = performance.now(), total = Math.max(...dice.map((d) => d.delay + d.dur)) + (CC_FAST ? 0.05 : 0.35);
     await new Promise((ok) => {
       const frame = (now) => {
@@ -1030,7 +1034,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     const cols = ["#ff5fa8", "#ffd25e", "#6fd3ff", "#b6ff8a", "#c58bff", "#ff9f5a", "#8be3ff", "#ffe27a"];
     const fin = -Math.PI / 2 - (seg + 0.5) * st - Math.PI * 2 * 6 + (Math.random() - 0.5) * st * 0.5;   // 6回転してから、決まったマスが上の矢印に来る
     const T0 = performance.now(), DUR = 4600; let th = 0, done = false;
-    const tx = gEl(`<small><em>${esc(s.nick)}</em> さんのルーレット</small>`, "grb sub");
+    const tx = gEl(`<small><em>${esc(nmOf(s))}</em> さんのルーレット</small>`, "grb sub");
     const draw = (now) => {
       if (!cv.isConnected) return; const k = Math.min(1, (now - T0) / DUR); th = fin * (1 - Math.pow(1 - k, 4));
       x.clearRect(0, 0, GW, GH);
