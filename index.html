@@ -133,9 +133,10 @@ a{color:inherit;text-decoration:none}
 @media (min-width:1100px){.feed{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (min-width:1450px){.feed{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .vid{display:block;position:relative}
-.vid.vv .thumb{box-shadow:0 0 0 3px #ff5fa8;border-radius:12px}
-.vid.sos-on .thumb{box-shadow:0 0 0 4px #ff2d4a,0 0 18px rgba(255,45,74,.7);animation:sosb 1.2s ease-in-out infinite}
-@keyframes sosb{50%{box-shadow:0 0 0 4px #ff2d4a,0 0 4px rgba(255,45,74,.2)}}
+.vid.vv .thumb{outline:3px solid #ff5fa8;outline-offset:-3px;border-radius:12px}
+.vid.sos-on .thumb{outline:4px solid #ff2d4a;outline-offset:-4px;animation:sosring 1.2s ease-in-out 2}
+.sos-seen .vid.sos-on .thumb{animation:none}
+@keyframes sosring{50%{outline-color:rgba(255,45,74,.25)}}
 .vid .sostel{position:absolute;left:8px;top:8px;z-index:6;max-width:calc(100% - 16px);background:#ff2d4a;color:#fff;font-weight:900;font-size:13px;padding:4px 10px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .vvok{display:inline-flex;align-items:center;gap:3px;margin-right:6px;background:#ff5fa8;color:#fff;font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 6px 1px 2px;vertical-align:1px}
 .vvok b{background:#fff;color:#ff5fa8;border-radius:3px;padding:0 3px;font-weight:900}
@@ -1435,7 +1436,10 @@ function homeSets() {
   const ok = (s) => s.embeddable !== false;
   return { live: L.filter(ok), up: U.filter(ok), first: F.filter(ok), recent: R.filter(ok) };
 }
+let SOS_SEEN_T = 0;
 function renderHome() {
+  // SOSの点滅はホームを最初に開いたときに2回だけ（2026-12-16 田岸さん「うるさい」）
+  if (!SOS_SEEN_T) SOS_SEEN_T = setTimeout(() => document.documentElement.classList.add("sos-seen"), 2600);
   renderRescue();
   const S = homeSets();
   // アーカイブ（終わった配信）はVぶいには出さない（データは残す）。配信中・配信予約・初配信だけ
@@ -1724,8 +1728,7 @@ function openWatch(vid, push = true) {
     <button class="wb" data-wopen="${esc(c.id)}">カード</button>
     <button class="wb" data-wshare="${esc(vid)}" aria-label="この配信のVぶいのリンクをシェア">↗ シェア</button>
     ${canCollabTo(c) ? `<button class="wb" data-collabgo="${esc(c.id)}">🤝 コラボ申請</button>` : ""}
-    ${DM.on && c.registered && !MINE.some((m) => m.id === c.id) ? `<button class="wb" data-dmch="${esc(c.id)}">✉️ メッセージ</button>` : ""}
-    ${MINE.some((m) => m.id === c.id) ? `<button class="wb" data-set="modopen" data-ch="${esc(c.id)}">🛡 コメント管理</button>` : ""}</div>`;
+</div>`;
   if (s.status === "live") { const R = rescueOf(c.id); kosanMark(c.id, { streamId: s.id, rescueId: R ? R.id : null }); }
   const R0 = s.status === "live" && rescueOf(c.id);
   const canChat = (s.status === "live" || s.status === "upcoming") && s.chat_enabled !== false;
@@ -2789,7 +2792,6 @@ function ocQuestion(ch, cur) {
       <div class="ocpick">${ocDiagram("yes")}<p><b>入れてみる（無料・10分くらい）</b><br>YouTubeのコメントも配信画面に出せて、<b>Vぶいのコメントとまとめて</b>1つのコメント欄に並びます。</p><button class="gbtn" data-set="ocstep" data-v="install" data-ch="${esc(ch)}">わんコメを入れてみる</button></div>
       <div class="ocpick">${ocDiagram("no")}<p><b>いまはこのまま</b><br>アプリは増やさず、Vぶいから来たコメントだけを<b>画面のすみっこ</b>に出します。</p><button class="sbtn" data-set="occhoice" data-v="no" data-ch="${esc(ch)}">いまはこのままでいい</button></div>
     </div>
-    <button class="lnk2" data-set="ocstep" data-v="q1" data-ch="${esc(ch)}">‹ 前の質問にもどる</button>
   </div>`;
   if (step === "install") return `<div class="ocq">
     <p class="ocqt">わんコメの入れ方<small>OBSを入れた時とほぼ同じです。終わったら、いちばん下のボタンを押してね</small></p>
@@ -3569,7 +3571,7 @@ async function rankLoad() {
     r = { stream: add(r.stream, GD.rank?.[gSid] || 0), days: add(r.days, GD.rank?.["c:" + cid] || 0) };
   }
   const list = rkMode === "stream" ? r.stream : r.days, medal = ["🥇", "🥈", "🥉"];
-  box.innerHTML = `<div class="rk"><button data-rk="stream" aria-pressed="${rkMode === "stream"}">この配信</button><button data-rk="days" aria-pressed="${rkMode === "days"}">30日間</button></div>
+  box.innerHTML = `<div class="rk"><button data-rk="stream" aria-pressed="${rkMode === "stream"}">この配信</button><button data-rk="days" aria-pressed="${rkMode === "days"}">月間</button></div>
     ${list.length ? `<ol>${list.map((x, i) => `<li><span class="no">${medal[i] || i + 1}</span><b${x.k ? ` class="vnm" data-dmk="${esc(x.k)}" data-dmn="${esc(x.nick || "")}"` : ""}>${esc(x.nick || "リスナー")}</b><span>${coinFmt(x.total)}</span></li>`).join("")}</ol>` : `<p class="empty">まだギフトはありません。<br>🎁 最初の応援になろう！</p>`}`;
 }
 document.addEventListener("click", (e) => {
