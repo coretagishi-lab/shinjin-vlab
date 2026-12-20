@@ -466,7 +466,9 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   async function gEnd(els, ms) { await wait(ms); els.forEach((e) => e && e.classList.add("gout")); await wait(600); els.forEach((e) => e && e.remove()); }
   const lvOf = (n) => Math.min(9, Math.floor(n / 100));   // 100コンボごとに札が豪華になる
 
-  const gIc = (g) => (g.img ? `<img class="gim${g.gold ? " gold" : ""}" src="${esc(g.img)}" alt="">` : /^https?:\/\//.test(g.icon || "") ? `<img class="gim sq" src="${esc(g.icon)}" alt="">` : esc(g.icon || "🎁"));   // 絵（着せ替えのサムネ・静止画ギフトの画像）か絵文字   // 絵（着せ替えのサムネ）か絵文字
+  // 拍手〜ラメリボン（10〜50コイン）：ふわ制作の絵文字風の素材を、今までの絵文字と同じ出方で出す（絵文字そのものは使わない・2026-12-20）
+  const gMat = (g) => (g && g.effect === "material" && /^[a-z0-9-]+$/.test(g.id || "") ? `fx/gifts/materials/${g.id}.png?v=1` : "");
+  const gIc = (g) => (g.img ? `<img class="gim${g.gold ? " gold" : ""}" src="${esc(g.img)}" alt="">` : gMat(g) ? `<img class="gim sq" src="${esc(gMat(g))}" alt="">` : /^https?:\/\//.test(g.icon || "") ? `<img class="gim sq" src="${esc(g.icon)}" alt="">` : esc(g.icon || "🎁"));   // 絵（着せ替えのサムネ・静止画ギフトの画像）か絵文字   // 絵（着せ替えのサムネ）か絵文字
   const isCenter = (g) => g.effect === "phoenix" || !!g.video_url;   // 動画のギフト（鳳凰・ガラスのお城など）は真ん中に大きく出す
   // 100コンボごと：右下の札が「ドン」と大きく跳ねる（真ん中には出さない）
   function chipBoom(s) { const c = s.chip; if (!c) return; c.classList.remove("boom"); void c.offsetWidth; c.classList.add("boom"); }
@@ -622,7 +624,8 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     if (s.rand) return s.rand.gid === "roulette" ? roulettePlay(s) : chinchiroPlay(s);
     const g = s.g, ic = gIc(g);
     // 中ギフト（380〜900コイン）：画面の4分の1の枠に、ライバーが選んだ角（右上・右下・左上・左下）で出す
-    const isMid = g.size ? g.size === "mid" : Number(g.price) >= 380 && Number(g.price) <= 900;
+    // いちごカップケーキ〜花束（100〜270コイン）の3DCGエフェクトも同じ4分の1の枠で出す（effect が video_q。2026-12-20）
+    const isMid = g.effect === "video_q" || (g.size ? g.size === "mid" : Number(g.price) >= 380 && Number(g.price) <= 900);
     if (isMid && g.video_url) {
       const vid = await gVideo(g.video_url);
       if (vid) {
