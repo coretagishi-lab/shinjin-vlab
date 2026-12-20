@@ -1,9 +1,66 @@
--- テスト用データベース（vtuber-lab-test）を本番とそろえる（2026-12-20 Claude 作成）
--- 本番（sgmzyhvhwbqyudayboes）で 12/10 以降に入れた変更を、順番にまとめたもの。テスト用データベースの SQL Editor で1回だけ実行する
--- 途中でエラーが出たら全部取り消される（中途半端には入らない）。エラーの画面を Claude に送れば直す
+-- テスト用データベース（vtuber-lab-test）を本番とそろえる（2026-12-20 Claude 作成・第2版）
+-- 本番で 12/10 以降に入れた変更を、入れた順番に1つずつ実行する。1つが失敗しても他は進み、最後に結果の一覧が出る
 set check_function_bodies = off;
+create table if not exists public._sync_log (n serial, step text, result text, at timestamptz default now());
+truncate public._sync_log;
+
+-- ===== 20261210_test_reset_accounts.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
+-- 通しテスト用：指定したアカウント（とその人が本人登録したチャンネル）を「まっさら」に戻す（2026-12-10 田岸さん指示）
+--   p_dry = true（初期値）のときは数えるだけで何も消さない。運営（サーバー）だけが呼べる
+create or replace function public.test_reset_accounts(p_emails text[], p_dry boolean default true)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid[]; c text[]; r jsonb;
+begin
+  select coalesce(array_agg(id), '{}') into u from auth.users where lower(email) in (select lower(x) from unnest(p_emails) x);
+  select coalesce(array_agg(id), '{}') into c from channels where owner_user_id = any(u);
+  r := jsonb_build_object(
+    'users', (select coalesce(jsonb_agg(email), '[]') from auth.users where id = any(u)),
+    'channels', (select coalesce(jsonb_agg(title), '[]') from channels where id = any(c)),
+    'gift_sends', (select count(*) from gift_sends where user_id = any(u) or channel_id = any(c)),
+    'wallet_lots', (select count(*) from wallet_lots where user_id = any(u)),
+    'coins', (select coalesce(sum(remaining), 0) from wallet_lots where user_id = any(u)),
+    'comments', (select count(*) from vbui_comments where user_id = any(u) or channel_id = any(c)),
+    'rescue_calls', (select count(*) from rescue_calls where channel_id = any(c)),
+    'oshi', (select count(*) from oshi where user_id = any(u)));
+  if p_dry then return r || '{"dry": true}'; end if;
+  delete from gift_ticker where channel_id = any(c);
+  delete from gift_sends where user_id = any(u) or channel_id = any(c);
+  delete from creator_payouts where channel_id = any(c);
+  delete from wallet_debts where user_id = any(u);
+  delete from wallet_clawbacks where user_id = any(u);
+  delete from wallet_ledger where user_id = any(u);
+  delete from wallet_lots where user_id = any(u);
+  delete from stripe_customers where user_id = any(u);
+  delete from vbui_comments where user_id = any(u) or channel_id = any(c);
+  delete from rescue_calls where channel_id = any(c);
+  delete from dressup_equip where channel_id = any(c);
+  delete from dressup_owned where channel_id = any(c) or from_user = any(u);
+  delete from collab_requests where from_channel = any(c) or to_channel = any(c);
+  delete from referrals where referred_channel_id = any(c) or referrer_channel_id = any(c);
+  delete from referral_codes where channel_id = any(c);
+  delete from connect_accounts where channel_id = any(c) or owner_user_id = any(u);
+  delete from channel_mod where channel_id = any(c);
+  delete from channel_bans where channel_id = any(c) or user_id = any(u);
+  delete from overlay_status where channel_id = any(c);
+  delete from overlay_keys where channel_id = any(c);
+  delete from push_subs where user_id = any(u);
+  update channels set owner_user_id = null, registered = false, registered_at = null, collab_open = false, collab_genres = null,
+    custom_title = null, custom_bio = null, custom_icon_url = null, banner_url = null where id = any(c);
+  delete from auth.users where id = any(u);   -- プロフィール・推しリストも一緒に消える。次にGoogleでログインすると新規登録になる
+  return r || '{"done": true}';
+end $$;
+revoke all on function public.test_reset_accounts(text[], boolean) from public, anon, authenticated;
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261210_test_reset_accounts.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261210_test_reset_accounts.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261210_channel_stats_cache.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- 名鑑（channel_list）の読み込みが重く、混んでいると3秒の制限を超えて失敗していた（2026-12-10 iPadで「配信中0」）
 --   原因：開くたびに配信3万件以上を数え直していた（約1.6秒）。配信回数・合計時間・最高視聴者数を表に置いて、5分ごとに数え直す
 create table if not exists public.channel_stats_cache (
@@ -52,59 +109,48 @@ create or replace view public.channel_list as
   WHERE c.status = ANY (ARRAY['active'::text, 'graduated'::text]);
 
 select cron.schedule('vtuber-channel-stats-cache', '*/5 * * * *', 'select public.refresh_channel_stats_cache()');
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261210_channel_stats_cache.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261210_channel_stats_cache.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
--- ===== 20261210_test_reset_accounts.sql =====
--- 通しテスト用：指定したアカウント（とその人が本人登録したチャンネル）を「まっさら」に戻す（2026-12-10 田岸さん指示）
---   p_dry = true（初期値）のときは数えるだけで何も消さない。運営（サーバー）だけが呼べる
-create or replace function public.test_reset_accounts(p_emails text[], p_dry boolean default true)
-returns jsonb language plpgsql security definer set search_path = public as $$
-declare u uuid[]; c text[]; r jsonb;
+-- ===== 20261211_restore_grants_and_avatar.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
+-- 1) アカウント移行のときに消えていた「誰でも読める」許可を戻す（2026-12-11 本番に適用済み）
+--    これがないと演出画面がギフトの一覧を読めず、全部「🎁ギフト」になり豪華演出も出ない
+grant select on public.gift_catalog  to anon, authenticated;
+grant select on public.gift_ticker   to anon, authenticated;
+grant select on public.dressup_items to anon, authenticated;
+grant insert on public.watch_log     to anon, authenticated;
+
+-- 2) コメント・ギフト・救援のアイコンが空なら、Googleのアイコンを入れる
+--    （わんコメで全員Vぶいのロゴになっていた件）
+create or replace function public.vbui_comment_avatar_fill() returns trigger
+language plpgsql security definer set search_path = public, auth as $$
 begin
-  select coalesce(array_agg(id), '{}') into u from auth.users where lower(email) in (select lower(x) from unnest(p_emails) x);
-  select coalesce(array_agg(id), '{}') into c from channels where owner_user_id = any(u);
-  r := jsonb_build_object(
-    'users', (select coalesce(jsonb_agg(email), '[]') from auth.users where id = any(u)),
-    'channels', (select coalesce(jsonb_agg(title), '[]') from channels where id = any(c)),
-    'gift_sends', (select count(*) from gift_sends where user_id = any(u) or channel_id = any(c)),
-    'wallet_lots', (select count(*) from wallet_lots where user_id = any(u)),
-    'coins', (select coalesce(sum(remaining), 0) from wallet_lots where user_id = any(u)),
-    'comments', (select count(*) from vbui_comments where user_id = any(u) or channel_id = any(c)),
-    'rescue_calls', (select count(*) from rescue_calls where channel_id = any(c)),
-    'oshi', (select count(*) from oshi where user_id = any(u)));
-  if p_dry then return r || '{"dry": true}'; end if;
-  delete from gift_ticker where channel_id = any(c);
-  delete from gift_sends where user_id = any(u) or channel_id = any(c);
-  delete from creator_payouts where channel_id = any(c);
-  delete from wallet_debts where user_id = any(u);
-  delete from wallet_clawbacks where user_id = any(u);
-  delete from wallet_ledger where user_id = any(u);
-  delete from wallet_lots where user_id = any(u);
-  delete from stripe_customers where user_id = any(u);
-  delete from vbui_comments where user_id = any(u) or channel_id = any(c);
-  delete from rescue_calls where channel_id = any(c);
-  delete from dressup_equip where channel_id = any(c);
-  delete from dressup_owned where channel_id = any(c) or from_user = any(u);
-  delete from collab_requests where from_channel = any(c) or to_channel = any(c);
-  delete from referrals where referred_channel_id = any(c) or referrer_channel_id = any(c);
-  delete from referral_codes where channel_id = any(c);
-  delete from connect_accounts where channel_id = any(c) or owner_user_id = any(u);
-  delete from channel_mod where channel_id = any(c);
-  delete from channel_bans where channel_id = any(c) or user_id = any(u);
-  delete from overlay_status where channel_id = any(c);
-  delete from overlay_keys where channel_id = any(c);
-  delete from push_subs where user_id = any(u);
-  update channels set owner_user_id = null, registered = false, registered_at = null, collab_open = false, collab_genres = null,
-    custom_title = null, custom_bio = null, custom_icon_url = null, banner_url = null where id = any(c);
-  delete from auth.users where id = any(u);   -- プロフィール・推しリストも一緒に消える。次にGoogleでログインすると新規登録になる
-  return r || '{"done": true}';
+  if new.avatar_url is null and new.user_id is not null and coalesce(new.kind, 'comment') in ('comment', 'gift', 'rescue') then
+    select coalesce(nullif(p.avatar_url, ''), u.raw_user_meta_data->>'avatar_url', u.raw_user_meta_data->>'picture')
+      into new.avatar_url
+      from auth.users u left join public.profiles p on p.user_id = u.id
+     where u.id = new.user_id;
+  end if;
+  return new;
 end $$;
-revoke all on function public.test_reset_accounts(text[], boolean) from public, anon, authenticated;
-
--- ===== 20261211_badge_images.sql =====
--- バッジの絵（スタンプ）。ふわさんのデザインが届いたら、ここにURLを入れる（無いあいだは仮のスタンプを出す）
-alter table public.badge_defs add column if not exists image_url text;
+revoke all on function public.vbui_comment_avatar_fill() from public, anon, authenticated;
+drop trigger if exists vbui_comment_avatar_fill on public.vbui_comments;
+create trigger vbui_comment_avatar_fill before insert on public.vbui_comments
+  for each row execute function public.vbui_comment_avatar_fill();
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261211_restore_grants_and_avatar.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261211_restore_grants_and_avatar.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261211_badges.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- バッジ・ミッション・連続視聴（2026-12-11 通しテスト1回目の声）
 --   ・小さなミッションを達成するとバッジがもらえる（演出なし。マイページの一覧に静かに増える）
 --   ・バッジは3つまで選んで、名前の前に出せる（OBS・わんコメ・視聴画面のコメントに出る）
@@ -263,8 +309,15 @@ revoke all on function public.vbui_comment_badges() from public, anon, authentic
 drop trigger if exists vbui_comment_badges on public.vbui_comments;
 create trigger vbui_comment_badges before insert on public.vbui_comments
   for each row execute function public.vbui_comment_badges();
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261211_badges.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261211_badges.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261211_referral_v2.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- 紹介制度の作り直し（2026-12-11 田岸さんの仕様）
 --   ここでの「%」は、獲得コインの額面（1コインの金額）に対して、配信者に届く割合（＝画面に出す報酬の目安）
 --   ・ベース：約70%（登録者1,000人超えで約85%）＝今まで通り（内部の還元率 50%／60%）
@@ -382,8 +435,26 @@ end $$;
 revoke all on function public.reward_factor() from public, anon, authenticated;
 revoke all on function public.referral_bonus(text, timestamptz) from public, anon, authenticated;
 revoke all on function public.payout_close(date) from public, anon, authenticated;
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261211_referral_v2.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261211_referral_v2.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
+
+-- ===== 20261211_badge_images.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
+-- バッジの絵（スタンプ）。ふわさんのデザインが届いたら、ここにURLを入れる（無いあいだは仮のスタンプを出す）
+alter table public.badge_defs add column if not exists image_url text;
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261211_badge_images.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261211_badge_images.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261211_referral_v3_rules.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- 紹介特典の境界条件（2026-12-11 本人決定）
 --  決定1：ベースの割合は「前の月の月末時点の登録者数」で、その月まるごと固定する
 --         月末で1,000人を超えていれば翌月から60%（表示 約85%）。月の途中で超えても、その月は今まで通り
@@ -507,34 +578,15 @@ end $$;
 
 revoke all on function public.base_rate_for(text, timestamptz) from public, anon, authenticated;
 revoke all on function public.referral_bonus(text, timestamptz) from public, anon, authenticated;
-
--- ===== 20261211_restore_grants_and_avatar.sql =====
--- 1) アカウント移行のときに消えていた「誰でも読める」許可を戻す（2026-12-11 本番に適用済み）
---    これがないと演出画面がギフトの一覧を読めず、全部「🎁ギフト」になり豪華演出も出ない
-grant select on public.gift_catalog  to anon, authenticated;
-grant select on public.gift_ticker   to anon, authenticated;
-grant select on public.dressup_items to anon, authenticated;
-grant insert on public.watch_log     to anon, authenticated;
-
--- 2) コメント・ギフト・救援のアイコンが空なら、Googleのアイコンを入れる
---    （わんコメで全員Vぶいのロゴになっていた件）
-create or replace function public.vbui_comment_avatar_fill() returns trigger
-language plpgsql security definer set search_path = public, auth as $$
-begin
-  if new.avatar_url is null and new.user_id is not null and coalesce(new.kind, 'comment') in ('comment', 'gift', 'rescue') then
-    select coalesce(nullif(p.avatar_url, ''), u.raw_user_meta_data->>'avatar_url', u.raw_user_meta_data->>'picture')
-      into new.avatar_url
-      from auth.users u left join public.profiles p on p.user_id = u.id
-     where u.id = new.user_id;
-  end if;
-  return new;
-end $$;
-revoke all on function public.vbui_comment_avatar_fill() from public, anon, authenticated;
-drop trigger if exists vbui_comment_avatar_fill on public.vbui_comments;
-create trigger vbui_comment_avatar_fill before insert on public.vbui_comments
-  for each row execute function public.vbui_comment_avatar_fill();
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261211_referral_v3_rules.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261211_referral_v3_rules.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261212_badges_100.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- バッジを約110種類に増やす（2026-12-12 田岸さん）
 --   ・バッジごとに「何を数えるか（metric）」と「何回で もらえるか（threshold）」を持たせ、数え直しは1つの仕組みで行う
 --   ・古参：同じ子の配信に通った回数（合計）で 5〜1000回、名前がどんどん格上げ（1000回は「古の古参」）
@@ -683,8 +735,15 @@ begin
 end $$;
 revoke all on function public.badges_refresh() from public, anon;
 grant execute on function public.badges_refresh() to authenticated;
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261212_badges_100.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261212_badges_100.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261212_comment_badge_images.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- コメントに「選んだバッジ（ID）」「連続視聴の回数」「飾りなしの名前」を一緒に記録する（2026-12-12）
 --   OBSの演出画面・視聴画面では、名前の前のバッジを絵文字ではなくスタンプの絵で出すため
 --   わんコメには今まで通り、絵文字つきの名前（nickname）を送る
@@ -715,8 +774,35 @@ begin
   return new;
 end $$;
 revoke all on function public.vbui_comment_badges() from public, anon, authenticated;
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261212_comment_badge_images.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261212_comment_badge_images.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
+
+-- ===== 20261214_events_meta.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
+-- サイトへのアクセスとVぶいの中の動きを追えるようにする（2026-12-14 田岸さん「裏でVVの動きやアクセスを追えるように」）
+--   events に「おまけの情報（meta）」を足す：どこから来たか（参照元のドメインだけ）・入口・スマホかPCか・初めての端末か など
+--   個人を特定する情報（メール・名前・IPアドレス・URLの全文）は入れない
+alter table public.events add column if not exists meta jsonb;
+alter table public.events drop constraint if exists events_meta_small;
+alter table public.events add constraint events_meta_small check (meta is null or pg_column_size(meta) <= 1500);
+alter table public.events drop constraint if exists events_kind_short;
+alter table public.events add constraint events_kind_short check (char_length(kind) <= 40) not valid;
+create index if not exists events_created_idx on public.events (created_at);
+-- 誰でも「書き込み」だけはできる（今まで通り）。それ以外の強い権限は外す（データは消さない）
+revoke truncate, trigger, references on public.events from anon, authenticated;
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261214_events_meta.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261214_events_meta.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261214_dm_collab.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- メッセージ（DM）とコラボ募集の強化（2026-12-14 田岸さん・ふわさん案）
 --   ・DMは「電気通信事業の届出」が受理されるまで公開しない：app_config の dm_enabled が 'true' になるまでは運営だけが使える
 --   ・既読は付けない（自分が読んだ位置は自分だけが見られる dm_reads にだけ持つ。相手には一切返さない）
@@ -1015,21 +1101,15 @@ grant execute on function public.dm_request(uuid, text, text), public.dm_request
 revoke all on function public.dm_who(uuid), public.dm_blocked(uuid, uuid), public.dm_is_vtuber(uuid), public.dm_is_admin(), public.collab_to_friend() from public, anon, authenticated;
 grant execute on function public.dm_enabled() to anon, authenticated;
 insert into public.app_config (key, value) values ('dm_enabled', 'false') on conflict (key) do nothing;
-
--- ===== 20261214_events_meta.sql =====
--- サイトへのアクセスとVぶいの中の動きを追えるようにする（2026-12-14 田岸さん「裏でVVの動きやアクセスを追えるように」）
---   events に「おまけの情報（meta）」を足す：どこから来たか（参照元のドメインだけ）・入口・スマホかPCか・初めての端末か など
---   個人を特定する情報（メール・名前・IPアドレス・URLの全文）は入れない
-alter table public.events add column if not exists meta jsonb;
-alter table public.events drop constraint if exists events_meta_small;
-alter table public.events add constraint events_meta_small check (meta is null or pg_column_size(meta) <= 1500);
-alter table public.events drop constraint if exists events_kind_short;
-alter table public.events add constraint events_kind_short check (char_length(kind) <= 40) not valid;
-create index if not exists events_created_idx on public.events (created_at);
--- 誰でも「書き込み」だけはできる（今まで通り）。それ以外の強い権限は外す（データは消さない）
-revoke truncate, trigger, references on public.events from anon, authenticated;
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261214_dm_collab.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261214_dm_collab.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261214_vv_stats.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- Vぶいのアクセス・行動の統計（2026-12-14）
 -- 1) events.kind の古い許可リスト（page_view など6種類だけ）のせいで、12/14 に足した visit・tab・login などが
 --    すべて弾かれて記録されていなかった → 英小文字と _ の名前なら何でも入るようにする
@@ -1117,8 +1197,39 @@ select jsonb_build_object(
 $$;
 revoke all on function public.vv_stats(int) from public, anon, authenticated;
 grant execute on function public.vv_stats(int) to service_role;
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261214_vv_stats.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261214_vv_stats.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
+
+-- ===== 20261215_perf.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
+-- 重くならないための見直し（2026-12-15）
+-- 1) 行ごとのアクセス制御で auth.uid() を毎行呼んでいたのを、1回だけ呼ぶ形に（中身の条件は同じ）
+alter policy own_oshi on public.oshi using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+alter policy own_profile on public.profiles using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+alter policy "own visits add" on public.stream_visits with check (user_id = (select auth.uid()));
+alter policy "own visits read" on public.stream_visits using (user_id = (select auth.uid()));
+alter policy "own badges" on public.user_badges using (user_id = (select auth.uid()));
+alter policy "anyone can log watch" on public.watch_log with check ((user_id is null) or (user_id = (select auth.uid())));
+-- 2) 相手側から引くときに使う列に索引（メッセージ・推し・救援・コラボ申請）
+create index if not exists dm_links_b_idx on public.dm_links (b);
+create index if not exists dm_blocks_blocked_idx on public.dm_blocks (blocked);
+create index if not exists oshi_channel_idx on public.oshi (channel_id);
+create index if not exists rescue_calls_channel_idx on public.rescue_calls (channel_id);
+create index if not exists collab_requests_to_channel_idx on public.collab_requests (to_channel);
+create index if not exists user_badges_badge_idx on public.user_badges (badge);
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261215_perf.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261215_perf.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261215_dm_more.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- メッセージを、コラボ申請以外からも送れるように（2026-12-15 田岸さん）
 --  ・コメントの名前／ギフトランキングの名前から、リスナーどうしでも送れる
 --  ・最初の1通はかならずリクエスト。承認されるまでは1通だけ（これまでどおり）
@@ -1247,25 +1358,15 @@ begin
 end $$;
 drop trigger if exists channels_collab_on_register on public.channels;
 create trigger channels_collab_on_register before update of registered on public.channels for each row execute function public.collab_on_register();
-
--- ===== 20261215_perf.sql =====
--- 重くならないための見直し（2026-12-15）
--- 1) 行ごとのアクセス制御で auth.uid() を毎行呼んでいたのを、1回だけ呼ぶ形に（中身の条件は同じ）
-alter policy own_oshi on public.oshi using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
-alter policy own_profile on public.profiles using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
-alter policy "own visits add" on public.stream_visits with check (user_id = (select auth.uid()));
-alter policy "own visits read" on public.stream_visits using (user_id = (select auth.uid()));
-alter policy "own badges" on public.user_badges using (user_id = (select auth.uid()));
-alter policy "anyone can log watch" on public.watch_log with check ((user_id is null) or (user_id = (select auth.uid())));
--- 2) 相手側から引くときに使う列に索引（メッセージ・推し・救援・コラボ申請）
-create index if not exists dm_links_b_idx on public.dm_links (b);
-create index if not exists dm_blocks_blocked_idx on public.dm_blocks (blocked);
-create index if not exists oshi_channel_idx on public.oshi (channel_id);
-create index if not exists rescue_calls_channel_idx on public.rescue_calls (channel_id);
-create index if not exists collab_requests_to_channel_idx on public.collab_requests (to_channel);
-create index if not exists user_badges_badge_idx on public.user_badges (badge);
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261215_dm_more.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261215_dm_more.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261215b_collab_once.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- コラボ申請は相手1人につき1回きりにする（2026-12-15 田岸さん決定。前は1日1回）
 alter table public.dm_links add column if not exists collab_from uuid[] not null default '{}';
 update public.dm_links set collab_from = array[collab_by] where collab_by is not null and collab_from = '{}';
@@ -1310,8 +1411,15 @@ begin
   insert into dm_reads (user_id, peer, last_id) values (me, p_to, r.id) on conflict (user_id, peer) do update set last_id = greatest(dm_reads.last_id, excluded.last_id);
   return jsonb_build_object('ok', true, 'sent', true, 'id', r.id);
 end $$;
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261215b_collab_once.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261215b_collab_once.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261215c_japanese_only.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- 名鑑は日本語で活動するライバーだけにする（2026-12-15 田岸さん「日本語だけでいい」）
 -- 判定：ひらがな（「の」を除く）が1文字も無く、かつ「ハングル」「中国語でよく使う字・言い回し」「英字だけ（カナも漢字も無い）」のどれか。
 --       説明文と配信タイトルが合わせて10文字未満のときは判定しない（名前だけでは決めない）。本人登録したライバーは対象外。
@@ -1353,8 +1461,15 @@ create trigger channels_lang_check before insert or update of title, description
 
 -- いま載っている分
 select count(*) filter (where public.vv_channel_lang_check(id)) from public.channels where status = 'active' and not registered;
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261215c_japanese_only.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261215c_japanese_only.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261215d_terms_agree.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- 新しく登録するときの「利用規約に同意する」のチェックを記録する（2026-12-15 田岸さん）
 -- 利用規約には配信者向け利用条件も含まれる。リスナーもVTuberも同じ同意。
 alter table public.profiles add column if not exists terms_agreed_at timestamptz;
@@ -1368,8 +1483,100 @@ begin
 end $$;
 revoke all on function public.terms_agree() from public, anon;
 grant execute on function public.terms_agree() to authenticated;
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261215d_terms_agree.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261215d_terms_agree.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
+
+-- ===== 20261216_utm_detail.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
+-- 流入元の細かい集計（utm_source×utm_medium×utm_campaign）を足す（2026-12-16 ふわ案・田岸さんから受け取り）
+-- 既存の sources（ref）・utm（src）はそのまま
+create or replace function public.vv_stats(p_days int default 7) returns jsonb
+language sql stable security definer set search_path = public as $$
+with staff as (
+  select distinct session_id from events where meta->>'st' = '1'
+), ev as (
+  select e.*, coalesce(e.meta->>'v', e.session_id || ':' || to_char(e.created_at at time zone 'Asia/Tokyo', 'YYYYMMDD')) as vid,
+         (e.created_at at time zone 'Asia/Tokyo')::date as d
+  from events e
+  where e.created_at >= now() - make_interval(days => greatest(1, least(p_days, 90)))
+    and e.session_id is not null and e.session_id not in (select session_id from staff)
+), vis as (   -- 1回の訪問ごと
+  select vid, min(session_id) as dev, min(created_at) as t0, max(created_at) as t1, min(d) as d,
+         bool_or(kind = 'visit' and meta->>'first' in ('1', 'true')) as first,
+         max(case when kind = 'leave' then (meta->>'sec')::int end) as leave_sec,
+         count(*) filter (where kind not in ('visit', 'leave', 'err', 'impression')) as acts,
+         bool_or(kind = 'page_view') as card, bool_or(kind in ('click_watch', 'watch_open')) as watch,
+         bool_or(kind = 'ov' and meta->>'id' = 'join') as join_open, bool_or(kind in ('signup', 'login')) as login,
+         bool_or(kind = 'oshi_add') as oshi, bool_or(kind = 'charge') as charge, bool_or(kind = 'gift') as gift,
+         bool_or(kind = 'comment') as comment, bool_or(kind in ('dm_req', 'dm_send')) as dm,
+         bool_or(kind = 'tab' and meta->>'t' = 'discover') as t_discover, bool_or(kind = 'tab' and meta->>'t' = 'dir') as t_dir,
+         bool_or(kind = 'tab' and meta->>'t' = 'msg') as t_msg, bool_or(kind = 'tab' and meta->>'t' = 'my') as t_my
+  from ev group by vid
+  having bool_or(kind = 'visit')
+), vis2 as (
+  select *, greatest(coalesce(leave_sec, 0), extract(epoch from t1 - t0)::int) as sec from vis
+), firstv as (   -- 端末ごと・日ごとの最初の訪問（どこから来たかを数える）
+  select distinct on (session_id, d) session_id, d, meta from ev where kind = 'visit' order by session_id, d, created_at
+), lastleave as (   -- 訪問ごとの最後の「離れた」記録 ＝ 離脱した場所
+  select distinct on (vid) vid, meta from ev where kind = 'leave' order by vid, created_at desc
+)
+select jsonb_build_object(
+  'days', p_days,
+  'at', now(),
+  'note', '運営・テストアカウントの端末は除外。訪問＝開いてから30分以上はなれるまで。直帰＝何も操作せずに離れた訪問',
+  'total', (select jsonb_build_object(
+      'visitors', count(distinct dev), 'visits', count(*), 'new_devices', count(*) filter (where first),
+      'bounce_pct', round(100.0 * count(*) filter (where acts = 0) / nullif(count(*), 0), 1),
+      'median_sec', percentile_cont(0.5) within group (order by sec),
+      'returning_devices', (select count(*) from (select dev from vis2 group by dev having count(distinct d) >= 2) x)
+    ) from vis2),
+  'daily', (select coalesce(jsonb_agg(x order by x.d), '[]') from (
+      select d, count(distinct dev) as visitors, count(*) as visits, count(*) filter (where first) as new,
+             round(100.0 * count(*) filter (where acts = 0) / nullif(count(*), 0)) as bounce_pct,
+             percentile_cont(0.5) within group (order by sec) as median_sec
+      from vis2 group by d) x),
+  'sources', (select coalesce(jsonb_agg(x), '[]') from (select coalesce(nullif(meta->>'ref', ''), 'direct') as ref, count(*) as n from firstv group by 1 order by 2 desc limit 15) x),
+  'utm', (select coalesce(jsonb_agg(x), '[]') from (select meta->>'src' as src, count(*) as n from firstv where meta->>'src' is not null group by 1 order by 2 desc limit 10) x),
+  'utm_detail', (select coalesce(jsonb_agg(x), '[]') from (select meta->>'src' as src, meta->>'med' as med, meta->>'cmp' as cmp, count(*) as n from firstv where meta->>'src' is not null group by 1, 2, 3 order by 4 desc limit 20) x),
+  'landing', (select coalesce(jsonb_agg(x), '[]') from (select coalesce(meta->>'land', '?') as land, count(*) as n from firstv group by 1 order by 2 desc) x),
+  'device', (select coalesce(jsonb_agg(x), '[]') from (select coalesce(meta->>'dev', '?') as dev, count(*) filter (where meta->>'pwa' in ('1', 'true')) as pwa, count(*) as n from firstv group by 1 order by 3 desc) x),
+  'funnel', (select jsonb_build_object(
+      'visits', count(*), 'card', count(*) filter (where card), 'watch', count(*) filter (where watch),
+      'join_open', count(*) filter (where join_open), 'login', count(*) filter (where login), 'oshi', count(*) filter (where oshi),
+      'comment', count(*) filter (where comment), 'charge', count(*) filter (where charge), 'gift', count(*) filter (where gift), 'dm', count(*) filter (where dm),
+      'tab_discover', count(*) filter (where t_discover), 'tab_dir', count(*) filter (where t_dir), 'tab_msg', count(*) filter (where t_msg), 'tab_my', count(*) filter (where t_my)
+    ) from vis2),
+  'exits', (select coalesce(jsonb_agg(x), '[]') from (
+      select case when l.meta->>'w' = '1' then 'watch' when l.meta->>'ov' is not null then 'ov:' || (l.meta->>'ov') when l.meta->>'card' = '1' then 'card' else 'tab:' || coalesce(l.meta->>'t', '?') end as place,
+             count(*) as n, round(avg(case when v.acts = 0 then 1 else 0 end) * 100) as bounce_pct
+      from lastleave l join vis2 v using (vid) group by 1 order by 2 desc limit 15) x),
+  'scroll', (select coalesce(jsonb_agg(x), '[]') from (
+      select meta->>'from' as tab, count(*) as n, percentile_cont(0.5) within group (order by (meta->>'sd')::int) as median_pct,
+             percentile_cont(0.5) within group (order by (meta->>'sec')::int) as median_sec
+      from ev where kind = 'tab' and meta ? 'from' group by 1 order by 2 desc) x),
+  'tabs', (select coalesce(jsonb_agg(x), '[]') from (select meta->>'t' as tab, count(*) as n from ev where kind = 'tab' group by 1 order by 2 desc) x),
+  'overlays', (select coalesce(jsonb_agg(x), '[]') from (select meta->>'id' as id, count(*) as n from ev where kind = 'ov' group by 1 order by 2 desc limit 15) x),
+  'actions', (select coalesce(jsonb_agg(x), '[]') from (select kind, coalesce(meta->>'k', '') as k, count(*) as n from ev where kind in ('seg', 'mode', 'sort', 'search', 'push_on', 'share_card') group by 1, 2 order by 3 desc limit 20) x),
+  'top_cards', (select coalesce(jsonb_agg(x), '[]') from (select c.title, count(*) as n, count(distinct ev.session_id) as devs from ev join channels c on c.id = ev.channel_id where ev.kind = 'page_view' and ev.vid in (select vid from vis2) group by 1 order by 2 desc limit 10) x),
+  'top_watch', (select coalesce(jsonb_agg(x), '[]') from (select c.title, count(*) as n, count(distinct ev.session_id) as devs from ev join channels c on c.id = ev.channel_id where ev.kind in ('click_watch', 'watch_open') and ev.vid in (select vid from vis2) group by 1 order by 2 desc limit 10) x),
+  'watch_sec', (select jsonb_build_object('n', count(*), 'median', percentile_cont(0.5) within group (order by (meta->>'sec')::int)) from ev where kind = 'watch_close'),
+  'hours', (select coalesce(jsonb_agg(x order by x.h), '[]') from (select extract(hour from created_at at time zone 'Asia/Tokyo')::int as h, count(*) as n from ev where kind = 'visit' group by 1) x),
+  'errors', (select coalesce(jsonb_agg(x), '[]') from (select meta->>'m' as m, meta->>'at' as at, count(*) as n from ev where kind = 'err' group by 1, 2 order by 3 desc limit 8) x)
+);
+$$;
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261216_utm_detail.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261216_utm_detail.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261216_reward_by_coins.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- 配信者の取り分を「獲得Vコイン数 × 70%（1,000人超えは85%）＋招待ボーナス」の円にする（2026-12-16 田岸さん決定）
 --   これまで：獲得コイン ×（1コインの金額 約1.515円）×（1 − 決済手数料3.6%）× 還元率50% → 計算すると約73%
 --   これから：獲得コイン × 70%（1コイン＝1円として計算）。案内している「約70%」とぴったり同じにする
@@ -1523,86 +1730,15 @@ begin
   end loop;
   return jsonb_build_object('ok', true, 'month', m, 'created', made, 'carried', carried, 'recalculated', redone);
 end $function$;
-
--- ===== 20261216_utm_detail.sql =====
--- 流入元の細かい集計（utm_source×utm_medium×utm_campaign）を足す（2026-12-16 ふわ案・田岸さんから受け取り）
--- 既存の sources（ref）・utm（src）はそのまま
-create or replace function public.vv_stats(p_days int default 7) returns jsonb
-language sql stable security definer set search_path = public as $$
-with staff as (
-  select distinct session_id from events where meta->>'st' = '1'
-), ev as (
-  select e.*, coalesce(e.meta->>'v', e.session_id || ':' || to_char(e.created_at at time zone 'Asia/Tokyo', 'YYYYMMDD')) as vid,
-         (e.created_at at time zone 'Asia/Tokyo')::date as d
-  from events e
-  where e.created_at >= now() - make_interval(days => greatest(1, least(p_days, 90)))
-    and e.session_id is not null and e.session_id not in (select session_id from staff)
-), vis as (   -- 1回の訪問ごと
-  select vid, min(session_id) as dev, min(created_at) as t0, max(created_at) as t1, min(d) as d,
-         bool_or(kind = 'visit' and meta->>'first' in ('1', 'true')) as first,
-         max(case when kind = 'leave' then (meta->>'sec')::int end) as leave_sec,
-         count(*) filter (where kind not in ('visit', 'leave', 'err', 'impression')) as acts,
-         bool_or(kind = 'page_view') as card, bool_or(kind in ('click_watch', 'watch_open')) as watch,
-         bool_or(kind = 'ov' and meta->>'id' = 'join') as join_open, bool_or(kind in ('signup', 'login')) as login,
-         bool_or(kind = 'oshi_add') as oshi, bool_or(kind = 'charge') as charge, bool_or(kind = 'gift') as gift,
-         bool_or(kind = 'comment') as comment, bool_or(kind in ('dm_req', 'dm_send')) as dm,
-         bool_or(kind = 'tab' and meta->>'t' = 'discover') as t_discover, bool_or(kind = 'tab' and meta->>'t' = 'dir') as t_dir,
-         bool_or(kind = 'tab' and meta->>'t' = 'msg') as t_msg, bool_or(kind = 'tab' and meta->>'t' = 'my') as t_my
-  from ev group by vid
-  having bool_or(kind = 'visit')
-), vis2 as (
-  select *, greatest(coalesce(leave_sec, 0), extract(epoch from t1 - t0)::int) as sec from vis
-), firstv as (   -- 端末ごと・日ごとの最初の訪問（どこから来たかを数える）
-  select distinct on (session_id, d) session_id, d, meta from ev where kind = 'visit' order by session_id, d, created_at
-), lastleave as (   -- 訪問ごとの最後の「離れた」記録 ＝ 離脱した場所
-  select distinct on (vid) vid, meta from ev where kind = 'leave' order by vid, created_at desc
-)
-select jsonb_build_object(
-  'days', p_days,
-  'at', now(),
-  'note', '運営・テストアカウントの端末は除外。訪問＝開いてから30分以上はなれるまで。直帰＝何も操作せずに離れた訪問',
-  'total', (select jsonb_build_object(
-      'visitors', count(distinct dev), 'visits', count(*), 'new_devices', count(*) filter (where first),
-      'bounce_pct', round(100.0 * count(*) filter (where acts = 0) / nullif(count(*), 0), 1),
-      'median_sec', percentile_cont(0.5) within group (order by sec),
-      'returning_devices', (select count(*) from (select dev from vis2 group by dev having count(distinct d) >= 2) x)
-    ) from vis2),
-  'daily', (select coalesce(jsonb_agg(x order by x.d), '[]') from (
-      select d, count(distinct dev) as visitors, count(*) as visits, count(*) filter (where first) as new,
-             round(100.0 * count(*) filter (where acts = 0) / nullif(count(*), 0)) as bounce_pct,
-             percentile_cont(0.5) within group (order by sec) as median_sec
-      from vis2 group by d) x),
-  'sources', (select coalesce(jsonb_agg(x), '[]') from (select coalesce(nullif(meta->>'ref', ''), 'direct') as ref, count(*) as n from firstv group by 1 order by 2 desc limit 15) x),
-  'utm', (select coalesce(jsonb_agg(x), '[]') from (select meta->>'src' as src, count(*) as n from firstv where meta->>'src' is not null group by 1 order by 2 desc limit 10) x),
-  'utm_detail', (select coalesce(jsonb_agg(x), '[]') from (select meta->>'src' as src, meta->>'med' as med, meta->>'cmp' as cmp, count(*) as n from firstv where meta->>'src' is not null group by 1, 2, 3 order by 4 desc limit 20) x),
-  'landing', (select coalesce(jsonb_agg(x), '[]') from (select coalesce(meta->>'land', '?') as land, count(*) as n from firstv group by 1 order by 2 desc) x),
-  'device', (select coalesce(jsonb_agg(x), '[]') from (select coalesce(meta->>'dev', '?') as dev, count(*) filter (where meta->>'pwa' in ('1', 'true')) as pwa, count(*) as n from firstv group by 1 order by 3 desc) x),
-  'funnel', (select jsonb_build_object(
-      'visits', count(*), 'card', count(*) filter (where card), 'watch', count(*) filter (where watch),
-      'join_open', count(*) filter (where join_open), 'login', count(*) filter (where login), 'oshi', count(*) filter (where oshi),
-      'comment', count(*) filter (where comment), 'charge', count(*) filter (where charge), 'gift', count(*) filter (where gift), 'dm', count(*) filter (where dm),
-      'tab_discover', count(*) filter (where t_discover), 'tab_dir', count(*) filter (where t_dir), 'tab_msg', count(*) filter (where t_msg), 'tab_my', count(*) filter (where t_my)
-    ) from vis2),
-  'exits', (select coalesce(jsonb_agg(x), '[]') from (
-      select case when l.meta->>'w' = '1' then 'watch' when l.meta->>'ov' is not null then 'ov:' || (l.meta->>'ov') when l.meta->>'card' = '1' then 'card' else 'tab:' || coalesce(l.meta->>'t', '?') end as place,
-             count(*) as n, round(avg(case when v.acts = 0 then 1 else 0 end) * 100) as bounce_pct
-      from lastleave l join vis2 v using (vid) group by 1 order by 2 desc limit 15) x),
-  'scroll', (select coalesce(jsonb_agg(x), '[]') from (
-      select meta->>'from' as tab, count(*) as n, percentile_cont(0.5) within group (order by (meta->>'sd')::int) as median_pct,
-             percentile_cont(0.5) within group (order by (meta->>'sec')::int) as median_sec
-      from ev where kind = 'tab' and meta ? 'from' group by 1 order by 2 desc) x),
-  'tabs', (select coalesce(jsonb_agg(x), '[]') from (select meta->>'t' as tab, count(*) as n from ev where kind = 'tab' group by 1 order by 2 desc) x),
-  'overlays', (select coalesce(jsonb_agg(x), '[]') from (select meta->>'id' as id, count(*) as n from ev where kind = 'ov' group by 1 order by 2 desc limit 15) x),
-  'actions', (select coalesce(jsonb_agg(x), '[]') from (select kind, coalesce(meta->>'k', '') as k, count(*) as n from ev where kind in ('seg', 'mode', 'sort', 'search', 'push_on', 'share_card') group by 1, 2 order by 3 desc limit 20) x),
-  'top_cards', (select coalesce(jsonb_agg(x), '[]') from (select c.title, count(*) as n, count(distinct ev.session_id) as devs from ev join channels c on c.id = ev.channel_id where ev.kind = 'page_view' and ev.vid in (select vid from vis2) group by 1 order by 2 desc limit 10) x),
-  'top_watch', (select coalesce(jsonb_agg(x), '[]') from (select c.title, count(*) as n, count(distinct ev.session_id) as devs from ev join channels c on c.id = ev.channel_id where ev.kind in ('click_watch', 'watch_open') and ev.vid in (select vid from vis2) group by 1 order by 2 desc limit 10) x),
-  'watch_sec', (select jsonb_build_object('n', count(*), 'median', percentile_cont(0.5) within group (order by (meta->>'sec')::int)) from ev where kind = 'watch_close'),
-  'hours', (select coalesce(jsonb_agg(x order by x.h), '[]') from (select extract(hour from created_at at time zone 'Asia/Tokyo')::int as h, count(*) as n from ev where kind = 'visit' group by 1) x),
-  'errors', (select coalesce(jsonb_agg(x), '[]') from (select meta->>'m' as m, meta->>'at' as at, count(*) as n from ev where kind = 'err' group by 1, 2 order by 3 desc limit 8) x)
-);
-$$;
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261216_reward_by_coins.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261216_reward_by_coins.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261216b_payout_fee.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- 振込手数料は配信者の負担（2026-12-16 田岸さん決定）：1回の振込につき 250円＋振込額の0.25%（決済代行Stripeの入金手数料と同じ）を還元金から差し引く
 update app_config set value = (value::jsonb || '{"fee_yen": 250, "fee_pct": 0.0025}'::jsonb)::text where key = 'payout_settings';
 
@@ -1638,8 +1774,15 @@ begin
   end loop;
   return jsonb_build_object('ok', true, 'month', m, 'created', made, 'carried', carried, 'recalculated', redone);
 end $function$;
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261216b_payout_fee.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261216b_payout_fee.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261216c_speedup_streams.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- 2026-12-16 17:15 ごろ、配信開始と定期処理が重なって読み込みが時間切れ（statement timeout）になった件の対策（適用済み）
 create index if not exists streams_updated_idx on public.streams (updated_at);
 create index if not exists streams_channel_start_idx on public.streams (channel_id, actual_start_at);
@@ -1657,8 +1800,15 @@ begin
      and s.is_first_stream is distinct from (s.actual_start_at = c.first_stream_at);
 end $function$;
 select cron.alter_job((select jobid from cron.job where jobname = 'vtuber-channel-stats-cache'), schedule := '2-59/5 * * * *');
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261216c_speedup_streams.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261216c_speedup_streams.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261216d_rank_hide_official.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- 2026-12-16 田岸さん指示：名鑑の「今月のギフト」ランキングに、運営のVぶい【公式】チャンネルを出さない（テストで受けたギフトがあるため）
 CREATE OR REPLACE FUNCTION public.gift_month_rank()
  RETURNS TABLE(channel_id text, coins bigint)
@@ -1674,8 +1824,15 @@ AS $function$
   group by g.channel_id
   having sum(g.price) > 0
 $function$;
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261216d_rank_hide_official.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261216d_rank_hide_official.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261220a_gift_prices_sizes.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- 2026-12-18 14:50 本人決定：ギフト全47件の価格並び替え／14:53 小・中・大・特大の棲み分け
 -- size＝運営側の分類（小<380・中380〜900・大900超〜9,998・特大9,999以上）。tier（演出の出し方）はこれまで通り使う
 alter table gift_catalog add column if not exists size text;
@@ -1694,8 +1851,15 @@ update gift_catalog g set price = v.p, sort = v.s, updated_at = now() from (valu
   ('catfamily',1230,400),('cake',2100,500),('meteor',9999,600),('unicorn',21000,800),('galaxy',38000,900),('castle',54000,950)
 ) as v(id,p,s) where g.id = v.id;
 update gift_catalog set size = case when price < 380 then 'small' when price <= 900 then 'mid' when price < 9999 then 'large' else 'xl' end;
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261220a_gift_prices_sizes.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261220a_gift_prices_sizes.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261220b_rank_month.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- 2026-12-16 田岸さん：配信画面のギフトランキング「30日間」→「月間」。毎月1日（日本時間）でリセット
 CREATE OR REPLACE FUNCTION public.gift_ranking(p_channel text, p_stream text, p_days integer DEFAULT 30)
  RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public'
@@ -1707,8 +1871,15 @@ AS $function$
   select jsonb_build_object(
     'stream', coalesce((select jsonb_agg(jsonb_build_object('nick', nick, 'total', s, 'k', k) order by s desc) from (select * from agg where s > 0 order by s desc limit 10) x), '[]'::jsonb),
     'days', coalesce((select jsonb_agg(jsonb_build_object('nick', nick, 'total', t, 'k', k) order by t desc) from (select * from agg order by t desc limit 10) y), '[]'::jsonb)) $function$;
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261220b_rank_month.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261220b_rank_month.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261220c_new_gifts_mid_videos.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- 2026-12-18〜20 本人決定：新ギフト10件の登録（最終価格）と、中ギフト15件の動画を4分の1用（5秒）に切り替え
 -- 先に 20261220a_gift_prices_sizes.sql（size列）を適用してから実行する
 insert into gift_catalog (id, name, price, tier, size, effect, icon, sort, active, video_url, updated_at) values
@@ -1725,8 +1896,15 @@ insert into gift_catalog (id, name, price, tier, size, effect, icon, sort, activ
 on conflict (id) do update set name=excluded.name, price=excluded.price, tier=excluded.tier, size=excluded.size, effect=excluded.effect, icon=excluded.icon, sort=excluded.sort, active=excluded.active, video_url=excluded.video_url, updated_at=now();
 update gift_catalog set video_url = 'https://vvbuibui.com/fx/gifts/' || id || '.q.stack.mp4?v=1', effect = 'video', updated_at = now()
   where id in ('macaron-tower','moon-mobile','rainbow-bridge','thunder-spark','star','blue-butterfly','ferris-wheel','goldfish','nap-cat','penguin','teapot','aurora','merry-go-round','moon-swing','rose-bouquet');
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261220c_new_gifts_mid_videos.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261220c_new_gifts_mid_videos.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
 -- ===== 20261220d_dm_target.sql =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- 2026-12-16 田岸さん：メッセージボタンの動きを全体でそろえる
 --   まだやりとりなし → 最初の1通を書く／承認待ち（自分が送った）→「承認されてから2通目が送れます」／フレンド・相手から届いている → その人とのメッセージ画面へ
 create or replace function public.dm_target(p_comment bigint default null, p_key text default null, p_channel text default null)
@@ -1745,7 +1923,15 @@ begin
 end $$;
 revoke all on function public.dm_target(bigint, text, text) from public, anon;
 grant execute on function public.dm_target(bigint, text, text) to authenticated;
+$vvmig$;
+  insert into public._sync_log (step, result) values ('20261220d_dm_target.sql', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('20261220d_dm_target.sql', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
+-- ===== ふわのギフト一覧シートの取り込み =====
+do $vvwrap$ begin
+  execute $vvmig$
 -- ===== テストサイト用：ふわが編集するギフト一覧（Googleスプレッドシート）を1分ごとに取り込む =====
 -- シート：https://docs.google.com/spreadsheets/d/1vGlxqXWnDd1ciJpmdf4BYTo-kO2Aslr9y4Zjyv6j31M/edit （「リンクを知っている全員が閲覧可」にしておく）
 -- 列：id, 名前, 価格, 分類, 演出の出し方, 演出の種類, アイコン, 並び順, 公開/非公開, 動画URL（1行目は見出し。カンマ「,」は使わない）
@@ -1785,4 +1971,10 @@ end $gsp$;
 revoke all on function public.gift_sheet_pull() from public, anon, authenticated;
 select cron.unschedule(jobid) from cron.job where jobname = 'gift-sheet-pull';
 select cron.schedule('gift-sheet-pull', '* * * * *', 'select public.gift_sheet_pull()');
+$vvmig$;
+  insert into public._sync_log (step, result) values ('ふわのギフト一覧シートの取り込み', 'OK');
+exception when others then
+  insert into public._sync_log (step, result) values ('ふわのギフト一覧シートの取り込み', 'エラー：' || sqlerrm);
+end $vvwrap$;
 
+select step, result from public._sync_log order by n;
