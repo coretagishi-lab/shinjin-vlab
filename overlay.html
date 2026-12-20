@@ -176,6 +176,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
 #gtop canvas{position:absolute;inset:0;width:100%;height:100%}
 .gchip{position:relative;animation:inr .35s ease both;display:flex;align-items:center;gap:14px;background:rgba(20,16,32,.86);color:#fff;border:3px solid #ff7ab8;border-radius:999px;padding:10px 26px 10px 12px;font-size:30px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.35);animation:inr .4s ease both}
 .gchip .gi{font-size:56px;line-height:1}
+.gchip .gav,.gchip .gav0{width:64px;height:64px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:linear-gradient(135deg,#ff7ab8,#8b6cff);color:#fff;font-size:30px;font-weight:900;border:3px solid #fff;box-sizing:border-box}
 .gchip small{display:block;font-size:20px;font-weight:700;color:#ffb3d6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:520px}
 .gchip .cb{font-size:40px;color:#ffd25e;font-weight:900;margin-left:6px}
 .gchip .cb:empty{display:none}
@@ -518,7 +519,9 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     const on = [...SES.values()].filter((x) => x.chip);
     for (const s of SES.values()) {
       if (on.length >= CHIP_MAX) break; if (s.chip) continue;
-      s.chip = gEl(`<span class="gi">${gIc(s.g)}</span><span class="tx"><small>${s.c ? nickFull(s.c) : nickHtml(s.nick)} さんから</small>${esc(s.g.name)}</span><span class="cb"></span>`, "gchip", $("#gchips"));
+      // 札の左は、ギフトを送った人のアイコン（無ければ名前の1文字目。2026-12-20 田岸さん）
+      const av = s.c && /^https?:\/\//.test(s.c.avatar_url || "") ? `<img class="gav" src="${esc(s.c.avatar_url)}" alt="" referrerpolicy="no-referrer">` : `<span class="gav0">${esc([...(nmOf(s) || "V")][0])}</span>`;
+      s.chip = gEl(`<span class="gi">${av}</span><span class="tx"><small>${s.c ? nickFull(s.c) : nickHtml(s.nick)} さんから</small>${esc(s.g.name)}</span><span class="cb"></span>`, "gchip", $("#gchips"));
       s.paint(); ackIds(s.ids, "shown"); floatBurst(s); s.lastBurst = Date.now(); s.t = setTimeout(() => endSes(s), COMBO_GAP + 600); on.push(s);
     }
   }
@@ -631,8 +634,8 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
       if (vid) {
         const c = ["tl", "tr", "bl", "br"].includes(S.mpos) ? S.mpos : "br";
         vid.el.classList.add("q", c);
-        const el = gEl(`<div class="gname"><em>${esc(nmOf(s))}</em> さんから ${esc(g.name)}</div>`, "gqn " + c);
-        await wait(Math.max(3000, vid.dur)); await gEnd([el, vid.el], 0); return;
+        // 4分の1の枠のギフトは、上のピンクの名前の帯は出さない（右下の札で分かる。2026-12-20 田岸さん）
+        await wait(Math.max(3000, vid.dur)); await gEnd([vid.el], 0); return;
       }
     }
     // 中：動画があれば、画面の下の真ん中に中くらいの大きさで再生（200・400コインのギフト）
