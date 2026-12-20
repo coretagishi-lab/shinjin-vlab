@@ -656,7 +656,7 @@ html.wopen .view{overflow:hidden}
 .ocpick p{margin:0;font-size:12.5px;line-height:1.6}
 .ocpick button{width:100%}
 /* 左右のカードのボタンを同じ高さ・同じ位置（カードのいちばん下）にそろえる（2026-12-16 田岸さん） */
-.ocpick :is(.gbtn,.sbtn){margin-top:auto;min-height:52px;padding:12px 14px;font-size:15px;font-weight:800;border-radius:14px;display:flex;align-items:center;justify-content:center;line-height:1.3}
+.ocpick :is(.gbtn,.sbtn){flex:none;min-width:0;width:100%;height:52px;box-sizing:border-box;white-space:normal;margin-top:auto;min-height:52px;padding:12px 14px;font-size:15px;font-weight:800;border-radius:14px;display:flex;align-items:center;justify-content:center;line-height:1.3}
 .scr{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:linear-gradient(160deg,#3a3f6b,#1f2240)}
 .sfig{position:absolute;left:16%;bottom:0;width:30%;height:78%}
 .sfig i{position:absolute;left:30%;top:0;width:40%;aspect-ratio:1;border-radius:50%;background:#ffb3d6}
@@ -2800,6 +2800,7 @@ function ocQuestion(ch, cur) {
       <li>ダウンロードしたファイルを開いて、わんコメを入れる（Macは「アプリケーション」にドラッグ）</li>
       <li>わんコメを起動すると<b>「初回セットアップ」</b>が出るので、配信サイトで<b>「YouTube」</b>を選ぶ</li>
       <li>「ブラウザで開く」を押して、<b>配信に使っているGoogleアカウント</b>でログイン（「YouTube アカウントの表示」にチェックが入ったまま「次へ」）→ わんコメに戻って<b>「保存」→「完了」</b></li>
+      <li><b>YouTubeの配信とつなぐ（ここがいちばん大事）</b>：わんコメの上の<b>「＋」（枠を追加）</b>→ YouTube を選んで、URLの欄に<b>自分のチャンネルのURL</b>（例：<code>https://www.youtube.com/@自分のID</code>）を貼る。チャンネルのURLにしておくと、<b>配信を始めるたびに自動で</b>その配信のコメントを拾います<br><small>※ 配信の視聴ページのURL（youtube.com/watch?v=…）を貼る方法だと、<b>新しい配信を立ち上げるたびに貼り替え</b>が必要です</small></li>
       <li>配信のコメントをわんコメで受け取る方法と、配信画面に出す方法は、<a href="https://onecomme.com/docs/guide/get-comment" target="_blank" rel="noopener"><b>わんコメの公式ガイド</b></a>に画像つきで載っています（配信を始める前に1回見ておけばOK）</li>
     </ol>
     <div class="cbtn2"><button class="gbtn" data-set="occhoice" data-v="yes" data-new="1" data-ch="${esc(ch)}">入れ終わった！ 次へ</button><button class="sbtn" data-set="occhoice" data-v="no" data-ch="${esc(ch)}">やっぱり、いまはやめておく</button></div>
@@ -2817,9 +2818,8 @@ const OC_STEP = new Map(), JUST_DONE = new Set();
 function ocObsGuide(open) {
   return `<details class="obsman"${open ? " open" : ""}><summary>わんコメのコメントが、まだOBSに出ていない人だけ（初めての人向け）</summary>
     <ol class="obsteps">
-      <li>わんコメの右上の<b>「…」（点3つ）→「テンプレート」</b>を開いて、好きな見た目を選ぶ</li>
-      <li>そのテンプレートの<b>URLをコピー</b>する</li>
-      <li>OBSの<b>「ソース」の＋ →「ブラウザ」</b>→ 名前はそのままで「OK」→ URLの欄に貼り付けて「OK」</li>
+      <li>OBSを起動しておく。わんコメの右上の<b>「…」（点3つ）→「テンプレート」</b>を開く</li>
+      <li>好きな見た目のテンプレートの<b>「ここをドラッグしてOBSに入れる」</b>を、マウスでつかんで<b>開いているOBSの画面にそのままドラッグ</b>するだけ（URLのコピーや貼り付けはいりません）</li>
       <li>OBSの画面にコメント欄が出たら、ドラッグで好きな場所・大きさに動かす</li>
     </ol>
     <p class="note2">くわしくは <a href="https://onecomme.com/docs/guide/get-comment" target="_blank" rel="noopener">わんコメの公式ガイド</a> に画像つきで載っています。</p></details>`;
@@ -2851,6 +2851,7 @@ function obsBlock(m) {
       </ol>
       <label class="sl">サーバーパスワード（手順3でコピーしたもの）</label>
       <input type="password" data-f="obspw" placeholder="ここに貼り付け" autocomplete="off">
+      <p class="obsres" data-obsaddres="${esc(m.id)}"></p>
       <button class="gbtn" data-set="obsadd" data-ch="${esc(m.id)}">⚡ OBSに自動で追加</button></div>`;
   // YouTubeの「埋め込みを許可」：オフだと、配信してもVぶいのホームに出ない（2026-12-16 田岸さん：OBS連携の手順に入れる）
   const partEmbed = `<div class="opart"><h5><i>${n0 + 2}</i>YouTubeで「埋め込みを許可」をオンにする（最初の1回だけ）</h5>
@@ -2878,6 +2879,7 @@ function obsBlock(m) {
     <p class="obsres" data-obsres="${esc(m.id)}"></p>
     ${layoutBtn}
     ${obsLook(m.id)}
+    <details class="obsman"><summary>📖 最初の設定のやり方をもう一度見る</summary>${steps}</details>
     <details class="obsman"><summary>はじめから設定し直す（パソコンを変えた時など）</summary>
       <div class="obsreset"><p><b>OBS連携を、いちばん最初の状態にもどします。</b><br>① 先にOBSの「ソース」の「Vぶい（コメント・演出）」をクリック → 下のゴミ箱マークで消す<br>② 下のボタンを押す<br>（①をしないと、OBSがすぐつながって「設定ずみ」にもどってしまいます）</p>
       <button class="sbtn" data-set="obsreset" data-ch="${esc(m.id)}">OBS連携をリセットする</button></div>
@@ -3036,7 +3038,8 @@ document.addEventListener("click", async (e) => {
     setTimeout(() => { t.disabled = false; }, 8000); return;
   }
   if (d.set === "obsadd") {
-    const out = document.querySelector(`[data-obsres="${CSS.escape(ch)}"]`), pw = document.querySelector(`[data-obs="${CSS.escape(ch)}"] [data-f="obspw"]`).value;
+    // 結果は「⚡ OBSに自動で追加」のすぐ上に出す（2026-12-16 田岸さん：下の方で気づきにくい）
+    const part = t.closest(".opart"), out = part?.querySelector("[data-obsaddres]") || document.querySelector(`[data-obsres="${CSS.escape(ch)}"]`), pw = (part?.querySelector('[data-f="obspw"]') || document.querySelector(`[data-obs="${CSS.escape(ch)}"] [data-f="obspw"]`)).value;
     if (!OKEYS[ch]) await loadKeys();
     if (isMobileUA) { out.innerHTML = "📱 スマホからはOBSにつなげません。<b>OBSが入っているパソコン</b>でVぶいを開いて、このボタンを押してください。"; return; }
     out.textContent = "OBSにつないでいます…";
