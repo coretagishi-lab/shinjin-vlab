@@ -1864,7 +1864,7 @@ function gplAdd(o) {
     const el = document.createElement("button"); el.type = "button"; el.className = "gpl p" + t + (o.mine ? " mine" : "");
     el.style.setProperty("--pc", bg); el.style.setProperty("--pt", fg); el.dataset.gid = o.gid; el.dataset.cid = host.dataset.cid || "";
     const av = /^https?:\/\//.test(o.avatar || "") ? `<img class="av" src="${esc(o.avatar)}" alt="" referrerpolicy="no-referrer">` : `<span class="av0">${esc([...(o.nick || "V")][0])}</span>`;
-    el.innerHTML = `${av}${giftIc(g.icon, "gim")}<b>${esc(o.nick || "リスナー")}</b><span class="gx"></span>`;
+    el.innerHTML = `${av}<b>${esc(o.nick || "リスナー")}</b><span class="gx"></span>`;   // 送った人のアイコン・名前・×N（ギフトの絵は出さない。2026-12-20 田岸さん）
     el.setAttribute("aria-label", `${o.nick || "リスナー"}さんから${g.name}${o.mine ? "（押すともう1個贈る）" : ""}`);
     it = { el, n: 0 }; GPL.set(key, it);
   }
