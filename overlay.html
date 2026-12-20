@@ -432,7 +432,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   //  ・素材が出せないときは、名前の帯だけ出す
   let CAT = {};
   const SES = new Map();                  // 連打のまとまり（同じ人×同じギフト）＝右下の「コンボ札」
-  const CHIP_MAX = LITE && !/[?&]frame=1/.test(location.search) ? 2 : 5, SES_MAX = LITE ? 8 : 30, COMBO_GAP = 3500;   // 札は同時に5枚まで（一番下が一番新しい・2026-12-20 田岸さん）。3秒（＋通信の遅れ）押さなければコンボ終了
+  const CHIP_MAX = LITE && !/[?&]frame=1/.test(location.search) ? 2 : 5, SES_MAX = LITE ? 8 : 30, COMBO_GAP = 3500;   // 札は同時に5枚まで（一番下が一番新しい。6枚目は一番下に入り、一番上を押し出す・2026-12-20 田岸さん）。3秒（＋通信の遅れ）押さなければコンボ終了
   const FXQ = []; let fxBusy = false;   // 真ん中の大きな演出は1つずつ順番に。捨てずに必ず全部出す
   async function loadCatalog() {
     try { const r = await fetch(SB + "/rest/v1/gift_catalog?select=*", { headers: { apikey: PK, Authorization: "Bearer " + PK } }); const a = await r.json(); if (Array.isArray(a)) a.forEach((g) => (CAT[g.id] = g)); } catch {}
@@ -486,9 +486,9 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     if (RAND_FX.has(g.effect) || RAND_FX.has(gid)) return randIn(c, RAND_FX.has(g.effect) ? g.effect : gid, g, String(c.body || "").split(":")[4]);   // チンチロ・ルーレットは1回ずつ真ん中で
     const nick = c.nickname || "リスナー", key = nick + "|" + gid;
     const cur = SES.get(key);
-    if (cur) { cur.ids.push(id); if (cur.chip) ackIds([id], "shown"); cur.bump(combo); return; }
+    if (cur) { cur.ids.push(id); if (cur.acked) ackIds([id], "shown"); cur.bump(combo); return; }
     if (SES.size >= SES_MAX) {                                     // たまりすぎ：まだ出ていない一番古いものを返金して捨てる
-      const old = [...SES.values()].find((x) => !x.chip); if (old) { ackIds(old.ids, "dropped"); SES.delete(old.key); }
+      const old = [...SES.values()].find((x) => !x.chip && !x.acked); if (old) { ackIds(old.ids, "dropped"); SES.delete(old.key); }
       else { ackIds([id], "dropped"); return; }
     }
     const s = session(key, g, nick, id, combo); s.c = c; SES.set(key, s);
@@ -503,7 +503,8 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     s.paint = () => { if (!s.chip) return; const lv = lvOf(s.combo); s.chip.className = "gchip lv" + lv; s.chip.querySelector(".cb").textContent = s.combo > 1 ? "×" + s.combo : "";
       const cb = s.chip.querySelector(".cb"); cb.classList.remove("hit"); void cb.offsetWidth; cb.classList.add("hit"); };
     s.bump = (n) => {
-      if (n <= s.combo) return; const old = s.combo; s.combo = n; s.paint();
+      if (n <= s.combo) return; const old = s.combo; s.combo = n; s.hit = Date.now(); s.paint();
+      if (s.off) { s.off = false; chips(); }                     // 押し出されていた札：また押されたら一番下に戻す
       if (s.chip) { clearTimeout(s.t); s.t = setTimeout(() => endSes(s), COMBO_GAP); if (Date.now() - s.lastBurst > (LITE ? 700 : 350)) { s.lastBurst = Date.now(); floatBurst(s); } }
       if (Math.floor(n / 100) > Math.floor(old / 100) && !(old < 1000 && n >= 1000)) { try { chipBoom(s); } catch {} }   // 100, 200, 300…
       if (old < 1000 && n >= 1000) { try { phoenix(s); } catch {} }                                                   // 1000で鳳凰
@@ -520,19 +521,30 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   function chipOut(s) { const el = s.chip; s.chip = null; if (el) { el.classList.add("gout"); setTimeout(() => { el.remove(); chips(); }, 600); } else chips(); }
   // 右下の札：同時に5枚まで。上から古い順で、一番下が一番新しい。空いたら順番待ちのものを出す
   const chipCount = () => $("#gchips").querySelectorAll(".gchip:not(.gout)").length;
+  //   ロケット鉛筆の形（2026-12-20 田岸さん）：新しい札は必ず一番下に入り、いっぱいなら一番上の古い札を押し出す。
+  //   ただし、いまコンボが続いている札（1秒以内に押された）と、演出の終わりを待っている札は押し出さず、その次に古い札を押し出す
   function chips() {
     let on = chipCount();
     for (const s of SES.values()) {
-      if (on >= CHIP_MAX) break; if (s.chip) continue;
+      if (s.chip || s.off) continue;
+      if (on >= CHIP_MAX) { if (!pushOut()) break; on--; }
       showChip(s); on++;
     }
+  }
+  function pushOut() {
+    const list = [...$("#gchips").querySelectorAll(".gchip:not(.gout)")].map((e) => e._s).filter((x) => x && !x.fxWait);
+    const v = list.find((x) => Date.now() - (x.hit || 0) > 1000) || list.reduce((m, x) => ((x.hit || 0) < (m.hit || 0) ? x : m), list[0]);   // 全部押されている最中なら、一番長く押されていない札
+    if (!v) return false;
+    // 押し出された札は消すだけ。コンボの数え（とコメント欄の「×N」）はそのまま続き、また押されたら一番下に戻ってくる
+    v.off = true; const el = v.chip; v.chip = null; el.classList.add("gout"); setTimeout(() => el.remove(), 600); return true;
   }
   function showChip(s) {
     {
       // 札の左は、ギフトを送った人のアイコン（無ければ名前の1文字目。2026-12-20 田岸さん）
       const av = s.c && /^https?:\/\//.test(s.c.avatar_url || "") ? `<img class="gav" src="${esc(s.c.avatar_url)}" alt="" referrerpolicy="no-referrer">` : `<span class="gav0">${esc([...(nmOf(s) || "V")][0])}</span>`;
       s.chip = gEl(`<span class="gi">${av}</span><span class="tx"><small>${s.c ? nickFull(s.c) : nickHtml(s.nick)} さんから</small>${esc(s.g.name)}</span><span class="cb"></span>`, "gchip", $("#gchips"));
-      s.paint(); ackIds(s.ids, "shown"); floatBurst(s); s.lastBurst = Date.now(); if (!s.ended) s.t = setTimeout(() => endSes(s), COMBO_GAP + 600);
+      s.chip._s = s; s.hit = Date.now();
+      s.paint(); if (!s.acked) { s.acked = true; ackIds(s.ids, "shown"); } floatBurst(s); s.lastBurst = Date.now(); if (!s.ended) { clearTimeout(s.t); s.t = setTimeout(() => endSes(s), COMBO_GAP + 600); }
     }
   }
   function floatBurst(s) {
