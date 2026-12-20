@@ -24,6 +24,7 @@ function cleanSettings(s: any) {
     hero: s.hero === false ? false : true,
     peek: s.peek === false ? false : true,   // 静かな時間の「覗き演出」（初期は出す）
     oc: pick(s.oc, ["", "yes", "no"], ""),
+    mpos: pick(s.mpos, ["tl", "tr", "bl", "br"], "br"),   // 中ギフトを出す角（2026-12-18 本人決定）
   };
 }
 

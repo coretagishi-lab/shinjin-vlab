@@ -2765,7 +2765,7 @@ const OKEYS = {}, OSET = {};
 // 「このパソコンで設定した」の目印は、OBSのURL（カギ）ごとに覚える（URLを作り直したら、まっさらに戻る）
 const obsFlag = (ch) => "obsAdded:" + ch + ":" + String(OKEYS[ch] || "").slice(0, 8);
 const isMobileUA = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const OSET0 = { pos: "bl", size: "m", show: "auto", side: "r", hero: true, peek: true };
+const OSET0 = { pos: "bl", size: "m", show: "auto", side: "r", hero: true, peek: true, mpos: "br" };
 const overlayUrl = (k) => `${location.origin}/overlay.html?k=${encodeURIComponent(k)}`;
 // 見え方の違いの図（ミニ配信画面）
 function ocDiagram(kind) {
@@ -2914,18 +2914,24 @@ function obsLook(ch) {
     <label class="sl">👀 静かな時間の「のぞき」演出</label>
     ${seg("peek", [["true", "出す"], ["false", "出さない"]])}
     <p class="note2">ギフトやコメントがしばらく（5〜10分）ないとき、画面の右下から小さなキャラがのぞきます。1時間に4回まで。</p>`;
+  // 中ギフト（380〜900コイン）の出る場所（画面の4分の1の枠。2026-12-18 本人決定）
+  const mid = `<label class="sl">🎁 中ギフト（380〜900コイン）を出す場所</label>
+    ${seg("mpos", [["tl", "↖ 左上"], ["tr", "↗ 右上"], ["bl", "↙ 左下"], ["br", "↘ 右下"]])}
+    <p class="note2">画面の4分の1の大きさで、選んだすみに出ます。画面からはみ出すことはありません。</p>`;
   return `<div class="olook">
     <h5>表示のしかた <small>押すと自動で保存されます。わからなければ、さわらなくてOK！</small></h5>
     ${o.oc === "yes" ? `<p class="note2">💬 コメントは、<b>わんコメのコメント欄</b>（いつもの場所・見た目）に出ます。場所や大きさはわんコメ側で決まるので、ここで選ぶものはありません。</p>
     ${hero}
     <label class="sl">ヒーローが飛びこむ方向（わんコメのコメント欄がある側）</label>
-    ${seg("side", [["l", "← 左"], ["r", "右 →"]])}`
+    ${seg("side", [["l", "← 左"], ["r", "右 →"]])}
+    ${mid}`
     : `<label class="sl">コメントを出す場所（画面のすみっこ）</label>
     ${seg("pos", [["tl", "↖ 左上"], ["tr", "↗ 右上"], ["bl", "↙ 左下"], ["br", "↘ 右下"]])}
     <label class="sl">コメントの大きさ</label>
     ${seg("size", [["s", "小"], ["m", "中"], ["l", "大"]])}
     ${hero}
-    <p class="note2">ヒーローは、コメントを出している側に飛びこみます。</p>`}
+    <p class="note2">ヒーローは、コメントを出している側に飛びこみます。</p>
+    ${mid}`}
   </div>`;
 }
 document.addEventListener("click", async (e) => {
