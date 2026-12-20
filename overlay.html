@@ -437,7 +437,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   //  ・素材が出せないときは、名前の帯だけ出す
   let CAT = {};
   const SES = new Map();                  // 連打のまとまり（同じ人×同じギフト）＝右下の「コンボ札」
-  const CHIP_MAX = LITE && !/[?&]frame=1/.test(location.search) ? 2 : 5, SES_MAX = LITE && !/[?&]frame=1/.test(location.search) ? 8 : 30, COMBO_GAP = 3500;   // 札は同時に5枚まで（一番下が一番新しい。6枚目は一番下に入り、一番上を押し出す・2026-12-20 田岸さん）。3秒（＋通信の遅れ）押さなければコンボ終了
+  const CHIP_MAX = 5, SES_MAX = 30, COMBO_GAP = 3500;   // 札は同時に5枚まで（スマホも同じ。一番下が一番新しい。6枚目は一番下に入り、一番上を押し出す・2026-12-20 田岸さん）。3秒（＋通信の遅れ）押さなければコンボ終了
   const FXQ = []; let fxBusy = false;   // 真ん中の大きな演出は1つずつ順番に。捨てずに必ず全部出す
   async function loadCatalog() {
     try { const r = await fetch(SB + "/rest/v1/gift_catalog?select=*", { headers: { apikey: PK, Authorization: "Bearer " + PK } }); const a = await r.json(); if (Array.isArray(a)) a.forEach((g) => (CAT[g.id] = g)); } catch {}
@@ -453,18 +453,15 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     catch { if (++ackTry < 20) { ACK.shown.unshift(...b.shown); ACK.dropped.unshift(...b.dropped); } }
   }, 1500);
   // ギフトはコメント欄にも「〇〇が△△を贈りました！」（絵文字なし・2026-12-13）を出す（2026-12-13 田岸さん：OBSの配置を間違えても、贈ったことが配信に残るように）
-  //   この画面のコメント欄：贈った瞬間に1行。連打（コンボ）は終わったときに、その行の横に「×N」を付ける
+  //   この画面のコメント欄：ギフトの行は出さない（2026-12-20 田岸さん）
   //   わんコメ：あとから行を書き換えられないので、コンボが終わったときに「×N」付きで1行だけ送る（連打でなければ数秒後に1行）
   const ocOn = () => showMode() !== "on" && onecomme === true;
   const gText = (s) => `${(s.c && s.c.plain_nick) || s.nick || "リスナー"}が${s.g.name}を贈りました！`;
-  const gLineStart = (s) => { try { const mode = showMode(); if (mode === "off" && onecomme !== true) return; if (!ocOn() && (mode === "on" || mode === "auto")) s.line = showComment(s.c || { nickname: s.nick }, { cls: "gl", text: gText(s), ms: 20000 }); } catch {} };
+  // 2026-12-20 田岸さん：この画面の左のコメント欄（VVのコメント欄）にはギフトの行を出さない。VVのコメントだけを出す（わんコメには今まで通り送る）
+  const gLineStart = () => {};
   const gLineEnd = (s) => { try {
     const n = s.combo, c = s.c || { id: s.ids[0], nickname: s.nick };
     if (ocOn()) { ocSend({ ...c, id: (c.id || s.ids[0] || "x") + "-g" }, `${gText(s)}${n > 1 ? ` ×${n}` : ""}`, { name: s.g.name, n, price: Math.round((Number(s.g.price) || 0) * n * 500 / 330) }); return; }
-    const el = s.line;
-    if (n <= 1) { if (!el && !s.nl && showMode() !== "off") showComment(c, { cls: "gl", text: gText(s), ms: 15000 }); return; }   // 贈った瞬間はわんコメにつながっていて、いま切れている：この画面に1行出す（取りこぼし防止）
-    if (el && el.isConnected && !el.classList.contains("out")) { el.querySelector("div").insertAdjacentHTML("beforeend", `<span class="gx">×${n.toLocaleString("ja-JP")}</span>`); clearTimeout(el._t); el._t = setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 600); }, 15000); }
-    else if (showMode() !== "off") { const e2 = showComment(c, { cls: "gl", text: gText(s), ms: 15000 }); e2.querySelector("div").insertAdjacentHTML("beforeend", `<span class="gx">×${n.toLocaleString("ja-JP")}</span>`); }
   } catch {} };
   // 演出に出す名前は、バッジの絵文字を含まない名前（plain_nick）を使う（2026-12-16 田岸さん：バッジがめちゃくちゃ）
   const nmOf = (s) => (s && s.c && s.c.plain_nick) || (s && s.nick) || "リスナー";
@@ -609,7 +606,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     if (cur) { cur.bump(combo); return; }
     // 箱が開くのは、その配信者にこのアイテムが初めて届いた1個目だけ。2個目からはハートなどと同じく右下の札
     const tot = Number(d.total), first = Number.isFinite(tot) && tot > 0 ? tot - qty < 1 : combo <= qty;
-    if (combo <= qty) try { deliver({ id: "d" + Date.now(), nickname: nick }, { cls: "gf", text: `${nick}が${g.name}を贈りました！（着せ替え）` }); } catch {}
+    if (combo <= qty && ocOn()) try { ocSend({ id: "d" + Date.now(), nickname: nick }, `${nick}が${g.name}を贈りました！（着せ替え）`); } catch {}   // わんコメにだけ送る（この画面のコメント欄には出さない）
     if (first) { FXQ.push({ dress: { name: g.name, thumb }, nick }); if (!fxBusy) fxNext(); }
     if (combo >= 2 || !first) { const s2 = session(key, g, nick, NaN, combo); s2.nl = 1; SES.set(key, s2); chips(); }   // nl：コメント欄の1行は上で出し済み   // 2個目から「×N」
   }
@@ -912,7 +909,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     if (big) { fx.push(gEl("", "gflash gold"), confetti(LITE ? 3000 : 4800, true), sparkle(4200, ["#ffd25e", "#fff6c8", "#ff7ab8", "#ffffff"], 1.3)); }
     if (big === 2) { fx.push(gEl("", "gflash gold"), starfall(LITE ? 3000 : 4500), confetti(LITE ? 3000 : 5200, true)); }   // 大当たりはさらに派手に
     const bn = gEl(`<b>${esc(label)}</b>`, "grb" + (big === 2 ? " big super" : big ? " big" : "")); fx.push(bn);   // だれのかは上の札に出ている
-    try { deliver({ id: "r" + Date.now() + Math.random(), nickname: s.nick }, { cls: "gf", text: `${s.rand.gid === "roulette" ? "🎡" : "🎲"} ${s.g.name}：${label}` }); } catch {}
+    if (ocOn()) try { ocSend({ id: "r" + Date.now() + Math.random(), nickname: s.nick }, `${s.rand.gid === "roulette" ? "🎡" : "🎲"} ${s.g.name}：${label}`); } catch {}   // わんコメにだけ送る
     await wait(big ? 3800 : 2600); return fx;
   }
   // サイコロ1個を描く（目の数の点）
