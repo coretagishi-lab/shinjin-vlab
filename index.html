@@ -1760,6 +1760,15 @@ function openWatch(vid, push = true) {
   // 連続視聴の記録：ログインして配信を1分見たら「来た」ことにする
   if (s.status === "live" && SESSION && AUTH) setTimeout(() => { if (watchVid === vid && SESSION) AUTH.from("stream_visits").upsert({ user_id: SESSION.user.id, stream_id: vid, channel_id: c.id }, { onConflict: "user_id,stream_id", ignoreDuplicates: true }).then(() => {}); }, 60e3);
   if (push) try { history.pushState({ w: vid }, "", `?w=${encodeURIComponent(vid)}`); } catch {}
+  // SOSなどから、OBSとのつながりをまだ調べていない配信に入ったとき：その場で調べて、つながっていればVぶいのコメント欄で開き直す
+  //   （2026-12-16 田岸さん：SOSから入ると昔のコメント欄になる）
+  if (s.status === "live" && !OVL.has(c.id) && !openWatch.chk?.has(vid)) {
+    (openWatch.chk ||= new Set()).add(vid);
+    overlayApi({ action: "status", channel_ids: [c.id] }, false).then((r) => {
+      const st = (r.status || [])[0]; if (!st) return; OVL.set(c.id, st);
+      if (st.connected && watchVid === vid) openWatch(vid, false);
+    }).catch(() => {});
+  }
 }
 // 見ている配信が終わったら、最初から再生し直さないように止めて「終了しました」を出す（20秒ごとに確認）
 setInterval(async () => {
@@ -2213,7 +2222,11 @@ async function saveNick() {
     if (error.code === "23503" || /JWT|jwt|not.*found|foreign key/i.test(error.message || "")) { closeOv("nick"); await logout(true); return toast("ログインし直してください（アカウントの情報が見つかりませんでした）"); }
     return toast("保存できませんでした。もう一度お試しください");
   }
-  const first = !PROFILE; PROFILE = { ...(PROFILE || {}), user_id: SESSION.user.id, nickname: v };
+  const first = !PROFILE;
+  // 新しく登録したときは、SOS通知を最初からオンにする（あとで自分でオフにできる。2026-12-16 田岸さん）
+  //   ブラウザの「通知を許可」は、ボタンを押した流れの中でしか聞けないので、保存のボタンを押したこの時に聞く
+  if (first && pushOK && Notification.permission !== "denied" && !pushSub) setTimeout(() => { const sw = document.querySelector('[data-push="on"]'); if (sw && !sw.disabled) sw.click(); else pushAutoOn(); }, 0);
+  PROFILE = { ...(PROFILE || {}), user_id: SESSION.user.id, nickname: v };
   closeOv("nick");
   if (first && store.get("termsAgree", 0)) AUTH.rpc("terms_agree").then(({ data }) => { if (data?.ok && data.profile) store.set("termsAgree", 0); }).catch(() => {});   // 利用規約への同意を記録
   if (first) { logEvent("signup", null, { role: myRole }); await oshiLoad(); await oshiMigrate(); toast(`🎉 登録完了！ ようこそ、${v}さん`); } else toast("ニックネームを変えました");
@@ -2735,6 +2748,8 @@ function pushSettings() {
     ${sub}
   </section>`;
 }
+// 画面に通知のスイッチが無いとき用：スイッチと同じ処理を、見えないボタンで呼ぶ
+function pushAutoOn() { const b = document.createElement("button"); b.dataset.push = "on"; b.hidden = true; document.body.appendChild(b); b.click(); setTimeout(() => b.remove(), 0); }
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-push]"); if (!b) return;
   const k = b.dataset.push;
