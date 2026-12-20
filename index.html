@@ -175,6 +175,8 @@ html.wopen .view{overflow:hidden}
 .gtk-it.big{font-size:14.5px;text-shadow:0 0 10px rgba(255,236,140,.95),0 1px 2px rgba(0,0,0,.3)}
 .w-top{display:flex;align-items:center;gap:8px;padding-block:6px;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
 .w-top .iconbtn{color:#fff}
+/* 大きいギフトの帯は、タイトルの帯の上に重ねて出す（画面をずらさない。2026-12-16 田岸さん） */
+.w-top{position:relative}.w-top>.gtk{position:absolute;inset:0;height:auto;z-index:3}.w-top>.gtk .gtk-it{height:100%;display:flex;align-items:center;line-height:1.2}
 .w-top .ttl{flex:1;min-width:0;font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .w-player{position:relative;width:100%;aspect-ratio:16/9;max-width:100%;background:#000;flex:0 0 auto}
 .w-player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
@@ -184,6 +186,7 @@ html.wopen .view{overflow:hidden}
 .w-bar{flex-wrap:wrap;row-gap:8px}
 .w-bar .who{display:flex;gap:10px;align-items:center;flex:1 0 100%;min-width:0}
 .w-bar .nm{min-width:0;flex:1;font-size:13px;line-height:1.35}
+.w-bar .nm b,.w-bar .nm>span,.w-bar .nm small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 視聴画面（全画面でないとき）：音と全画面のボタンは動画の上に重ねず、動画のすぐ下（名前の右）に出す（2026-12-13 YouTubeの規約：プレーヤーの上に重ねない） */
 .w-bar .wctl{display:flex;gap:6px;flex:none}
 .w-bar .wcb{width:40px;height:40px;border-radius:50%;border:0;background:#24212f;color:#fff;display:grid;place-items:center;cursor:pointer}
@@ -264,6 +267,7 @@ html.wopen .view{overflow:hidden}
 .w-rank .empty{color:#b9b2c9;font-size:13px;text-align:center;padding:30px 10px;line-height:1.7}
 .w-bot{flex:none;display:flex;gap:10px;align-items:center;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));background:#14121c;border-top:1px solid #2A2738}
 .w-bot .vbc{flex:1;min-width:0;margin:0}
+.watch.kb .w-bot{position:absolute;left:0;right:0;z-index:5;padding:4px 10px}.watch.kb .w-bot .gfb{width:36px;height:36px;font-size:18px}
 .w-wait{flex:1;min-width:0;display:flex;gap:8px;align-items:center;background:rgba(0,0,0,.45);border:1.5px dashed #3a3450;border-radius:14px;padding:8px 12px;color:#8d86a0;font-size:12px;line-height:1.5;pointer-events:none;user-select:none}
 .w-wait b{display:block;color:#b9b2c9;font-size:13px}
 .w-bot .gfb{flex:none;width:48px;height:48px;border-radius:50%;padding:0;font-size:24px;display:grid;place-items:center;box-shadow:0 4px 14px rgba(255,95,168,.35)}
@@ -716,10 +720,10 @@ html.wopen .view{overflow:hidden}
 .gsh .hist li{display:flex;justify-content:space-between;border-top:1px solid #f0e8f5;padding:5px 2px}
 .gpop{position:fixed;left:50%;bottom:30%;transform:translateX(-50%);font-size:80px;z-index:90;pointer-events:none;animation:gpop 1.4s ease-out forwards}
 @keyframes gpop{0%{opacity:0;transform:translate(-50%,30px) scale(.5)}20%{opacity:1;transform:translate(-50%,0) scale(1.2)}100%{opacity:0;transform:translate(-50%,-160px) scale(1)}}
-.vbc{display:flex;gap:8px;align-items:center;margin:0 12px 8px;background:#1d1830;border:1.5px solid #ff7ab8;border-radius:14px;padding:6px 6px 6px 10px}
+.vbc{display:flex;gap:8px;align-items:center;margin:0 12px 8px;background:#1d1830;border:1.5px solid #ff7ab8;border-radius:12px;padding:3px 3px 3px 10px}
 .vbc .vbt{flex:none;font-size:11px;font-weight:700;background:#ff5fa8;color:#fff;border-radius:6px;padding:2px 6px}
 .vbc input{flex:1;min-width:0;border:0;background:none;color:#fff;font:inherit;font-size:16px;outline:none}
-.vbc button{flex:none;background:#ff5fa8;color:#fff;font-weight:700;border-radius:10px;padding:8px 12px;border:0}
+.vbc button{flex:none;background:#ff5fa8;color:#fff;font-weight:700;border-radius:9px;padding:5px 12px;border:0}
 .lpov{position:fixed;inset:0;z-index:75;background:rgba(10,8,18,.55);opacity:0;transition:opacity .25s}
 .lpov.on{opacity:1}
 .lpsh{position:absolute;left:0;right:0;bottom:0;top:calc(env(safe-area-inset-top,0px) + 38px);background:var(--bg);border-radius:20px 20px 0 0;overflow:hidden;display:flex;flex-direction:column;transform:translate3d(0,100%,0);transition:transform .32s cubic-bezier(.22,.9,.3,1);box-shadow:0 -10px 40px rgba(0,0,0,.25)}
@@ -1080,8 +1084,7 @@ body.dark-nav .nav button[aria-current="page"]{color:#fff}
 </div>
 <div class="watch" id="watch" role="dialog" aria-modal="true" aria-label="配信を見る" hidden>
   <div class="w-grab" aria-hidden="true"></div>
-  <div class="w-top"><button class="iconbtn" id="wClose" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="ttl" id="wTitle"></div></div>
-  <div class="gtk" id="gtkW" hidden aria-live="polite"></div>
+  <div class="w-top"><button class="iconbtn" id="wClose" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="ttl" id="wTitle"></div><div class="gtk" id="gtkW" hidden aria-live="polite"></div></div>
   <div class="w-player" id="wPlayer"></div>
   <div class="w-bar" id="wBar"></div>
   <div id="wLower" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>
@@ -1779,8 +1782,12 @@ if (window.visualViewport) {
   const fit = () => {
     const w = $("#watch"); if (!w || w.hidden) return;
     const typing = document.activeElement?.matches?.("#watch input, #watch textarea");
-    if (typing && innerHeight - vv.height > 80) { w.style.top = vv.offsetTop + "px"; w.style.bottom = "auto"; w.style.height = vv.height + "px"; }
-    else { w.style.top = ""; w.style.bottom = ""; w.style.height = ""; }
+    // 2026-12-16 田岸さん：背景（配信・コメント欄）は動かさず、コメントの欄だけをキーボードのすぐ上に出す（すき間なし）
+    const bot = w.querySelector(".w-bot");
+    if (typing && innerHeight - vv.height > 80) {
+      w.style.top = vv.offsetTop + "px"; w.style.bottom = "auto"; w.style.height = innerHeight + "px"; w.classList.add("kb");
+      if (bot) { bot.style.top = Math.max(0, vv.height - bot.offsetHeight) + "px"; }
+    } else { w.style.top = ""; w.style.bottom = ""; w.style.height = ""; w.classList.remove("kb"); if (bot) bot.style.top = ""; }
     PLAYERS.forEach((p) => p.target && p.place());
   };
   vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit);
@@ -3095,13 +3102,14 @@ document.addEventListener("submit", async (e) => {
   const f = e.target.closest("form[data-vbc]"); if (!f) return; e.preventDefault();
   if (!needLogin("Vぶいでコメント")) return;
   const inp = f.querySelector("input"), v = inp.value.trim(); if (!v) return;
-  const b = f.querySelector("button"); b.disabled = true;
+  // 送信を押したらすぐ欄を空にして、次のコメントを打てるようにする（失敗したときだけ文字を戻す。2026-12-16 田岸さん）
+  inp.value = ""; inp.focus({ preventScroll: true });
+  const back = () => { if (!inp.value) inp.value = v; };
   try {
     const r = await overlayApi({ action: "comment", channel_id: f.dataset.vbc, body: v, device: DEVICE });
-    if (r.ok) { inp.value = ""; toast("送信しました！ 配信画面に映ります"); logEvent("comment", f.dataset.vbc); }
-    else toast({ too_fast: "少し待ってから送ってください", not_connected: "いまは配信画面とつながっていません", not_live: "配信が終わっています", no_profile: "先にニックネームを決めてください", banned: "この配信にはコメントできません" }[r.error] || "送れませんでした");
-  } catch { toast("送れませんでした"); }
-  b.disabled = false;
+    if (r.ok) { logEvent("comment", f.dataset.vbc); }
+    else { back(); toast({ too_fast: "少し待ってから送ってください", not_connected: "いまは配信画面とつながっていません", not_live: "配信が終わっています", no_profile: "先にニックネームを決めてください", banned: "この配信にはコメントできません" }[r.error] || "送れませんでした"); }
+  } catch { back(); toast("送れませんでした"); }
 });
 
 /* ---------- ギフト（残高から送る。配信画面の演出がつながっている時だけ） ---------- */
