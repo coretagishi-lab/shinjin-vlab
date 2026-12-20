@@ -580,7 +580,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     if (s.fxWait) { s.fxWait = false; if (s.ended) chipOut(s); else endSes(s); }   // 演出が終わったら、その札も一緒に消す
     await wait(250); fxNext();
   }
-  async function gFallback(s) { const el = gEl(`<div class="gname"><em>${esc(nmOf(s))}</em> さんから ${esc(s.g.name)}</div>`, "gmid"); await gEnd([el], 3500); }
+  async function gFallback() { await wait(1500); }   // 演出が出せなかったとき：名前の帯は出さず、右下の札だけで知らせる
   // ---- 着せ替えが贈られた：画面中央でプレゼントボックスが開いて、アイテムが出てくる ----
   let DCAT = null, DSET = {};
   let DCATP = null;
@@ -677,13 +677,12 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
       const vid = await gVideo(g.video_url);
       if (vid) {
         vid.el.classList.add("mid");
-        const el = gEl(`<div class="gname"><em>${esc(nmOf(s))}</em> さんから ${esc(g.name)}</div>`, "gmidv");
-        await wait(Math.max(3000, vid.dur)); await gEnd([el, vid.el], 0); return;
+        await wait(Math.max(3000, vid.dur)); await gEnd([vid.el], 0); return;   // 名前の帯は出さない（右下の札で分かる）
       }
     }
     if (g.tier === "mid") {
       const cv = sparkle(4200, ["#ff7ab8", "#ffd25e", "#8be3ff"], 0.75);
-      const el = gEl(`<span class="gi">${ic}</span><div class="gname"><em>${esc(nmOf(s))}</em> さんから ${esc(g.name)}</div>`, "gmid");
+      const el = gEl(`<span class="gi">${ic}</span>`, "gmid");   // 名前の帯は出さない（右下の札で分かる）
       await wait(4200); await gEnd([el, cv], 0); return;
     }
     // 大：全画面。動画（背景が透けるWebM）が登録されていれば動画、なければ絵の演出
@@ -692,7 +691,8 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     const bg = gEl("", "gbig"); bg.style.background = g.effect === "galaxy" ? "radial-gradient(circle at 50% 45%,rgba(120,80,255,.55),rgba(10,6,30,.85) 70%)" : "radial-gradient(circle at 50% 40%,rgba(255,190,90,.35),rgba(20,10,40,.75) 70%)";
     if (vid) bg.style.background = "none";
     const cv = vid ? vid.el : g.effect === "galaxy" ? galaxy(6500) : starfall(6500);
-    const el = gEl(`${vid ? "" : `<span class="gi">${ic}</span>`}<div class="gname"><em>${esc(nmOf(s))}</em> さんから ${esc(g.name)}！</div>`, "gbig");
+    // 「〇〇さんから△△！」の帯は出さない（右下の札が上から順に必ず出るので。2026-12-20 田岸さん）
+    const el = gEl(vid ? "" : `<span class="gi">${ic}</span>`, "gbig");
     await wait(vid ? Math.max(3000, vid.dur) : 6500);
     await gEnd([el, bg, cv], 0);
   }
