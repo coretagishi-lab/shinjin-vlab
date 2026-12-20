@@ -192,6 +192,11 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
 .gchip.lv6,.gchip.lv7,.gchip.lv8,.gchip.lv9{transform:scale(1.25)}
 .gchip.lv4 .cb,.gchip.lv5 .cb,.gchip.lv6 .cb,.gchip.lv7 .cb,.gchip.lv8 .cb,.gchip.lv9 .cb{font-size:64px;background:linear-gradient(90deg,#ff5fa8,#ffd25e,#8be3ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 @keyframes rbw{to{background-position:0 0,300% 0}}
+/* 札のふちの色は、ギフト1個の値段で分ける（YouTubeのスーパーチャットの色分けにならう・2026-12-20 田岸さん）
+   10〜99青／100〜299水色／300〜599黄緑／600〜999黄色／1,000〜4,999オレンジ／5,000〜9,999マゼンタ／10,000〜29,999赤／30,000〜レインボー */
+.gchip.pc{border:4px solid var(--pc)!important;background:rgba(20,16,32,.9)!important;box-shadow:0 0 18px var(--pc),0 8px 24px rgba(0,0,0,.35)!important}
+.gchip.pc small{color:#fff;opacity:.85}
+.gchip.pc8:not(.gout):not(.boom){border:4px solid transparent!important;background:linear-gradient(rgba(25,15,40,.95),rgba(25,15,40,.95)) padding-box,linear-gradient(90deg,#ff3b3b,#ff9f1a,#ffe14d,#4cd964,#2ec8ff,#5b6cff,#d14cff,#ff3b3b) border-box!important;background-size:auto,300% 100%!important;animation:inr .4s ease both,rbw 1.6s linear infinite!important;box-shadow:0 0 30px rgba(255,255,255,.55),0 8px 24px rgba(0,0,0,.35)!important}
 .gms{position:absolute;left:0;right:0;top:22%;display:flex;flex-direction:column;align-items:center;gap:6px;animation:gmsin .5s cubic-bezier(.2,1.6,.4,1) both;text-align:center}
 .gms .gi{font-size:180px;line-height:1;filter:drop-shadow(0 0 40px rgba(255,210,94,.9))}
 .gms b{font-size:120px;font-weight:900;color:#fff;-webkit-text-stroke:6px #ff5fa8;paint-order:stroke fill;text-shadow:0 8px 30px rgba(0,0,0,.4);line-height:1.05}
@@ -498,9 +503,13 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     chips();
     if (isCenter(g) && !fxBusy) fxNext();
   }
+  // 札のふちの色（ギフト1個の値段で8段階。8はレインボー）
+  const PCOL = ["", "#1e88e5", "#00e5ff", "#7ee03a", "#ffd21f", "#ff8a00", "#ff2fa8", "#ff2b2b", "#ffffff"];
+  const pcN = (g) => { const p = Number(g && g.price) || 0; return !p ? 0 : p < 100 ? 1 : p < 300 ? 2 : p < 600 ? 3 : p < 1000 ? 4 : p < 5000 ? 5 : p < 10000 ? 6 : p < 30000 ? 7 : 8; };
+  const pcOf = (g) => { const n = pcN(g); return n ? " pc pc" + n : ""; };
   function session(key, g, nick, id, combo) {
     const s = { key, g, nick, ids: [id], combo, chip: null, t: 0, lastBurst: 0 };
-    s.paint = () => { if (!s.chip) return; const lv = lvOf(s.combo); s.chip.className = "gchip lv" + lv; s.chip.querySelector(".cb").textContent = s.combo > 1 ? "×" + s.combo : "";
+    s.paint = () => { if (!s.chip) return; const lv = lvOf(s.combo); s.chip.className = "gchip lv" + lv + pcOf(s.g); if (s.g.price) s.chip.style.setProperty("--pc", PCOL[pcN(s.g)]); s.chip.querySelector(".cb").textContent = s.combo > 1 ? "×" + s.combo : "";
       const cb = s.chip.querySelector(".cb"); cb.classList.remove("hit"); void cb.offsetWidth; cb.classList.add("hit"); };
     s.bump = (n) => {
       if (n <= s.combo) return; const old = s.combo; s.combo = n; s.hit = Date.now(); s.paint();
