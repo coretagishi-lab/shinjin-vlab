@@ -51,6 +51,7 @@ html{-webkit-text-size-adjust:none;text-size-adjust:none}
 #lab button{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;border-radius:10px;background:#2a2238;color:#fff;font-size:22px;padding:6px 10px;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 #lab small{font-size:10px}
 #lab img{width:40px;height:24px;object-fit:contain}
+#lab small.lp{color:#ffd25e;font-weight:800}
 .gchip.boom{animation:gboom .7s cubic-bezier(.2,1.6,.4,1)}
 @keyframes gboom{0%{transform:scale(1)}35%{transform:scale(1.45)}100%{transform:scale(1)}}
 /* ---- ランダムギフト（チンチロ・ルーレット）の結果の帯 ---- */
@@ -702,7 +703,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     const GA = dc.settings?.gold_at || 100, TOT = {};             // お試しの中だけで数える（100個で金・それ以上は押せない）
     const lbl = (d) => `${TOT[d.slug] || 0}/${GA}`;
     bar.innerHTML = `<button data-close style="background:#5a2236">✕<small>閉じる</small></button><button data-reset>↺<small>数をリセット</small></button>` +
-      gifts.map((g) => `<button data-g="${esc(g.id)}">${esc(g.icon || "🎁")}<small>${esc(g.name)}</small></button>`).join("") +
+      gifts.map((g) => `<button data-g="${esc(g.id)}">${/^https?:\/\//.test(g.icon || "") ? `<img src="${esc(g.icon)}" alt="">` : esc(g.icon || "🎁")}<small>${esc(g.name)}</small><small class="lp">${Number(g.price || 0).toLocaleString("ja-JP")}コイン</small></button>`).join("") +
       dress.map((d) => `<button data-d="${esc(d.slug)}"><img src="${esc(d.thumb_url || "")}" alt=""><small>${esc(d.name)} <b data-dn="${esc(d.slug)}">${lbl(d)}</b></small></button><button data-gold="${esc(d.slug)}">🏆<small>いきなり金</small></button>`).join("");
     const paint = (d) => { const done = (TOT[d.slug] || 0) >= GA, b = bar.querySelector(`[data-d="${CSS.escape(d.slug)}"]`); bar.querySelector(`[data-dn="${CSS.escape(d.slug)}"]`).textContent = lbl(d); b.querySelector("img").src = done && d.gold_thumb_url ? d.gold_thumb_url : d.thumb_url || ""; b.style.background = done ? "linear-gradient(160deg,#b8860b,#f3cf62)" : ""; };
     bar.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
