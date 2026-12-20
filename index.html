@@ -3717,8 +3717,22 @@ async function renderMsg() {
 async function dmRpc(fn, args, okMsg) { const { data, error } = await AUTH.rpc(fn, args); if (error || data?.error) { toast(DM_ERR[data?.error] || "うまくいきませんでした"); return null; } if (okMsg) toast(okMsg); return data; }
 const DM_ERR = { not_logged_in: "ログインすると使えます", wait_reply: "相手の返信を待っています（返信が来るまで2通目は送れません）", empty: "ひとことを入れてください", closed: "この人はいまリクエストを受け付けていません", too_many: "今日はこれ以上リクエストを送れません（1日20件まで）", not_open: "メッセージはまだ準備中です", no_profile: "先にニックネームを決めてください", not_friend: "フレンドではないので送れません", too_fast: "少し待ってから送ってください", not_registered: "このライバーはまだ本人登録していません", bad_target: "送れない相手です" };
 // カード・コラボから：リクエストを送る（フレンドならそのまま開く）
+// メッセージボタンの動きをそろえる（2026-12-16 田岸さん）：フレンド・相手から届いている → その人との画面へ／承認待ち → 案内だけ／まだ → 最初の1通
+//   true を返したら、ここで済んだ（最初の1通の画面は出さない）
+async function dmRoute(args) {
+  if (!SESSION) return false;
+  try {
+    const { data, error } = await AUTH.rpc("dm_target", args);
+    if (error || !data?.ok) return false;
+    if (data.state === "self") { toast("自分にはメッセージを送れません"); return true; }
+    if (data.state === "friend" || data.state === "received") { dmOpen(data.uid); return true; }
+    if (data.state === "sent") { toast("承認されてから2通目が送れます"); return true; }
+  } catch {}
+  return false;
+}
 async function dmToChannel(cid) {
   if (!SESSION) return toast("ログインすると使えます");
+  if (await dmRoute({ p_channel: cid })) return;
   const c = byId.get(cid);
   overlay("dmReq", `<div class="jn"><button class="jx" data-dmreqx aria-label="閉じる">×</button><div class="jh"><span class="jk">✉️ メッセージ</span><b>${esc(c?.title || "")}さんに最初の1通を送る</b><span class="jf">相手が返信すると、やりとりが始まります。返信が来るまでは、2通目は送れません。既読は付きません。</span></div>
     <textarea id="dmReqMsg" maxlength="1000" rows="3">はじめまして！ Vぶいで見つけて、メッセージしました。</textarea><button class="gbtn" data-dmreqgo="${esc(cid)}">送る</button></div>`);
@@ -3745,14 +3759,17 @@ document.addEventListener("click", async (e) => {
     document.body.appendChild(b); return;
   }
   const go = e.target.closest("[data-dmpop]");
-  if (go) { const b = go.parentElement; b.remove(); return dmCompose(b.dataset.c ? { fn: "dm_request_comment", args: { p_comment: Number(b.dataset.c) }, name: b.dataset.n } : { fn: "dm_request_key", args: { p_key: b.dataset.k }, name: b.dataset.n }); }
+  if (go) { const b = go.parentElement; b.remove();
+    const tgt = b.dataset.c ? { fn: "dm_request_comment", args: { p_comment: Number(b.dataset.c) }, name: b.dataset.n } : { fn: "dm_request_key", args: { p_key: b.dataset.k }, name: b.dataset.n };
+    if (await dmRoute(b.dataset.c ? { p_comment: Number(b.dataset.c) } : { p_key: b.dataset.k })) return;
+    return dmCompose(tgt); }
   if (e.target.closest("[data-dmgo]")) {
     const v = ($("#dmReqMsg")?.value || "").trim(); if (!v) return toast("ひとことを入れてください");
     const t = DM.target; if (!t) return;
     const d = await dmRpc(t.fn, { ...t.args, p_msg: v });
     if (!d) return;
     closeOv("dmReq");
-    toast(d.already === "pending" ? "返事を待っています（返事が来るまで2通目は送れません）" : "送りました。相手の「リクエスト」に届きます");
+    toast(d.already === "pending" ? "承認されてから2通目が送れます" : "送りました。相手の「リクエスト」に届きます");
     logEvent("dm_req", null); DM.list = null; dmPoll();
   }
 });
