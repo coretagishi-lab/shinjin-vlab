@@ -461,7 +461,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   const gLineStart = () => {};
   const gLineEnd = (s) => { try {
     const n = s.combo, c = s.c || { id: s.ids[0], nickname: s.nick };
-    if (ocOn()) { ocSend({ ...c, id: (c.id || s.ids[0] || "x") + "-g" }, `${gText(s)}${n > 1 ? ` ×${n}` : ""}`, { name: s.g.name, n, price: Math.round((Number(s.g.price) || 0) * n * 500 / 330) }); return; }
+    if (ocOn()) { ocSend({ ...c, id: (c.id || s.ids[0] || "x") + "-g" }, `${gText(s)}${n > 1 ? ` ×${n}` : ""}`, { name: s.g.name, n, price: (Number(s.g.price) || 0) * n }); return; }   // わんコメに渡す金額はコイン数のまま（円に直さない・2026-12-21 コイン基準の表記）
   } catch {} };
   // 演出に出す名前は、バッジの絵文字を含まない名前（plain_nick）を使う（2026-12-16 田岸さん：バッジがめちゃくちゃ）
   const nmOf = (s) => (s && s.c && s.c.plain_nick) || (s && s.nick) || "リスナー";
