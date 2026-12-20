@@ -3285,7 +3285,7 @@ async function gFlush() {
   } else {
     gLocal += g.price * qty;                                   // 送れなかった分は表示を戻す（サーバーでは減っていない）
     if (r.error === "not_connected") { OVL.set(gCh, { ...(OVL.get(gCh) || {}), connected: false }); gWait = true; giftRender(); }
-    toast({ not_connected: "配信者がギフト受付をつないでいないため、送れませんでした", not_live: "配信が終わっています", short: "コインが足りません", debt: "返金・取り消しになった支払いの分が残っているため、いまはギフトを送れません。次のチャージで差し引かれます", banned: "この配信にはギフトを送れません", no_profile: "先にニックネームを決めてください" }[r.error] || "送れませんでした（コインは減っていません）");
+    toast({ test_only_official: "テスト用のアカウントは、Vブイ【公式】の配信にだけギフトを送れます", not_connected: "配信者がギフト受付をつないでいないため、送れませんでした", not_live: "配信が終わっています", short: "コインが足りません", debt: "返金・取り消しになった支払いの分が残っているため、いまはギフトを送れません。次のチャージで差し引かれます", banned: "この配信にはギフトを送れません", no_profile: "先にニックネームを決めてください" }[r.error] || "送れませんでした（コインは減っていません）");
   }
   gPaintBal(); rankLoad();
   if (GP.pend.size) gFlush();
@@ -3388,7 +3388,7 @@ async function dFlush() {
     gLocal += (it.price || 0) * qty; if (demo) { GD.balance = gLocal; gdSave(); }
     if (r.error === "complete") { gLocal += (DSP.pend.get(slug) || 0) * (it.price || 0); if (demo) { GD.balance = gLocal; gdSave(); } DCNT[slug] = r.total ?? DGOLD; DSP.pend.delete(slug); dPaintN(slug); toast(`${it.name || "このアイテム"}はもう${DGOLD}個そろって金になっています（コインは減っていません）`); gPaintBal(); return; }
     DCNT[slug] = Math.max(0, (DCNT[slug] || 0) - qty); dPaintN(slug);
-    toast({ not_ready: "このアイテムは準備中です", banned: "この配信者には贈れません", short: `${GCAT?.coin || "コイン"}が足りません` }[r.error] || "贈れませんでした（コインは減っていません）");
+    toast({ test_only_official: "テスト用のアカウントは、Vブイ【公式】の配信にだけ贈れます", not_ready: "このアイテムは準備中です", banned: "この配信者には贈れません", short: `${GCAT?.coin || "コイン"}が足りません` }[r.error] || "贈れませんでした（コインは減っていません）");
   }
   gPaintBal(); rankLoad();
   if (DSP.pend.size) dFlush();

@@ -18,9 +18,14 @@ const isTestKey = (k: string) => /^(sk|rk)_test_/.test(k), isLiveKey = (k: strin
 const KEY_TEST = Deno.env.get("STRIPE_TEST_SECRET_KEY") || (isTestKey(STRIPE_KEY) ? STRIPE_KEY : "");
 const KEY_LIVE = Deno.env.get("STRIPE_LIVE_SECRET_KEY") || (isLiveKey(STRIPE_KEY) ? STRIPE_KEY : "");
 const isTester = (user: any) => !!user && TESTERS.includes(String(user.email || "").toLowerCase());
-// 2026-12-16 ローンチ：本番サイトは全員が本物の決済（テスト役も）。テスト用データベース（テストサイト）は全員テスト決済
+// 決済の鍵（2026-12-20 田岸さん決定）：
+//   テスト用データベース（テストサイト）＝全員テスト決済
+//   本番＝一般の人は本物の決済。テスト役の4アカウントだけテスト決済（本物のお金は動かない）
+//   ただしテスト役が本番で送れるギフトは、Vブイ【公式】チャンネルあてだけ（本物のライバーに取り分が出ないように・下の send で止める）
 const IS_TEST_DB = (Deno.env.get("SUPABASE_URL") || "").includes("mlsgbbgbrwseqswtypzr");
-const keyFor = (_user: any) => (IS_TEST_DB ? KEY_TEST : KEY_LIVE);
+const OFFICIAL_CH = "UCb1mQUGY3CHz_fGHYwBpXsQ";
+const keyFor = (user: any) => (IS_TEST_DB ? KEY_TEST : isTester(user) && KEY_TEST ? KEY_TEST : KEY_LIVE);
+const testerLock = (user: any, ch: string) => !IS_TEST_DB && isTester(user) && ch !== OFFICIAL_CH;
 // Webhookの署名シークレット：Vぶい自身のイベント用と、連結アカウント（Connect）のイベント用（テスト用・本番用とも同じURLで受ける）
 const STRIPE_WHS = [Deno.env.get("STRIPE_WEBHOOK_SECRET"), Deno.env.get("STRIPE_CONNECT_WEBHOOK_SECRET"), Deno.env.get("STRIPE_LIVE_WEBHOOK_SECRET"), Deno.env.get("STRIPE_LIVE_CONNECT_WEBHOOK_SECRET")].filter((x): x is string => !!x);
 const SITE = "https://vvbuibui.com/";
@@ -162,8 +167,9 @@ Deno.serve(async (req) => {
       };
       // テストの知らせ（livemode=false）は、テスト役のアカウントの分だけコインを入れる（本番の利用者にテストのお金で入らないように）
       const okMode = async (uid: string) => {
-        if (ev.livemode || IS_TEST_DB) return true;   // 本番：本物の支払いだけ。テスト用データベース：テストの支払いも入れる
-        note = "本番のデータベースではテストの支払いでコインを入れない（2026-12-16 ローンチ）"; return false;
+        if (ev.livemode || IS_TEST_DB) return true;   // 本物の支払い／テスト用データベース
+        const { data } = await sb.auth.admin.getUserById(uid); if (isTester(data?.user)) return true;   // 本番でもテスト役の4アカウントだけはテストの支払いでコインを入れる
+        note = "テストの支払いだが、テスト役のアカウントではないので付与しない"; return false;
       };
       // ① チャージ：支払いが「確定」したときだけ、サーバー側でコインを入れる（コンビニ・銀行振込は入金確定の知らせが来るまで入れない）
       if (ev.type === "checkout.session.completed" || ev.type === "checkout.session.async_payment_succeeded") {
@@ -254,7 +260,7 @@ Deno.serve(async (req) => {
       const { data } = await sb.from("gift_catalog").select("id,name,price,tier,effect,icon,sort,video_url").eq("active", true).order("sort");
       const viewer = await userOf(req).catch(() => null);
       return j({ ok: true, gifts: data || [], coin: st.coin, packs: st.packs, pack_coins: Object.fromEntries(st.packs.map((y: number) => [String(y), coinsFor(st, y)])), yen_per_coin: st.yen_per_coin, expire_months: st.expire_months,
-        stripe: !!keyFor(viewer), test_pay: IS_TEST_DB && !!KEY_TEST });
+        stripe: !!keyFor(viewer), test_pay: (IS_TEST_DB || isTester(viewer)) && !!KEY_TEST });
     }
 
     // だれでも：ギフトランキング（この配信／30日）
@@ -343,6 +349,7 @@ Deno.serve(async (req) => {
     // ---- 着せ替え：贈る（ふつうのギフトと同じくコインを使う。運営のお試しモードだけはコインなしで記録） ----
     if (body.action === "dress_send") {
       const ch = String(body.channel_id || ""), slug = String(body.slug || "");
+      if (testerLock(user, ch) && !body.demo) return j({ error: "test_only_official" }, 403);
       const { data: c } = await sb.from("channels").select("id").eq("id", ch).maybeSingle(); if (!c) return j({ error: "bad_channel" }, 400);
       const { data: ban } = await sb.from("channel_bans").select("id").eq("channel_id", ch).eq("user_id", user.id).limit(1);
       if (ban?.length) return j({ error: "banned" }, 403);
@@ -395,6 +402,7 @@ Deno.serve(async (req) => {
     // ギフトを送る
     if (body.action === "send") {
       const ch = String(body.channel_id || ""), gid = String(body.gift_id || "");
+      if (testerLock(user, ch)) return j({ error: "test_only_official" }, 403);
       if (!(await connected(ch))) return j({ error: "not_connected" }, 400);   // 演出が出ないときは送れない
       const sid = await liveStream(ch); if (!sid) return j({ error: "not_live" }, 400);
       const { data: ban } = await sb.from("channel_bans").select("id").eq("channel_id", ch).eq("user_id", user.id).limit(1);
