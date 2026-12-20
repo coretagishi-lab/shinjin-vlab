@@ -1730,7 +1730,6 @@ function openWatch(vid, push = true) {
     <button class="wb" data-fav="${esc(c.id)}" aria-pressed="${favs.has(c.id)}">♡ 推す</button>
     <button class="wb" data-wopen="${esc(c.id)}">カード</button>
     <button class="wb" data-wshare="${esc(vid)}" aria-label="この配信のVぶいのリンクをシェア">↗ シェア</button>
-    ${canCollabTo(c) ? `<button class="wb" data-collabgo="${esc(c.id)}">🤝 コラボ申請</button>` : ""}
 </div>`;
   if (s.status === "live") { const R = rescueOf(c.id); kosanMark(c.id, { streamId: s.id, rescueId: R ? R.id : null }); }
   const R0 = s.status === "live" && rescueOf(c.id);
