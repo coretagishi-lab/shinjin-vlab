@@ -129,6 +129,12 @@ html{-webkit-text-size-adjust:none;text-size-adjust:none}
 .gmid .gi .gim,.gbig .gi .gim{width:300px;height:300px}
 /* 中の動画ギフト：画面の下の真ん中に、横幅の半分くらいで出す（素材は16:9） */
 .gvid.mid{inset:auto;left:50%;bottom:120px;width:min(56vw,92vh);aspect-ratio:16/9;height:auto;transform:translateX(-50%)}
+/* 中ギフト（380〜900コイン）：画面の4分の1の枠に収めて、ライバーが選んだ角に出す（2026-12-18 本人決定）。はみ出さない */
+.gvid.q{inset:auto;width:50%;height:50%}
+.gvid.q.tl{left:0;top:0}.gvid.q.tr{right:0;top:0}.gvid.q.bl{left:0;bottom:0}.gvid.q.br{right:0;bottom:0}
+.gqn{position:absolute;width:50%;height:50%;display:flex;align-items:flex-start;justify-content:flex-end;padding:14px;box-sizing:border-box;pointer-events:none;animation:pop .45s cubic-bezier(.2,1.4,.4,1) both}
+.gqn.tl{left:0;top:0}.gqn.tr{right:0;top:0}.gqn.bl{left:0;bottom:0}.gqn.br{right:0;bottom:0}
+.gqn .gname{font-size:22px;padding:5px 16px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .gmidv{position:absolute;left:0;right:0;bottom:60px;display:flex;justify-content:center;animation:pop .45s cubic-bezier(.2,1.4,.4,1) both}
 .gfloat .gim{width:80px;height:50px}
 .gms .gi .gim{width:300px;height:180px}
@@ -253,7 +259,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   const SHOW_URL = q.get("show");                 // URLで指定があればそれを優先（"1"/"0"）
   const W = 1920, H = 1080;
   let started = false, after = 0, ack = null, onecomme = null, ocService = q.get("ocsvc") || null, failCount = 0;
-  let S = { pos: "bl", size: "m", show: "auto", side: "r", hero: true, peek: true, oc: "" }, settingsAt = undefined;
+  let S = { pos: "bl", size: "m", show: "auto", side: "r", hero: true, peek: true, oc: "", mpos: "br" }, settingsAt = undefined;
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const err = (t) => { const e = $("#err"); e.textContent = t; e.style.display = t ? "block" : "none"; };
@@ -425,7 +431,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   const CHIP_MAX = LITE ? 2 : 4, SES_MAX = LITE ? 8 : 30, COMBO_GAP = 3500;   // 札は同時に4枚まで。3秒（＋通信の遅れ）押さなければコンボ終了
   const FXQ = []; let fxBusy = false;   // 真ん中の大きな演出は1つずつ順番に。捨てずに必ず全部出す
   async function loadCatalog() {
-    try { const r = await fetch(SB + "/rest/v1/gift_catalog?select=id,name,price,tier,effect,icon,video_url", { headers: { apikey: PK, Authorization: "Bearer " + PK } }); const a = await r.json(); if (Array.isArray(a)) a.forEach((g) => (CAT[g.id] = g)); } catch {}
+    try { const r = await fetch(SB + "/rest/v1/gift_catalog?select=*", { headers: { apikey: PK, Authorization: "Bearer " + PK } }); const a = await r.json(); if (Array.isArray(a)) a.forEach((g) => (CAT[g.id] = g)); } catch {}
   }
   loadCatalog(); setInterval(loadCatalog, 10 * 60e3);
   // 「出ました」「出せませんでした」をVぶいに知らせる（出せなかった分は視聴者に返金される）。まとめて送り、失敗したらもう一度
@@ -610,6 +616,17 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     if (s.dress) return dressBox(s);
     if (s.rand) return s.rand.gid === "roulette" ? roulettePlay(s) : chinchiroPlay(s);
     const g = s.g, ic = gIc(g);
+    // 中ギフト（380〜900コイン）：画面の4分の1の枠に、ライバーが選んだ角（右上・右下・左上・左下）で出す
+    const isMid = g.size ? g.size === "mid" : Number(g.price) >= 380 && Number(g.price) <= 900;
+    if (isMid && g.video_url) {
+      const vid = await gVideo(g.video_url);
+      if (vid) {
+        const c = ["tl", "tr", "bl", "br"].includes(S.mpos) ? S.mpos : "br";
+        vid.el.classList.add("q", c);
+        const el = gEl(`<div class="gname"><em>${esc(s.nick)}</em> さんから ${esc(g.name)}</div>`, "gqn " + c);
+        await wait(Math.max(3000, vid.dur)); await gEnd([el, vid.el], 0); return;
+      }
+    }
     // 中：動画があれば、画面の下の真ん中に中くらいの大きさで再生（200・400コインのギフト）
     if (g.tier === "mid" && g.video_url) {
       const vid = await gVideo(g.video_url);
