@@ -257,16 +257,17 @@ html.wopen .view{overflow:hidden}
 .w-gpl{flex:none;display:flex;gap:6px;overflow-x:auto;padding:0 10px 6px;background:#14121c;scrollbar-width:none;overscroll-behavior-x:contain}
 .w-gpl::-webkit-scrollbar{display:none}
 .w-gpl:empty{display:none}
-.gpl{flex:none;display:flex;align-items:center;gap:5px;height:34px;max-width:230px;padding:0 12px 0 3px;border:0;border-radius:999px;background:var(--pc);color:var(--pt);font:inherit;font-size:13px;font-weight:800;cursor:pointer;animation:gplin .25s ease both;transition:opacity .3s,transform .3s}
+.gpl{flex:none;display:flex;align-items:center;gap:5px;height:34px;width:172px;box-sizing:border-box;padding:0 10px 0 3px;border:0;border-radius:999px;background:var(--pc);color:var(--pt);font:inherit;font-size:13px;font-weight:800;cursor:pointer;animation:gplin .25s ease both;transition:opacity .3s,transform .3s}
 .gpl .av,.gpl .av0{flex:none;width:28px;height:28px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:rgba(0,0,0,.25);color:#fff;font-size:13px}
 .gpl .gim{flex:none;width:22px;height:22px;object-fit:contain}
-.gpl b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:96px}
+.gpl b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 .gpl .gx{flex:none;font-size:14px}
-.gpl.mine::after{content:"タップで連打";flex:none;font-size:10px;font-weight:700;opacity:.85;margin-left:2px}
+.gpl.mine{box-shadow:inset 0 0 0 2px #fff}
+.gpl.mine::after{content:"連打";flex:none;font-size:10px;font-weight:800;padding:1px 5px;border-radius:6px;background:rgba(0,0,0,.28);color:#fff}
 .gpl.p8{background:linear-gradient(90deg,#ff3b3b,#ff9f1a,#ffe14d,#4cd964,#2ec8ff,#5b6cff,#d14cff,#ff3b3b);background-size:300% 100%;animation:gplin .25s ease both,gplrb 3s linear infinite;text-shadow:0 1px 2px rgba(0,0,0,.45)}
 .gpl.hit{animation:gplhit .25s ease}
 .gpl.out{opacity:0;transform:scale(.8)}
-@keyframes gplin{from{opacity:0;transform:translateX(-12px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes gplin{from{opacity:0;transform:translateX(16px) scale(.9)}to{opacity:1;transform:none}}
 @keyframes gplhit{50%{transform:scale(1.08)}}
 @keyframes gplrb{to{background-position:300% 0}}
 .wtabs button{flex:1;border:0;border-radius:10px;padding:8px 6px;font:inherit;font-size:13px;font-weight:700;font-feature-settings:"palt";letter-spacing:.02em;white-space:nowrap;background:#221f2e;color:#b9b2c9;cursor:pointer}
@@ -1843,12 +1844,13 @@ function vbfStart(cid) {
 // Vぶいのコメント欄：1行ずつ足す。同じ人の同じギフトの連打は1行にまとめて「×N」だけ増やす。いちばん下を見ているときだけ自動で下へ
 // ---- ギフトの札の列（タブのすぐ下）：誰かがギフトを贈ったら、色つきの札を横に並べる（2026-12-20 田岸さん） ----
 //   自分の札は押した瞬間に出す（「押せたかな？」と不安にならないように）。ほかの人の札は4秒ごとの受け取りで出す
-//   色は配信画面の札と同じ8段階。残る時間：〜999は5秒／1,000〜4,999は10秒／5,000〜9,999は15秒／10,000〜29,999は20秒／30,000〜は25秒
+//   色は配信画面の札と同じ8段階。残る時間はどの値段も5秒（リスナーの「届いた」の確認用。ライバーは見ないので長く残して優越感は出さない・2026-12-20 田岸さん）
+//   新しい札は右に足して、古いものから左で消える（右から左へ流れる）。はみ出た分は右にスクロールすると見られる。札の長さは全員同じ（長い名前は「…」）
 //   自分の札を押すと、同じギフトをもう1個（連打）。ほかの人の札を押すと、ギフトの画面が開く
 const GPL = new Map();
 const GPL_COL = [null, ["#1e88e5", "#fff"], ["#00e5ff", "#062a33"], ["#7ee03a", "#10230a"], ["#ffd21f", "#2a2100"], ["#ff8a00", "#fff"], ["#ff2fa8", "#fff"], ["#ff2b2b", "#fff"], ["#fff", "#fff"]];
 const gplTier = (p) => (p < 100 ? 1 : p < 300 ? 2 : p < 600 ? 3 : p < 1000 ? 4 : p < 5000 ? 5 : p < 10000 ? 6 : p < 30000 ? 7 : 8);
-const gplMs = (p) => (p < 1000 ? 5000 : p < 5000 ? 10000 : p < 10000 ? 15000 : p < 30000 ? 20000 : 25000);
+const gplMs = () => 5000;
 const gplKey = (nick, gid) => String(nick || "") + "|" + gid;
 let gplCatP = null;
 function gplAdd(o) {
@@ -1869,9 +1871,9 @@ function gplAdd(o) {
   if (o.mine) it.el.classList.add("mine");
   it.n = Math.max(it.n, Number(o.n) || 1);
   it.el.querySelector(".gx").textContent = it.n > 1 ? "×" + it.n.toLocaleString("ja-JP") : "";
-  if (host.firstElementChild !== it.el) host.prepend(it.el);       // いちばん新しい札を左に
+  if (!it.el.isConnected) host.append(it.el);                      // 新しい札は右の端に（連打で数が増えるときは、その場で）
   it.el.classList.remove("hit"); void it.el.offsetWidth; it.el.classList.add("hit");
-  while (host.children.length > 30) { const last = host.lastElementChild; GPL.forEach((v, k) => v.el === last && GPL.delete(k)); last.remove(); }
+  while (host.children.length > 30) { const old = host.firstElementChild; GPL.forEach((v, k) => v.el === old && GPL.delete(k)); old.remove(); }
   clearTimeout(it.t); it.t = setTimeout(() => gplDrop(key), gplMs(price));
 }
 function gplDrop(key) { const it = GPL.get(key); if (!it) return; GPL.delete(key); clearTimeout(it.t); it.el.classList.add("out"); setTimeout(() => it.el.remove(), 300); }
