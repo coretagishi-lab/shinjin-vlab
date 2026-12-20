@@ -53,6 +53,7 @@ CREATE OR REPLACE FUNCTION public.gift_ticker_add()
  RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
 AS $function$
 begin
+  -- 本課金で、演出が出た（確定した）1,000コイン以上のギフトだけ。返金になったもの・お試しはここに来ない
   if new.status = 'shown' and old.status is distinct from 'shown'
      and coalesce(new.unit_price, 0) >= 1000 and new.gift_id not like 'dress:%' then
     insert into gift_ticker (send_id, nickname, channel_id, channel_title, stream_id, gift_id, gift_name, unit_price, qty)
