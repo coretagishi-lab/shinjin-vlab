@@ -253,6 +253,22 @@ html.wopen .view{overflow:hidden}
 .cn-card{display:block;margin:8px auto 0;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .w-vv .vv0{margin:auto;text-align:center;color:#8d86a0;font-size:13px;line-height:1.7;padding:16px}
 .wtabs{flex:none;display:flex;gap:6px;padding:6px 10px;background:#14121c;border-top:1px solid #2A2738}
+/* ギフトの札の列（タブのすぐ下・YouTubeのスーパーチャットの列のように。2026-12-20 田岸さん） */
+.w-gpl{flex:none;display:flex;gap:6px;overflow-x:auto;padding:0 10px 6px;background:#14121c;scrollbar-width:none;overscroll-behavior-x:contain}
+.w-gpl::-webkit-scrollbar{display:none}
+.w-gpl:empty{display:none}
+.gpl{flex:none;display:flex;align-items:center;gap:5px;height:34px;max-width:230px;padding:0 12px 0 3px;border:0;border-radius:999px;background:var(--pc);color:var(--pt);font:inherit;font-size:13px;font-weight:800;cursor:pointer;animation:gplin .25s ease both;transition:opacity .3s,transform .3s}
+.gpl .av,.gpl .av0{flex:none;width:28px;height:28px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:rgba(0,0,0,.25);color:#fff;font-size:13px}
+.gpl .gim{flex:none;width:22px;height:22px;object-fit:contain}
+.gpl b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:96px}
+.gpl .gx{flex:none;font-size:14px}
+.gpl.mine::after{content:"タップで連打";flex:none;font-size:10px;font-weight:700;opacity:.85;margin-left:2px}
+.gpl.p8{background:linear-gradient(90deg,#ff3b3b,#ff9f1a,#ffe14d,#4cd964,#2ec8ff,#5b6cff,#d14cff,#ff3b3b);background-size:300% 100%;animation:gplin .25s ease both,gplrb 3s linear infinite;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.gpl.hit{animation:gplhit .25s ease}
+.gpl.out{opacity:0;transform:scale(.8)}
+@keyframes gplin{from{opacity:0;transform:translateX(-12px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes gplhit{50%{transform:scale(1.08)}}
+@keyframes gplrb{to{background-position:300% 0}}
 .wtabs button{flex:1;border:0;border-radius:10px;padding:8px 6px;font:inherit;font-size:13px;font-weight:700;font-feature-settings:"palt";letter-spacing:.02em;white-space:nowrap;background:#221f2e;color:#b9b2c9;cursor:pointer}
 .wtabs button[aria-pressed="true"]{background:#fff;color:#14121c}
 .w-rank .rk{display:flex;gap:6px;margin-bottom:8px}
@@ -1744,7 +1760,7 @@ function openWatch(vid, push = true) {
   $("#wLower").innerHTML = (R0 ? `<div class="w-sos">🦸 <b>ヒーローどこだ〜！</b>${R0.message ? `「${esc(R0.message)}」` : ""}　来てくれてありがとう！ コメントで「救援きたよ」って伝えてあげてね${heroNote}</div>` : "") + (canChat
     ? (vbOK
       // OBSとつながっている配信：開いたときはVぶいのコメント欄。YouTubeのチャットは押したときだけ読み込む（2026-12-14 田岸さん）
-      ? `<div class="wtabs"><button data-wtab="vv" aria-pressed="true">💬 Vぶい</button><button data-wtab="yt" aria-pressed="false">YouTube</button><button data-wtab="rank" aria-pressed="false" data-ch="${esc(c.id)}">🏆 ランキング</button></div><div class="w-chat" data-ytsrc="https://www.youtube.com/live_chat?v=${encodeURIComponent(vid)}&embed_domain=${encodeURIComponent(location.hostname)}"><div class="w-vv" aria-live="polite"><p class="vv0">読み込み中…</p></div><div class="w-rank" hidden></div></div>${wBot}`
+      ? `<div class="wtabs"><button data-wtab="vv" aria-pressed="true">💬 Vぶい</button><button data-wtab="yt" aria-pressed="false">YouTube</button><button data-wtab="rank" aria-pressed="false" data-ch="${esc(c.id)}">🏆 ランキング</button></div><div class="w-gpl" aria-live="polite" data-cid="${esc(c.id)}"></div><div class="w-chat" data-ytsrc="https://www.youtube.com/live_chat?v=${encodeURIComponent(vid)}&embed_domain=${encodeURIComponent(location.hostname)}"><div class="w-vv" aria-live="polite"><p class="vv0">読み込み中…</p></div><div class="w-rank" hidden></div></div>${wBot}`
       : `<div class="wtabs"><button data-wtab="chat" aria-pressed="true">💬 チャット</button><button data-wtab="rank" aria-pressed="false" data-ch="${esc(c.id)}">🏆 ギフトランキング</button></div><div class="w-chat"><iframe src="https://www.youtube.com/live_chat?v=${encodeURIComponent(vid)}&embed_domain=${encodeURIComponent(location.hostname)}" title="チャット"></iframe><div class="w-rank" hidden></div></div>${wBot}`)
     : chatOff ? `<div class="w-off">この配信はチャットがオフになっています。<br>映像と音声だけ楽しめます。</div>${wBot}` : `<div class="w-note"><b>アーカイブを再生中</b><br>配信中の枠では、ここにチャットが出て、そのままコメントできます。</div>${wBot}`);
   const w = $("#watch"); w.hidden = false; document.documentElement.classList.add("wopen"); requestAnimationFrame(() => w.classList.add("open"));
@@ -1816,7 +1832,7 @@ function vbfStart(cid) {
         if (h.last) VBF.after = h.last;
       }
       const r = await giftApi({ action: "feed", channel_id: cid, after: VBF.after });
-      if (r.ok) { const first = !VBF.after; VBF.after = r.last || VBF.after; if (!first) (r.items || []).forEach((c) => { vvAdd(c); if (ytOn()) vbfShow(c); }); }
+      if (r.ok) { const first = !VBF.after; VBF.after = r.last || VBF.after; if (!first) (r.items || []).forEach((c) => { vvAdd(c); gplFeed(c); if (ytOn()) vbfShow(c); }); }
       if (first0) { first0 = false; vvEmpty(); }
     } catch {}
     VBF.busy = false;
@@ -1825,6 +1841,58 @@ function vbfStart(cid) {
   tick(); VBF.t = setInterval(tick, 4000);
 }
 // Vぶいのコメント欄：1行ずつ足す。同じ人の同じギフトの連打は1行にまとめて「×N」だけ増やす。いちばん下を見ているときだけ自動で下へ
+// ---- ギフトの札の列（タブのすぐ下）：誰かがギフトを贈ったら、色つきの札を横に並べる（2026-12-20 田岸さん） ----
+//   自分の札は押した瞬間に出す（「押せたかな？」と不安にならないように）。ほかの人の札は4秒ごとの受け取りで出す
+//   色は配信画面の札と同じ8段階。残る時間：〜999は5秒／1,000〜4,999は10秒／5,000〜9,999は15秒／10,000〜29,999は20秒／30,000〜は25秒
+//   自分の札を押すと、同じギフトをもう1個（連打）。ほかの人の札を押すと、ギフトの画面が開く
+const GPL = new Map();
+const GPL_COL = [null, ["#1e88e5", "#fff"], ["#00e5ff", "#062a33"], ["#7ee03a", "#10230a"], ["#ffd21f", "#2a2100"], ["#ff8a00", "#fff"], ["#ff2fa8", "#fff"], ["#ff2b2b", "#fff"], ["#fff", "#fff"]];
+const gplTier = (p) => (p < 100 ? 1 : p < 300 ? 2 : p < 600 ? 3 : p < 1000 ? 4 : p < 5000 ? 5 : p < 10000 ? 6 : p < 30000 ? 7 : 8);
+const gplMs = (p) => (p < 1000 ? 5000 : p < 5000 ? 10000 : p < 10000 ? 15000 : p < 30000 ? 20000 : 25000);
+const gplKey = (nick, gid) => String(nick || "") + "|" + gid;
+let gplCatP = null;
+function gplAdd(o) {
+  const host = $("#wLower .w-gpl"); if (!host) return;
+  const g = (GCAT?.gifts || []).find((x) => x.id === o.gid);
+  if (!g) { if (!gplCatP) gplCatP = giftApi({ action: "catalog" }).then((r) => { if (r.ok && !GCAT) GCAT = r; }).catch(() => {}); if (!o._re) gplCatP.then(() => gplAdd({ ...o, _re: 1 })); return; }
+  const key = gplKey(o.nick, o.gid), price = Number(g.price) || 0, t = gplTier(price), [bg, fg] = GPL_COL[t];
+  let it = GPL.get(key);
+  if (it && (!it.el.isConnected || it.el.classList.contains("out"))) it = null;
+  if (!it) {
+    const el = document.createElement("button"); el.type = "button"; el.className = "gpl p" + t + (o.mine ? " mine" : "");
+    el.style.setProperty("--pc", bg); el.style.setProperty("--pt", fg); el.dataset.gid = o.gid; el.dataset.cid = host.dataset.cid || "";
+    const av = /^https?:\/\//.test(o.avatar || "") ? `<img class="av" src="${esc(o.avatar)}" alt="" referrerpolicy="no-referrer">` : `<span class="av0">${esc([...(o.nick || "V")][0])}</span>`;
+    el.innerHTML = `${av}${giftIc(g.icon, "gim")}<b>${esc(o.nick || "リスナー")}</b><span class="gx"></span>`;
+    el.setAttribute("aria-label", `${o.nick || "リスナー"}さんから${g.name}${o.mine ? "（押すともう1個贈る）" : ""}`);
+    it = { el, n: 0 }; GPL.set(key, it);
+  }
+  if (o.mine) it.el.classList.add("mine");
+  it.n = Math.max(it.n, Number(o.n) || 1);
+  it.el.querySelector(".gx").textContent = it.n > 1 ? "×" + it.n.toLocaleString("ja-JP") : "";
+  if (host.firstElementChild !== it.el) host.prepend(it.el);       // いちばん新しい札を左に
+  it.el.classList.remove("hit"); void it.el.offsetWidth; it.el.classList.add("hit");
+  while (host.children.length > 30) { const last = host.lastElementChild; GPL.forEach((v, k) => v.el === last && GPL.delete(k)); last.remove(); }
+  clearTimeout(it.t); it.t = setTimeout(() => gplDrop(key), gplMs(price));
+}
+function gplDrop(key) { const it = GPL.get(key); if (!it) return; GPL.delete(key); clearTimeout(it.t); it.el.classList.add("out"); setTimeout(() => it.el.remove(), 300); }
+function gplMine(g, n) {
+  const host = $("#wLower .w-gpl"); if (!host || host.dataset.cid !== gCh) return;
+  gplAdd({ nick: myNick(), avatar: PROFILE?.avatar_url || "", gid: g.id, n, mine: true });
+}
+function gplFeed(c) {
+  if (c.kind !== "gift") return;
+  const m = /^gift:([^:]+):(\d+)/.exec(String(c.body || "")); if (!m || m[1].startsWith("dress")) return;
+  let nick = c.plain_nick || c.nickname || "リスナー";
+  // 自分が贈った分は、押した瞬間に出した自分の札にまとめる（二重に出さない）
+  const me = myNick(); if (PROFILE && (nick === me || String(c.nickname || "").includes(me)) && GPL.has(gplKey(me, m[1]))) nick = me;
+  gplAdd({ nick, avatar: c.avatar_url, gid: m[1], n: Number(m[2]) || 1, mine: false });
+}
+document.addEventListener("click", async (e) => {
+  const p = e.target.closest(".gpl"); if (!p) return;
+  const cid = p.dataset.cid, gid = p.dataset.gid; if (!cid) return;
+  if (p.classList.contains("mine")) { if (gCh !== cid || !GCAT) await gLoad(cid); gTap(gid, p); return; }   // 自分の札：もう1個（連打）
+  openGift(cid);                                                   // ほかの人の札：ギフトの画面を開く
+});
 const VV_SEEN = new Set();
 function vvReset() { VV_SEEN.clear(); const b = $("#wLower .w-vv"); if (b) b.innerHTML = ""; }
 function vvEmpty() { const b = $("#wLower .w-vv"); if (b && !b.querySelector(".vr")) b.innerHTML = `<p class="vv0">まだVぶいからのコメントはありません。<br>下の欄からコメントすると、配信画面に映ります。</p>`; }
@@ -3262,6 +3330,7 @@ function gTap(gid, btn) {
   const now = Date.now(); TAP.n = TAP.id === gid && now - TAP.at <= 3000 ? TAP.n + 1 : 1; TAP.id = gid; TAP.at = now;
   if (!GCAT.demo) gLocal -= g.price; gPaintBal(); gTapFx(btn, g, TAP.n);   // お試し中はコインを減らさない（押し放題）
   tapFly(btn, giftIc(g.icon));
+  gplMine(g, TAP.n);                                               // タブの下の札の列に、すぐ自分の札を出す
   if (gLab || GCAT.demo) { const n = TAP.n; localFx((w) => { w.VBUI_CAT(GCAT.gifts); w.VBUI_GIFT(g.id, myNick(), n); }); }
   if (GCAT.demo) { GD.balance = gLocal; gdRank(gSid, gCh, g.price); gdSave(); return; }
   GP.pend.set(g.id, (GP.pend.get(g.id) || 0) + 1);
@@ -3282,6 +3351,7 @@ async function gFlush() {
     gLocal = r.balance - gPendCost();
   } else {
     gLocal += g.price * qty;                                   // 送れなかった分は表示を戻す（サーバーでは減っていない）
+    gplDrop(gplKey(myNick(), gid));                            // 送れなかったら、自分の札も消す
     if (r.error === "not_connected") { OVL.set(gCh, { ...(OVL.get(gCh) || {}), connected: false }); gWait = true; giftRender(); }
     toast({ test_only_official: "テスト用のアカウントは、Vブイ【公式】の配信にだけギフトを送れます", not_connected: "配信者がギフト受付をつないでいないため、送れませんでした", not_live: "配信が終わっています", short: "コインが足りません", debt: "返金・取り消しになった支払いの分が残っているため、いまはギフトを送れません。次のチャージで差し引かれます", banned: "この配信にはギフトを送れません", no_profile: "先にニックネームを決めてください" }[r.error] || "送れませんでした（コインは減っていません）");
   }
