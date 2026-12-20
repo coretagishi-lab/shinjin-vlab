@@ -1727,7 +1727,6 @@ function openWatch(vid, push = true) {
   const sub = s.status === "live" ? `${s.last_viewers != null ? s.last_viewers + "人が視聴中" : "配信中"}` : s.status === "upcoming" ? `${md(s.scheduled_start_at)} ${hm(s.scheduled_start_at)}開始` : "アーカイブ";
   $("#wBar").innerHTML = `<div class="who"><button class="av" data-wopen="${esc(c.id)}" aria-label="カードを見る">${img(c.thumbnail_url, c)}</button>
     <div class="nm"><b>${esc(c.title)}</b><span>${sub}</span>${s.status === "live" ? liveAlts(s).map((a) => `<button class="altv" data-wv="${esc(a.id)}" data-cid="${esc(c.id)}">${altLabel(s, a)}</button>`).join("") : ""}</div><span class="wctl"><button class="wcb" data-wmute aria-label="音のオンオフ">${WP && !WP.muted ? IC.vol : IC.muted}</button><button class="wcb" data-wfs aria-label="全画面">${IC.fsIn}</button></span></div><div class="acts">
-    <a class="wb sub" href="${ytChan(c.id)}?sub_confirmation=1" target="_blank" rel="noopener" data-sub="${esc(c.id)}">＋ 登録</a>
     <button class="wb" data-fav="${esc(c.id)}" aria-pressed="${favs.has(c.id)}">♡ 推す</button>
     <button class="wb" data-wopen="${esc(c.id)}">カード</button>
     <button class="wb" data-wshare="${esc(vid)}" aria-label="この配信のVぶいのリンクをシェア">↗ シェア</button>
