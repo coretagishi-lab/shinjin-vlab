@@ -42,7 +42,7 @@ html{-webkit-text-size-adjust:none;text-size-adjust:none}
 .cm.gf b i{background:#ff5fa8}
 .cm.gl{border-color:#ffd25e}.cm.gl .gx{display:inline-block;margin-left:10px;color:#ffd25e;font-weight:900;animation:gxin .35s ease both}
 @keyframes gxin{from{transform:scale(1.8);opacity:0}to{transform:scale(1);opacity:1}}
-#gchips{position:absolute;right:40px;bottom:200px;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:14px}
+#gchips{position:absolute;right:40px;bottom:200px;display:flex;flex-direction:column;align-items:flex-end;gap:14px}
 #gtop{position:absolute;inset:0}
 #labw{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;background:#0b0a12;pointer-events:auto}
 #labw .lf{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
@@ -432,7 +432,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   //  ・素材が出せないときは、名前の帯だけ出す
   let CAT = {};
   const SES = new Map();                  // 連打のまとまり（同じ人×同じギフト）＝右下の「コンボ札」
-  const CHIP_MAX = LITE ? 2 : 4, SES_MAX = LITE ? 8 : 30, COMBO_GAP = 3500;   // 札は同時に4枚まで。3秒（＋通信の遅れ）押さなければコンボ終了
+  const CHIP_MAX = LITE && !/[?&]frame=1/.test(location.search) ? 2 : 5, SES_MAX = LITE ? 8 : 30, COMBO_GAP = 3500;   // 札は同時に5枚まで（一番下が一番新しい・2026-12-20 田岸さん）。3秒（＋通信の遅れ）押さなければコンボ終了
   const FXQ = []; let fxBusy = false;   // 真ん中の大きな演出は1つずつ順番に。捨てずに必ず全部出す
   async function loadCatalog() {
     try { const r = await fetch(SB + "/rest/v1/gift_catalog?select=*", { headers: { apikey: PK, Authorization: "Bearer " + PK } }); const a = await r.json(); if (Array.isArray(a)) a.forEach((g) => (CAT[g.id] = g)); } catch {}
@@ -456,8 +456,8 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   const gLineEnd = (s) => { try {
     const n = s.combo, c = s.c || { id: s.ids[0], nickname: s.nick };
     if (ocOn()) { ocSend({ ...c, id: (c.id || s.ids[0] || "x") + "-g" }, `${gText(s)}${n > 1 ? ` ×${n}` : ""}`, { name: s.g.name, n, price: Math.round((Number(s.g.price) || 0) * n * 500 / 330) }); return; }
-    if (n <= 1) return;
     const el = s.line;
+    if (n <= 1) { if (!el && !s.nl && showMode() !== "off") showComment(c, { cls: "gl", text: gText(s), ms: 15000 }); return; }   // 贈った瞬間はわんコメにつながっていて、いま切れている：この画面に1行出す（取りこぼし防止）
     if (el && el.isConnected && !el.classList.contains("out")) { el.querySelector("div").insertAdjacentHTML("beforeend", `<span class="gx">×${n.toLocaleString("ja-JP")}</span>`); clearTimeout(el._t); el._t = setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 600); }, 15000); }
     else if (showMode() !== "off") { const e2 = showComment(c, { cls: "gl", text: gText(s), ms: 15000 }); e2.querySelector("div").insertAdjacentHTML("beforeend", `<span class="gx">×${n.toLocaleString("ja-JP")}</span>`); }
   } catch {} };
@@ -494,8 +494,9 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     const s = session(key, g, nick, id, combo); s.c = c; SES.set(key, s);
     gLineStart(s);                                                 // コメント欄：贈った瞬間に1行（コンボの「×N」は終わったときに横へ）
     // 真ん中に出すのは今は鳳凰だけ。それ以外は右下の札（〇〇さんから△△ ×N）だけ
-    if (isCenter(g)) { FXQ.push(s); if (!fxBusy) fxNext(); }
+    if (isCenter(g)) { s.fxWait = true; FXQ.push(s); }   // 演出が終わるまで、その札は残す（演出と一緒に消える）
     chips();
+    if (isCenter(g) && !fxBusy) fxNext();
   }
   function session(key, g, nick, id, combo) {
     const s = { key, g, nick, ids: [id], combo, chip: null, t: 0, lastBurst: 0 };
@@ -510,19 +511,28 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     return s;
   }
   function endSes(s) {
+    if (s.ended) return; s.ended = true; clearTimeout(s.t);
     SES.delete(s.key);
     gLineEnd(s);
-    const el = s.chip; s.chip = null; if (el) { el.classList.add("gout"); setTimeout(() => { el.remove(); chips(); }, 600); } else chips();
+    if (s.fxWait) { chips(); return; }                             // 演出の順番待ち：札は演出が終わるときに一緒に消す
+    chipOut(s);
   }
-  // 右下の札：同時に4枚まで。空いたら順番待ちのものを出す
+  function chipOut(s) { const el = s.chip; s.chip = null; if (el) { el.classList.add("gout"); setTimeout(() => { el.remove(); chips(); }, 600); } else chips(); }
+  // 右下の札：同時に5枚まで。上から古い順で、一番下が一番新しい。空いたら順番待ちのものを出す
+  const chipCount = () => $("#gchips").querySelectorAll(".gchip:not(.gout)").length;
   function chips() {
-    const on = [...SES.values()].filter((x) => x.chip);
+    let on = chipCount();
     for (const s of SES.values()) {
-      if (on.length >= CHIP_MAX) break; if (s.chip) continue;
+      if (on >= CHIP_MAX) break; if (s.chip) continue;
+      showChip(s); on++;
+    }
+  }
+  function showChip(s) {
+    {
       // 札の左は、ギフトを送った人のアイコン（無ければ名前の1文字目。2026-12-20 田岸さん）
       const av = s.c && /^https?:\/\//.test(s.c.avatar_url || "") ? `<img class="gav" src="${esc(s.c.avatar_url)}" alt="" referrerpolicy="no-referrer">` : `<span class="gav0">${esc([...(nmOf(s) || "V")][0])}</span>`;
       s.chip = gEl(`<span class="gi">${av}</span><span class="tx"><small>${s.c ? nickFull(s.c) : nickHtml(s.nick)} さんから</small>${esc(s.g.name)}</span><span class="cb"></span>`, "gchip", $("#gchips"));
-      s.paint(); ackIds(s.ids, "shown"); floatBurst(s); s.lastBurst = Date.now(); s.t = setTimeout(() => endSes(s), COMBO_GAP + 600); on.push(s);
+      s.paint(); ackIds(s.ids, "shown"); floatBurst(s); s.lastBurst = Date.now(); if (!s.ended) s.t = setTimeout(() => endSes(s), COMBO_GAP + 600);
     }
   }
   function floatBurst(s) {
@@ -543,7 +553,9 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   async function fxNext() {
     const s = FXQ.shift(); if (!s) { fxBusy = false; return; }
     fxBusy = true;
+    if (s.fxWait && !s.chip) showChip(s);                          // 演出の札がまだ順番待ちなら、演出と一緒に出す
     try { await gPlay(s); } catch { try { await gFallback(s); } catch {} }
+    if (s.fxWait) { s.fxWait = false; if (s.ended) chipOut(s); else endSes(s); }   // 演出が終わったら、その札も一緒に消す
     await wait(250); fxNext();
   }
   async function gFallback(s) { const el = gEl(`<div class="gname"><em>${esc(nmOf(s))}</em> さんから ${esc(s.g.name)}</div>`, "gmid"); await gEnd([el], 3500); }
@@ -574,7 +586,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     const tot = Number(d.total), first = Number.isFinite(tot) && tot > 0 ? tot - qty < 1 : combo <= qty;
     if (combo <= qty) try { deliver({ id: "d" + Date.now(), nickname: nick }, { cls: "gf", text: `${nick}が${g.name}を贈りました！（着せ替え）` }); } catch {}
     if (first) { FXQ.push({ dress: { name: g.name, thumb }, nick }); if (!fxBusy) fxNext(); }
-    if (combo >= 2 || !first) { const s2 = session(key, g, nick, NaN, combo); SES.set(key, s2); chips(); }   // 2個目から「×N」
+    if (combo >= 2 || !first) { const s2 = session(key, g, nick, NaN, combo); s2.nl = 1; SES.set(key, s2); chips(); }   // nl：コメント欄の1行は上で出し済み   // 2個目から「×N」
   }
   window.VBUI_DRESSGIFT = (name, thumb, nick, combo, gold, slug, qty, total) => dressGift({ name, thumb_url: thumb, nick, combo: combo || 1, gold: !!gold, slug: slug || name, qty: qty || 1, total });   // 視聴画面・お試し用
   async function dressBox(s) {
