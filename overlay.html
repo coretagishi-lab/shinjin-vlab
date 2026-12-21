@@ -27,6 +27,8 @@ html{-webkit-text-size-adjust:none;text-size-adjust:none}
 .banner{background:linear-gradient(90deg,#ff5fa8,#3fb8f5);color:#fff;font-weight:900;font-size:64px;padding:26px 56px;border-radius:28px;box-shadow:0 10px 40px rgba(0,0,0,.4);text-align:center;animation:pop .5s cubic-bezier(.2,.9,.3,1.3) both}
 .banner small{display:block;font-size:28px;font-weight:700;margin-top:6px;opacity:.95}
 .banner.out{animation:out .6s ease both}
+.oktag{position:fixed;top:18px;right:18px;z-index:99;background:rgba(20,20,30,.82);color:#fff;font-weight:800;font-size:26px;padding:10px 20px;border-radius:14px;border:2px solid #4ade80;animation:pop .4s ease both}
+.oktag.out{animation:out .5s ease both}
 @keyframes in{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:none}}
 @keyframes inr{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
 @keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
@@ -405,6 +407,11 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     const fx = $("#fx"); const b = document.createElement("div"); b.className = "banner";
     b.innerHTML = `${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ""}`; fx.innerHTML = ""; fx.appendChild(b);
     setTimeout(() => { b.classList.add("out"); setTimeout(() => b.remove(), 700); }, ms);
+  }
+  function okTag() {
+    document.querySelectorAll(".oktag").forEach((x) => x.remove());
+    const t = document.createElement("div"); t.className = "oktag"; t.textContent = "✅ Vぶい接続完了"; document.body.appendChild(t);
+    setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 600); }, 4000);
   }
   window.VBUI_EFFECT = (type, data) => { /* ギフト演出の入口（準備中） */ banner(data?.title || "🎁", data?.sub || "", 4000); };
 
@@ -1162,8 +1169,8 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     if (c.kind === "gift") { try { giftIn(c); } catch {} return; } // ギフトはコメントとは別の列で順番に出す
     if (c.kind === "test") {
       ack = c.id; kick(); // 「設定確認」はすぐ返事する
-      banner("✅ Vぶいと接続できました", onecomme ? "わんコメにもテストのコメントを送りました" : "わんコメは見つかりませんでした（Vぶいの画面にコメントを表示します）");
-      const sent = await ocSend(c); if (!sent) showComment(c);
+      // 接続確認：画面の右上のはじに「Vぶい接続完了」と小さく出すだけ（2026-12-21 田岸さん）
+      okTag();
       return;
     }
     if (c.kind === "rescue") { if (S.hero) hero(c); else await deliver(c, { cls: "hr", text: "🦸 救援に駆けつけました！" }); return; }
