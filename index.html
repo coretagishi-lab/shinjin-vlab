@@ -228,6 +228,10 @@ html.wopen .view{overflow:hidden}
 .w-vv .vr b{display:block;color:#ffb3d6;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .w-vv .vr b .nbdg{width:15px;height:15px;vertical-align:-3px}
 .w-vv .vr.g .tx{color:#ffd25e;font-weight:700}
+/* ギフトの行は、ギフト1個の値段で色分け（札のふちと同じ8段階。2026-12-21 田岸さん） */
+.w-vv .vr.g.t1 .tx{color:#5aa9ff}.w-vv .vr.g.t2 .tx{color:#3fe0f5}.w-vv .vr.g.t3 .tx{color:#8ee84f}.w-vv .vr.g.t4 .tx{color:#ffd21f}
+.w-vv .vr.g.t5 .tx{color:#ff9a2e}.w-vv .vr.g.t6 .tx{color:#ff4fb8}.w-vv .vr.g.t7 .tx{color:#ff4646}
+.w-vv .vr.g.t8 .tx{background:linear-gradient(90deg,#ff3b3b,#ff9f1a,#ffe14d,#4cd964,#2ec8ff,#5b6cff,#d14cff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .w-vv .vr.r .tx{color:#8be3ff;font-weight:700}
 .w-vv .vr .gx{font-style:normal;font-weight:900;color:#ffd25e;margin-left:6px}
 .w-vv .vr .tx{overflow-wrap:anywhere}
@@ -271,7 +275,8 @@ html.wopen .view{overflow:hidden}
 .w-vv .vv0{margin:auto;text-align:center;color:#8d86a0;font-size:13px;line-height:1.7;padding:16px}
 .wtabs{flex:none;display:flex;gap:6px;padding:6px 10px;background:#14121c;border-top:1px solid #2A2738}
 /* ギフトの札の列（タブのすぐ下・YouTubeのスーパーチャットの列のように。2026-12-20 田岸さん） */
-.w-gpl{flex:none;display:flex;gap:6px;overflow-x:auto;padding:0 10px 6px;background:#14121c;scrollbar-width:none;overscroll-behavior-x:contain}
+.w-gpl{display:none!important}   /* ギフトの札の列はやめた（コメント欄に「贈りました」が出るので。2026-12-21 田岸さん） */
+.w-gpl-old{flex:none;display:flex;gap:6px;overflow-x:auto;padding:0 10px 6px;background:#14121c;scrollbar-width:none;overscroll-behavior-x:contain}
 .w-gpl::-webkit-scrollbar{display:none}
 .w-gpl:empty{display:none}
 .gpl{flex:none;display:flex;align-items:center;gap:5px;height:30px;width:auto;max-width:132px;box-sizing:border-box;padding:0 10px 0 3px;border:0;border-radius:999px;background:var(--pc);color:var(--pt);font:inherit;font-size:13px;font-weight:800;cursor:pointer;animation:gplin .25s ease both;transition:opacity .3s,transform .3s}
@@ -1902,6 +1907,7 @@ const gplMs = () => 5000;
 const gplKey = (nick, gid) => String(nick || "") + "|" + gid;
 let gplCatP = null;
 function gplAdd(o) {
+  return;   // ギフトの札の列はやめた（2026-12-21 田岸さん）
   const host = $("#wLower .w-gpl"); if (!host) return;
   const g = (GCAT?.gifts || []).find((x) => x.id === o.gid);
   if (!g) { if (!gplCatP) gplCatP = giftApi({ action: "catalog" }).then((r) => { if (r.ok && !GCAT) GCAT = r; }).catch(() => {}); if (!o._re) gplCatP.then(() => gplAdd({ ...o, _re: 1 })); return; }
@@ -1972,7 +1978,7 @@ function vvAdd(c) {
   const nX = gm && Number(gm[2]) > 1 ? `×${Number(gm[2]).toLocaleString("ja-JP")}` : "";
   if (gk) { const last = b.lastElementChild; if (last && last.dataset.gk === gk && Date.now() - Number(last.dataset.t) < 15000) { last.querySelector(".gx").textContent = nX; last.dataset.t = Date.now(); if (near) b.scrollTop = b.scrollHeight; return; } }
   while (b.children.length >= 300) b.firstElementChild.remove();   // 長い配信でも重くならないように、古い行から消す（300行まで）
-  const el = document.createElement("div"); el.className = "vr" + (c.kind === "gift" ? " g" : c.kind === "rescue" ? " r" : ""); if (c.id) el.dataset.id = c.id; if (gk) { el.dataset.gk = gk; el.dataset.t = Date.now(); }
+  const el = document.createElement("div"); el.className = "vr" + (c.kind === "gift" ? " g" + (g ? " t" + gplTier(Number(g.price) || 0) : "") : c.kind === "rescue" ? " r" : ""); if (c.id) el.dataset.id = c.id; if (gk) { el.dataset.gk = gk; el.dataset.t = Date.now(); }
   const text = c.kind === "gift" ? `${g ? g.name : "ギフト"}を贈りました！` : String(c.body || "");
   el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av0">${esc([...(c.plain_nick || c.nickname || "V")][0])}</span>`}<div><b${c.id && c.kind !== "rescue" ? ` class="vnm" data-dmc="${c.id}" data-dmn="${esc(c.plain_nick || c.nickname || "")}"` : ""}>${nickFull(c)}</b><span class="tx">${esc(text)}</span>${gk ? `<em class="gx">${nX}</em>` : ""}</div>`;
   if (c._mg) { el.dataset.mg = c._mg; el.dataset.mt = Date.now(); el.dataset.mn = Number(gm?.[2]) || 1; }
