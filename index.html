@@ -1925,6 +1925,14 @@ function gplAdd(o) {
   clearTimeout(it.t); it.t = setTimeout(() => gplDrop(key), gplMs(price));
 }
 function gplDrop(key) { const it = GPL.get(key); if (!it) return; GPL.delete(key); clearTimeout(it.t); it.el.classList.add("out"); setTimeout(() => it.el.remove(), 300); }
+// コメント欄：自分が贈ったギフトの行を、押した瞬間に出す（連打は同じ行の「×N」を増やす）
+function vvGiftMine(g, n) {
+  const b = $("#wLower .w-vv"); if (!b || !watchVid || gCh !== VBF.cid) return;
+  const me = [...b.querySelectorAll(".vr[data-mg]")].reverse().find((x) => x.dataset.mg === g.id && Date.now() - Number(x.dataset.mt) < 15000);
+  if (me && n > 1) { me.dataset.mt = Date.now(); me.dataset.mn = Math.max(Number(me.dataset.mn) || 1, n); const gx = me.querySelector(".gx"); if (gx) gx.textContent = "×" + Number(me.dataset.mn).toLocaleString("ja-JP"); if (b.scrollHeight - b.scrollTop - b.clientHeight < 120) b.scrollTop = b.scrollHeight; return; }
+  const md = SESSION?.user?.user_metadata || {};
+  vvAdd({ _mg: g.id, kind: "gift", body: `gift:${g.id}:${n}`, nickname: myNick(), plain_nick: myNick(), avatar_url: myAvatar() || md.avatar_url || md.picture || null, badges: PROFILE?.badge_pick || [] });
+}
 function gplMine(g, n) {
   const host = $("#wLower .w-gpl"); if (!host || host.dataset.cid !== gCh) return;
   const md = SESSION?.user?.user_metadata || {};
@@ -1948,6 +1956,12 @@ function vvReset() { VV_SEEN.clear(); const b = $("#wLower .w-vv"); if (b) b.inn
 function vvEmpty() { const b = $("#wLower .w-vv"); if (b && !b.querySelector(".vr")) b.innerHTML = `<p class="vv0">まだVぶいからのコメントはありません。<br>下の欄からコメントすると、配信画面に映ります。</p>`; }
 function vvAdd(c) {
   const b = $("#wLower .w-vv"); if (!b || (c.id && VV_SEEN.has(c.id))) return null;
+  // 自分が贈って先に出しておいたギフトの行と同じギフトが届いたら、新しく足さずにその行の数をそろえる
+  if (!c._mg && c.kind === "gift" && String(c.plain_nick || c.nickname || "") === myNick()) {
+    const gm0 = /^gift:([^:]+):(\d+)/.exec(String(c.body || ""));
+    const me = gm0 && [...b.querySelectorAll(".vr[data-mg]")].reverse().find((x) => x.dataset.mg === gm0[1] && Date.now() - Number(x.dataset.mt) < 30000);
+    if (me) { if (c.id) { VV_SEEN.add(c.id); me.dataset.id = me.dataset.id || c.id; } const n = Math.max(Number(me.dataset.mn) || 1, Number(gm0[2]) || 1); me.dataset.mn = n; const gx = me.querySelector(".gx"); if (gx) gx.textContent = n > 1 ? "×" + n.toLocaleString("ja-JP") : ""; return me; }
+  }
   // 自分が送って先に出しておいた行（送信中）と同じコメントが届いたら、新しく足さずにその行を「送れた」にする
   if (!c._pend && c.kind !== "gift") { const pe = [...b.querySelectorAll(".vr.pend")].find((x) => x.dataset.pt === String(c.body || "") && x.dataset.pn === String(c.plain_nick || c.nickname || "")); if (pe) { pe.classList.remove("pend"); if (c.id) { pe.dataset.id = c.id; VV_SEEN.add(c.id); } return pe; } }
   if (c.id) VV_SEEN.add(c.id);
@@ -1961,6 +1975,7 @@ function vvAdd(c) {
   const el = document.createElement("div"); el.className = "vr" + (c.kind === "gift" ? " g" : c.kind === "rescue" ? " r" : ""); if (c.id) el.dataset.id = c.id; if (gk) { el.dataset.gk = gk; el.dataset.t = Date.now(); }
   const text = c.kind === "gift" ? `${g ? g.name : "ギフト"}を贈りました！` : String(c.body || "");
   el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av0">${esc([...(c.plain_nick || c.nickname || "V")][0])}</span>`}<div><b${c.id && c.kind !== "rescue" ? ` class="vnm" data-dmc="${c.id}" data-dmn="${esc(c.plain_nick || c.nickname || "")}"` : ""}>${nickFull(c)}</b><span class="tx">${esc(text)}</span>${gk ? `<em class="gx">${nX}</em>` : ""}</div>`;
+  if (c._mg) { el.dataset.mg = c._mg; el.dataset.mt = Date.now(); el.dataset.mn = Number(gm?.[2]) || 1; }
   if (c._pend) { el.classList.add("pend"); el.dataset.pt = String(c.body || ""); el.dataset.pn = String(c.plain_nick || c.nickname || ""); }
   b.appendChild(el); while (b.children.length > 300) b.firstElementChild.remove();
   if (near) b.scrollTop = b.scrollHeight;
@@ -3458,6 +3473,7 @@ function gTap(gid, btn) {
   if (!GCAT.demo) gLocal -= g.price; gPaintBal(); gTapFx(btn, g, TAP.n);   // お試し中はコインを減らさない（押し放題）
   tapFly(btn, giftIc(g.icon));
   gplMine(g, TAP.n);                                               // タブの下の札の列に、すぐ自分の札を出す
+  if (!GCAT.demo) vvGiftMine(g, TAP.n);                            // コメント欄にも、押した瞬間に「〇〇を贈りました！」を出す（2026-12-21 田岸さん）
   if (gLab || GCAT.demo) { const n = TAP.n; localFx((w) => { w.VBUI_CAT(GCAT.gifts); w.VBUI_GIFT(g.id, myNick(), n); }); }
   if (GCAT.demo) { GD.balance = gLocal; gdRank(gSid, gCh, g.price); gdSave(); return; }
   GP.pend.set(g.id, (GP.pend.get(g.id) || 0) + 1);
