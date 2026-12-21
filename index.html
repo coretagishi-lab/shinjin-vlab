@@ -20,7 +20,7 @@
 .bdg-it.sel{border-color:#ff5fa8;box-shadow:0 0 0 2px rgba(255,95,168,.25)}
 .bdg-it em{position:absolute;top:-7px;right:-4px;font-style:normal;font-size:9.5px;font-weight:800;color:#fff;background:#ff5fa8;border-radius:999px;padding:1px 6px}
 /* 連続視聴バッジ（🔥の置き換え・2026-12-21）：横長の角丸プレート＋白文字黒ふち。18段階で色が派手・高級になる。1000でカンスト（虹色・金） */
-.sk{--a:#9aa0a6;--b:#5f656b;--f:#1b1b1f;position:relative;display:inline-flex;align-items:center;justify-content:center;vertical-align:.24em;min-width:2.3em;height:1.78em;padding:0 .4em;margin-right:3px;border:.14em solid var(--f);border-radius:.45em;background:linear-gradient(180deg,var(--a),var(--b));color:#fff;font-family:var(--f-num,inherit);font-size:.74em;font-weight:900;font-style:normal;line-height:1;letter-spacing:.01em;box-sizing:border-box;white-space:nowrap;flex:none;
+.sk{--a:#9aa0a6;--b:#5f656b;--f:#1b1b1f;position:relative;display:inline-flex;align-items:center;justify-content:center;vertical-align:.24em;min-width:calc(2ch + .8em + .28em);font-variant-numeric:tabular-nums;height:1.78em;padding:0 .4em;margin-right:3px;border:.14em solid var(--f);border-radius:.45em;background:linear-gradient(180deg,var(--a),var(--b));color:#fff;font-family:var(--f-num,inherit);font-size:.74em;font-weight:900;font-style:normal;line-height:1;letter-spacing:.01em;box-sizing:border-box;white-space:nowrap;flex:none;
   text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 1px 0 #000,0 -1px 0 #000,1px 0 0 #000,-1px 0 0 #000}
 .sk::before{content:"";position:absolute;left:8%;right:8%;top:.08em;height:38%;border-radius:.3em;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0));pointer-events:none}
 .sk.s2{--a:#c8ec5a;--b:#7cb51f}.sk.s3{--a:#34d77b;--b:#109e8f}.sk.s4{--a:#22c3b5;--b:#2479d6}.sk.s5{--a:#4c8dff;--b:#1d45c8}
@@ -4016,10 +4016,10 @@ const stkTier = (n) => (n >= 30 ? 5 : n >= 20 ? 4 : n >= 10 ? 3 : n >= 5 ? 2 : 1
 const SK_T = [5, 10, 30, 50, 100, 200, 300, 400, 500, 700, 900, 950, 960, 970, 980, 990, 999, 1000];
 const skHtml = (n) => { n = Math.min(1000, Math.floor(Number(n) || 0)); return n >= 1 ? `<span class="sk s${SK_T.findIndex((t) => n <= t) + 1}" title="連続視聴 ${n}回">${n}</span>` : ""; };
 // 名前の前の「🔥数字」を、数字が大きいほど色が変わるようにする
-const nickHtml = (n) => esc(n || "").replace(/🔥(\d+)\s?/, (m, d) => skHtml(+d));
+const nickHtml = (n) => { n = String(n || ""); const m = /🔥(\d+)\s?/.exec(n); return m ? skHtml(+m[1]) + esc(n.replace(m[0], "")) : esc(n); };   // 連続視聴を一番前に
 // コメントの名前：バッジがIDで届いていればスタンプの絵で、無ければ今まで通り（絵文字つきの名前）
 const bImgs = (ids) => (ids || []).slice(0, 3).map((id) => /^[A-Za-z0-9_-]+$/.test(id) ? `<img class="nbdg" src="badges/${id}.webp" alt="" onerror="this.remove()">` : "").join("");
-const nickFull = (c) => c && c.plain_nick != null ? `${bImgs(c.badges)}${skHtml(c.streak)}${esc(c.plain_nick)}` : nickHtml(c?.nickname || "リスナー");
+const nickFull = (c) => c && c.plain_nick != null ? `${skHtml(c.streak)}${bImgs(c.badges)}${esc(c.plain_nick)}` : nickHtml(c?.nickname || "リスナー");
 async function badgeLoad() {
   if (!SESSION || !AUTH || BDG.busy) return;
   BDG.busy = true; BDG.at = Date.now();
@@ -4058,7 +4058,7 @@ function badgeBox(role) {
   const cell = (d, on) => `<button class="bs${on ? " on" : ""}${pick.includes(d.id) ? " sel" : ""}" data-bopen="${esc(d.id)}" aria-label="${esc(d.name)}">${bStamp(d, on)}</button>`;
   // 名前の前にどう出るかのプレビュー（選んだバッジのスタンプ＋コメントでの見え方）
   const pv = `<div class="bs-pv"><div class="bs-pvs">${pick.length ? pick.map((x) => { const d = BDG.defs.find((y) => y.id === x); return d ? `<button class="bs on" data-bopen="${esc(d.id)}">${bStamp(d, true)}</button>` : ""; }).join("") : `<p class="note2">スタンプを押して「名前の前に出す」を選ぶと、ここに並びます（3つまで）</p>`}</div>
-    <p class="bs-pvl"><small>コメントでの見え方</small><b>${bImgs(pick)}${skHtml(3)}${esc(PROFILE.nickname || "")}</b></p></div>`;
+    <p class="bs-pvl"><small>コメントでの見え方</small><b>${skHtml(3)}${bImgs(pick)}${esc(PROFILE.nickname || "")}</b></p></div>`;
   return `<div id="bdgBox" class="bdgs"><div class="sec-h">バッジ<span>${got.length}/${list.length}個・名前の前に出す ${pick.length}/3</span></div>${pv}
     <h5 class="bs-mon">獲得済みバッジ</h5>${got.length ? `<div class="bs-grid">${got.map((d) => cell(d, true)).join("")}</div>` : `<p class="note2">まだバッジはありません。下のまだのバッジの条件をクリアすると、ここに集まります。</p>`}
     ${yet.length ? `<details class="bs-yet" data-byet${BDG.yetOpen ? " open" : ""}><summary>まだのバッジ<span>${yet.length}個</span></summary>${isVt
