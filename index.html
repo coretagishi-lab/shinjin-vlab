@@ -3000,20 +3000,21 @@ function obsBlock(m) {
       <button class="gbtn" data-set="obsadd" data-ch="${esc(m.id)}">⚡ OBSに自動で追加</button></div>`;
   // YouTubeの「埋め込みを許可」：オフだと、配信してもVぶいのホームに出ない（2026-12-16 田岸さん：OBS連携の手順に入れる）
   // 埋め込み：配信前にチェックしても、始めると外れることがあるので「配信を始めてからチェック」を毎回の手順にする（2026-12-21 田岸さん）
-  const partEmbed = `<div class="opart"><h5><i>${n0 + 2}</i>配信を始めたら、毎回「埋め込みを許可する」にチェック</h5>
+  const embCard = store.get("embOk:" + m.id, false) ? "" : `<div class="opart"><h5>📺 配信を始めたら、毎回「埋め込みを許可する」にチェック</h5>
       <p class="note2">YouTubeは、配信前にチェックしていても、<b>配信が始まるとチェックが外れてしまう</b>ことがあります。外れているとVぶいに出ないので、<b>配信を始めたら毎回</b>次をやってください。</p>
       <ol class="obsteps">
         <li>OBSで配信を始める</li>
         <li><a href="https://studio.youtube.com/" target="_blank" rel="noopener"><b>YouTube Studio</b></a>のライブ配信の画面で、いまの配信の<b>「編集」</b>を開く</li>
         <li><b>「詳細」</b>を下までスクロールして、<b>「埋め込みを許可する」</b>にチェック →<b>「保存」</b></li>
       </ol>
-      <p class="obswarn">⏱ 配信を始めてから<b>Vぶいのホームに出るまで、5分ほど</b>かかります。</p></div>`;
-  const partTest = `<div class="opart"><h5><i>${n0 + 3}</i>ちゃんとつながったか確認</h5>
+      <p class="obswarn">⏱ 配信を始めてから<b>Vぶいのホームに出るまで、5分ほど</b>かかります。</p>
+      <button class="gbtn" data-set="embok" data-ch="${esc(m.id)}">✅ Vぶいに表示された（この案内を閉じる）</button></div>`;
+  const partTest = `<div class="opart"><h5><i>${n0 + 2}</i>ちゃんとつながったか確認</h5>
       <p class="note2">下のボタンを押して、<b>OBSの画面の右上のはじ</b>に「✅ Vぶい接続完了」と出たら完了です。</p>
       <button class="gbtn" data-set="obstest" data-ch="${esc(m.id)}">接続確認</button></div>`;
-  const steps = partOC + partOBS + partEmbed + partTest;
-  const ocLine = oc === "yes" ? `<div class="ocsum"><span>💬 <b>いまの出し方：</b>わんコメのコメント欄に、YouTubeとVぶいのコメントをまぜて出す</span><button class="lnk2" data-set="ocstep" data-v="mix" data-ch="${esc(m.id)}">出し方を変える ›</button></div>`
-    : oc === "no" ? `<div class="ocsum"><span>💬 <b>いまの出し方：</b>Vぶいから来たコメントだけを、画面のすみっこに出す</span><button class="lnk2" data-set="ocstep" data-v="mix" data-ch="${esc(m.id)}">わんコメのコメント欄にまぜて出す ›</button></div>` : "";
+  const steps = partOC + partOBS + partTest;   // 埋め込みの案内は、接続確認が終わったあとの画面に出す（2026-12-21 田岸さん）
+  const ocLine = oc === "yes" ? `<div class="ocsum"><span>💬 <b>いまの出し方：</b>わんコメのコメント欄に、YouTubeとVぶいのコメントをまぜて出す</span><button class="lnk2" data-set="obsredo" data-ch="${esc(m.id)}">OBSの設定に戻る ›</button></div>`
+    : oc === "no" ? `<div class="ocsum"><span>💬 <b>いまの出し方：</b>Vぶいから来たコメントだけを、画面のすみっこに出す</span><button class="lnk2" data-set="obsredo" data-ch="${esc(m.id)}">OBSの設定に戻る ›</button></div>` : "";
   // 接続確認のボタンだけ（押すと、OBSの画面の右上のはじに「Vぶい接続完了」と出る。2026-12-21 田岸さん）
   const layoutBtn = `<div class="opart"><h5>🔌 接続確認</h5>
       <p class="note2">ボタンを押して、<b>OBSの画面の右上のはじ</b>に「✅ Vぶい接続完了」と出たら、つながっています。</p>
@@ -3048,9 +3049,10 @@ function obsBlock(m) {
     </details>`;
   let body;
   if (!oc || OC_ASK.has(m.id)) body = ocQuestion(m.id, oc);
-  else if (done && !ocMissing) body = `${ocLine}
+  else if (done && !ocMissing && !OBS_REDO.has(m.id)) body = `${ocLine}
     <div class="obsdone">${JUST_DONE.has(m.id) ? "🎉 <b>設定が完了しました！ おつかれさまでした。</b><br>" : "✅ <b>設定はぜんぶ終わっています。</b><br>"}この画面は<b>閉じて大丈夫</b>です。次からは<b>いつも通りOBSを起動するだけ</b>で、自動でVぶいとつながります。</div>
     <p class="obsres" data-obsres="${esc(m.id)}"></p>
+    ${embCard}
     ${layoutBtn}
     ${trouble}
     ${obsLook(m.id)}
@@ -3064,11 +3066,11 @@ function obsBlock(m) {
     <div class="opart"><h5><i>1</i>わんコメの準備</h5><ol class="obsteps"><li>わんコメを起動しておく</li><li>${ocApiStep()}</li></ol></div>
     <div class="opart"><h5><i>2</i>確認</h5><p class="note2">わんコメを起動したまま、下のボタンを押してください。</p><button class="gbtn" data-set="obstest" data-ch="${esc(m.id)}">接続確認</button></div>
     <p class="obsres" data-obsres="${esc(m.id)}"></p>`;
-  else body = `${ocLine}<p class="note2">やることは<b>全部で${n0 + 3}つ</b>です。上から順番にやれば大丈夫！</p>${steps}<p class="obsres" data-obsres="${esc(m.id)}"></p>${trouble}`;
+  else body = `${ocLine}<p class="note2">やることは<b>全部で${n0 + 2}つ</b>です。上から順番にやれば大丈夫！</p>${steps}<p class="obsres" data-obsres="${esc(m.id)}"></p>${trouble}`;
   // 左上の「‹ 戻る」：設定の途中で、ひとつ前の画面にもどる（2026-12-16 田岸さん）
   let back = null;
   if (!oc || OC_ASK.has(m.id)) { const sp = OC_STEP.get(m.id) || "q1"; back = sp === "install" ? "q2" : sp === "q2" ? "q1" : (sp === "mix" || sp === "q1") && oc ? "close" : null; }
-  else if (!(done && !ocMissing)) back = "q1";
+  else if (!(done && !ocMissing) || OBS_REDO.has(m.id)) back = "q1";
   return `<section class="sbox" data-obs="${esc(m.id)}">
     ${back ? `<button class="obsback" data-set="ocback" data-v="${back}" data-ch="${esc(m.id)}">‹ 戻る</button>` : ""}
     <h4>📺 OBS連携（Vぶいのコメント・演出を配信画面に出す）</h4>
@@ -3083,6 +3085,7 @@ function obsBlock(m) {
   </section>`;
 }
 const OC_ASK = new Set();
+const OBS_REDO = new Set();   // 「OBSの設定に戻る」：設定ずみでも、最初の質問から同じ道をもう一度たどれる（2026-12-21 田岸さん）
 // 表示のしかた（押した瞬間に保存。OBSをさわらなくても配信画面に反映）
 function obsLook(ch) {
   const o = { ...OSET0, ...(OSET[ch] || {}) };
@@ -3172,7 +3175,7 @@ async function obsTest(ch, out) {
     if (st && Number(st.last_test_ack) >= r.test_id) {
       store.set(obsFlag(ch), true);
       if ((OSET[ch] || {}).oc === "yes" && !st.onecomme) { rerenderSettings(); const o2 = document.querySelector(`[data-obsres="${CSS.escape(ch)}"]`); if (o2) o2.innerHTML = "✅ OBSとはつながりました！ あとはわんコメだけです。上の手順をやってから、もう一度「接続確認」を押してください。"; return; }
-      JUST_DONE.add(ch); rerenderSettings();
+      JUST_DONE.add(ch); OBS_REDO.delete(ch); rerenderSettings();
       const box = document.querySelector(`[data-obs="${CSS.escape(ch)}"]`); if (box) box.scrollIntoView({ block: "start", behavior: "smooth" });
       return;
     }
@@ -3198,9 +3201,11 @@ document.addEventListener("click", async (e) => {
     t.disabled = false; return;
   }
   if (d.set === "ocask") { OC_ASK.add(ch); OC_STEP.set(ch, "q1"); return rerenderSettings(); }
+  if (d.set === "obsredo") { OBS_REDO.add(ch); OC_ASK.add(ch); OC_STEP.set(ch, "q1"); rerenderSettings(); return document.querySelector(`#settings [data-obs="${CSS.escape(ch)}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" }); }
+  if (d.set === "embok") { store.set("embOk:" + ch, true); toast("案内を閉じました（困ったときは「うまくいかないときは」に同じことが書いてあります）"); return rerenderSettings(); }
   if (d.set === "ocask2") { OC_ASK.add(ch); OC_STEP.set(ch, "q2"); return rerenderSettings(); }
   if (d.set === "ocstep") { OC_ASK.add(ch); OC_STEP.set(ch, d.v); return rerenderSettings(); }
-  if (d.set === "ocback") { if (d.v === "close") OC_ASK.delete(ch); else { OC_ASK.add(ch); OC_STEP.set(ch, d.v); } rerenderSettings(); return document.querySelector(`#settings [data-obs="${CSS.escape(ch)}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" }); }
+  if (d.set === "ocback") { if (d.v === "close") { OC_ASK.delete(ch); OBS_REDO.delete(ch); } else { OC_ASK.add(ch); OC_STEP.set(ch, d.v); } rerenderSettings(); return document.querySelector(`#settings [data-obs="${CSS.escape(ch)}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" }); }
   if (d.set === "occhoice") {
     const v = d.v; t.disabled = true; store.set("ocNew:" + ch, !!d.new);
     try { const r = await overlayApi({ action: "settings", channel_id: ch, settings: { ...OSET0, ...(OSET[ch] || {}), oc: v, show: v === "yes" ? "auto" : "on" } }); if (r.ok) { OSET[ch] = r.settings; OC_ASK.delete(ch); OC_STEP.delete(ch); rerenderSettings(); toast(v === "yes" ? "わんコメを使う設定にしました" : "わんコメを使わない設定にしました"); } else toast("保存できませんでした"); } catch { toast("保存できませんでした"); }
@@ -3270,7 +3275,7 @@ document.addEventListener("submit", async (e) => {
   if (!needLogin("Vぶいでコメント")) return;
   const inp = f.querySelector("input"), v = inp.value.trim(); if (!v) return;
   // 送信を押したらすぐ欄を空にして、次のコメントを打てるようにする（失敗したときだけ文字を戻す。2026-12-16 田岸さん）
-  inp.value = ""; inp.focus({ preventScroll: true });
+  inp.value = ""; inp.blur();   // 送信したらキーボードを閉じる（2026-12-21 田岸さん）
   const back = () => { if (!inp.value) inp.value = v; };
   try {
     const r = await overlayApi({ action: "comment", channel_id: f.dataset.vbc, body: v, device: DEVICE });
