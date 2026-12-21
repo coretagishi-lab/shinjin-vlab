@@ -366,7 +366,7 @@ html.wopen .view{overflow:hidden}
 .gp-load{padding:20px;text-align:center;color:#7a7190;font-size:13px}
 .gp-in .gwait,.pp-body .gwait{position:absolute;inset:58px 0 0;z-index:3;background:rgba(10,8,18,.74);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;color:#fff;padding:24px;animation:gwfade .35s ease both}
 .gwait .z{font-size:44px}.gwait b{font-size:18px}.gwait span{font-size:13px;color:#ddd6ea;line-height:1.7}
-.w-bot .w-wait{padding:10px 14px;font-size:13px;color:#8d86a0;justify-content:center;border-style:solid;border-color:#2a2738}
+.w-bot .w-wait{padding:10px 14px;font-size:13px;color:#8d86a0;justify-content:center;border-style:solid;border-color:#2a2738;display:block;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* 説明は1行（はみ出す分は…・2026-12-21） */
 /* 全画面：右下の丸ボタンと、右に出るパネル */
 .pl .pl-side{display:none}
 .pl.fs[data-gok="1"] .pl-side{display:flex;flex-direction:column;gap:12px;position:absolute;z-index:7;right:max(14px,env(safe-area-inset-right,0px));bottom:76px}
@@ -1764,7 +1764,7 @@ function openWatch(vid, push = true) {
   gSid = s.id;
   // いちばん下：コメント欄＋🎁（配信中。お試しモードはアーカイブでも🎁だけ出す）
   // 配信前の枠も、スマホと同じく下の欄と🎁を出す（YouTubeのチャットの入力欄・ハートは隠す。2026-12-21 田岸さん）
-  const wBot = s.status === "live" || s.status === "upcoming" || gDemo() ? `<div class="w-bot">${gDemo() && s.status !== "live" ? `<span class="w-wait">🧪 お試しモード：🎁からギフトを試せます</span>` : s.status === "upcoming" ? `<div class="w-wait" aria-disabled="true">コメント欄：配信が始まるとコメントできます</div>` : vbOK ? vbuiCommentBar(c.id) : `<div class="w-wait" aria-disabled="true">コメント欄：VTuberの設定待ち💤</div>`}<button class="gfb" data-gift="${esc(c.id)}" aria-label="ギフト">🎁</button></div>` : "";
+  const wBot = s.status === "live" || s.status === "upcoming" || gDemo() ? `<div class="w-bot">${gDemo() && s.status !== "live" ? `<span class="w-wait">🧪 お試しモード：🎁からギフトを試せます</span>` : s.status === "upcoming" ? `<div class="w-wait" aria-disabled="true">配信が始まるとコメントできます</div>` : vbOK ? vbuiCommentBar(c.id) : `<div class="w-wait" aria-disabled="true">コメント欄：VTuberの設定待ち💤</div>`}<button class="gfb" data-gift="${esc(c.id)}" aria-label="ギフト">🎁</button></div>` : "";
   $("#wLower").innerHTML = (R0 ? `<div class="w-sos">🦸 <b>ヒーローどこだ〜！</b>${R0.message ? `「${esc(R0.message)}」` : ""}　来てくれてありがとう！ コメントで「救援きたよ」って伝えてあげてね${heroNote}</div>` : "") + (canChat
     ? (vbOK
       // OBSとつながっている配信：開いたときはVぶいのコメント欄。YouTubeのチャットは押したときだけ読み込む（2026-12-14 田岸さん）
