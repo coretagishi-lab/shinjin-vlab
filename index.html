@@ -854,6 +854,10 @@ button.me{width:100%;text-align:left;font:inherit;color:inherit}
 .rfb .rf-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.rfb .rf-code .sbtn{background:#fff;color:var(--card-navy,#1d2340)}.rfb .rf-hint{font-size:11.5px;opacity:.75}.rfb .rf-sub{display:block;font-size:11px;color:var(--muted);margin-top:2px}.rfb .er-in .vtag-msg{margin-top:-2px}
 .rfb .lnk2{display:block;margin-top:8px;text-align:left}
 .earn .er-ref{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.earn .er-ref b{font-size:18px;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.earn .er-ith,.earn .er-it{display:grid;grid-template-columns:74px minmax(0,1.2fr) minmax(0,1fr) 92px;gap:8px;align-items:center;font-size:12.5px}
+.earn .er-ith{color:var(--muted);font-size:11px;border-bottom:1px solid var(--line);padding-bottom:4px}.earn .er-ith span:last-child,.earn .er-it .er-y{text-align:right}
+.earn .er-it{padding:7px 0;border-bottom:1px dashed var(--line)}.earn .er-it .er-g,.earn .er-it .er-f{min-width:0;overflow-wrap:anywhere}.earn .er-it .er-f b{color:#e08a00}.earn .er-it .er-y small{font-size:10px;margin-left:2px;color:var(--muted)}
+@media (max-width:480px){.earn .er-ith{display:none}.earn .er-it{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"g y" "f d"}.earn .er-it .er-g{grid-area:g}.earn .er-it .er-y{grid-area:y}.earn .er-it .er-f{grid-area:f;font-size:11.5px}.earn .er-it .er-d{grid-area:d;color:var(--muted);text-align:right;font-size:11px}}
 .earn .er-head,.earn .er-row{display:grid;grid-template-columns:64px minmax(0,1fr) 62px 44px 62px 64px;gap:6px;align-items:center;font-size:12px}
 .earn .er-head{color:var(--muted);font-size:11px;border-bottom:1px solid var(--line);padding-bottom:4px}
 .earn .er-row{padding:6px 0;border-bottom:1px dashed var(--line)}.earn .er-g{min-width:0;overflow-wrap:anywhere}
@@ -3704,8 +3708,9 @@ function earnRender() {
     : a?.payouts_enabled ? `<p class="okc">● 受け取り口座は登録済みです</p><div><button class="sbtn gray" data-eacct>口座を変更する</button></div>`
     : `<p class="ngc">● ${a?.details_submitted ? "Stripeで確認中です" : "まだ受け取り口座が登録されていません"}</p><div><button class="sbtn" data-eacct>${a ? "口座登録の続きをする" : "口座を登録する"}</button></div><small class="note2">口座番号や本人確認の情報は、決済会社Stripeの画面で入力します（Vぶいには保存されません）。</small>`;
   const link = rf.code ? `${r.referral.link}${rf.code}` : "";
-  const items = (r.items || []).map((x) => `<div class="er-row"><span class="er-d">${new Date(x.at).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
-    <span class="er-g">${giftIc(x.icon, "eri")} ${esc(x.gift)}${x.qty > 1 ? ` ×${x.qty}` : ""}${x.from ? `<small class="er-f">from <b${x.k ? ` class="vnm" data-dmk="${esc(x.k)}" data-dmn="${esc(x.from)}"` : ""}>${esc(x.from)}</b></small>` : ""}</span><span class="er-y">${coinFmt(x.coins)}<small>コイン</small></span><span class="er-r">${pct(x.rate)}</span><b class="er-s">${yen(x.share)}</b><span class="er-p ${x.paid ? "paid" : ""}">${x.paid ? "払い出し済み" : "未払い"}</span></div>`).join("");
+  // 明細は「日時・ギフト名・リスナー名・Vコイン」の4つだけ（2026-12-21 田岸さん）
+  const items = (r.items || []).map((x) => `<div class="er-it"><span class="er-d">${new Date(x.at).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+    <span class="er-g">${giftIc(x.icon, "eri")} ${esc(x.gift)}${x.qty > 1 ? ` ×${x.qty}` : ""}</span><span class="er-f">${x.from ? `<b${x.k ? ` class="vnm" data-dmk="${esc(x.k)}" data-dmn="${esc(x.from)}"` : ""}>${esc(x.from)}</b>` : "—"}</span><span class="er-y">${coinFmt(x.coins)}<small>Vコイン</small></span></div>`).join("");
   const pays = (r.payouts || []).map((p) => `<div class="er-row"><span class="er-d">${String(p.period_month).slice(0, 7).replace("-", "年")}月分</span><span class="er-g">取り分 ${yen(p.gross)} − 振込手数料 ${yen(p.fee)}</span><b class="er-s">${yen(p.net)}</b><span class="er-p ${p.status === "paid" ? "paid" : ""}">${stTxt[p.status] || p.status}</span></div>`).join("");
   overlay("earn", `<div class="jn earn"><button class="jx" data-ex aria-label="閉じる">×</button>
     <div class="jh"><span class="jk">💰 収益・払い出し</span><b>${esc(r.channel?.title || "")}</b></div>
@@ -3714,7 +3719,7 @@ function earnRender() {
     <section class="sbox"><h4>獲得コイン（日ごと・今月）</h4>${days || `<p class="note2">今月はまだギフトが届いていません</p>`}</section>
     <section class="sbox"><h4>🏦 受け取り口座</h4>${acct}</section>
     <section class="sbox"><h4>📤 払い出しの履歴</h4>${pays || `<p class="note2">まだありません</p>`}</section>
-    <section class="sbox"><h4>🧾 明細</h4><div class="er-head"><span>日時</span><span>ギフト</span><span>コイン</span><span>還元率</span><span>取り分</span><span>状態</span></div>${items || `<p class="note2">まだギフトは届いていません</p>`}</section></div>`);
+    <section class="sbox"><h4>🧾 明細</h4><div class="er-ith"><span>日時</span><span>ギフト</span><span>リスナー</span><span>Vコイン</span></div>${items || `<p class="note2">まだギフトは届いていません</p>`}</section></div>`);
 }
 document.addEventListener("click", async (e) => {
   const t = e.target.closest("[data-earn],[data-ex],[data-eacct],[data-ecopy],[data-erclaim]"); if (!t) return;
