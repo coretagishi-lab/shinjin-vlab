@@ -526,7 +526,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     const s = session(key, g, nick, id, combo); s.c = c; SES.set(key, s);
     gLineStart(s);                                                 // コメント欄：贈った瞬間に1行（コンボの「×N」は終わったときに横へ）
     // 真ん中に出すのは今は鳳凰だけ。それ以外は右下の札（〇〇さんから△△ ×N）だけ
-    if (isCenter(g)) { s.fxWait = true; FXQ.push(s); }   // 演出が終わるまで、その札は残す（演出と一緒に消える）
+    if (isCenter(g)) { s.fxWait = true; FXQ.push(s); vidPrefetch(g.video_url); }   // 演出が終わるまで、その札は残す（演出と一緒に消える）
     chips();
     if (isCenter(g) && !fxBusy) fxNext();
   }
@@ -588,6 +588,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     }
   }
   function floatBurst(s) {
+    if (fxBig) return;                                                 // 全画面の演出中は、浮かぶアイコンを出さない（配信が重くならないように。2026-12-21）
     if ($("#gfx").querySelectorAll(".gfloat").length > (LITE ? 12 : 40)) return;     // 浮かぶアイコンは40個まで（連打でも重くならない）
     const k = s.combo >= 100 ? 5 : 3;
     for (let i = 0; i < k; i++) { const f = gEl(gIc(s.g), "gfloat"); f.style.right = 60 + Math.random() * 420 + "px"; f.style.bottom = 260 + Math.random() * 80 + "px"; f.style.animationDelay = i * 0.1 + "s"; setTimeout(() => f.remove(), 3200); }
@@ -602,6 +603,9 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     const a = msEl, b = msCv; setTimeout(() => gEnd([a, b], 0), 2400);
   }
   // 中・大ギフトの演出（1回のまとまりにつき1回。数は札が数える）
+  // 順番待ちの演出の動画は、前もって読んでおく（始まるときに重くならないように。同じ動画は1回だけ）
+  let fxBig = false; const VPF = new Set();
+  function vidPrefetch(u) { if (!u || VPF.has(u) || VPF.size > 30) return; VPF.add(u); try { fetch(u, { mode: "cors", credentials: "omit" }).then((r) => r.blob()).catch(() => {}); } catch {} }
   async function fxNext() {
     const s = FXQ.shift(); if (!s) { fxBusy = false; return; }
     fxBusy = true;
@@ -716,7 +720,8 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
       await wait(4200); await gEnd([el, cv], 0); return;
     }
     // 大：全画面。動画（背景が透けるWebM）が登録されていれば動画、なければ絵の演出
-    let vid = null;
+    let vid = null; fxBig = true;
+    try {
     if (g.video_url) vid = await gVideo(g.video_url);                 // 読めなかったら null → 下の絵の演出にする
     const bg = gEl("", "gbig"); bg.style.background = g.effect === "galaxy" ? "radial-gradient(circle at 50% 45%,rgba(120,80,255,.55),rgba(10,6,30,.85) 70%)" : "radial-gradient(circle at 50% 40%,rgba(255,190,90,.35),rgba(20,10,40,.75) 70%)";
     if (vid) bg.style.background = "none";
@@ -725,6 +730,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     const el = gEl(vid ? "" : `<span class="gi">${ic}</span>`, "gbig");
     await wait(vid ? Math.max(3000, vid.dur) : 6500);
     await gEnd([el, bg, cv], 0);
+    } finally { fxBig = false; }
   }
   // ---- 着せ替え：配信者が装着中のアイテムを出しっぱなしにする（ループ再生） ----
   const DPRE = { head: [0.5, 0.2], hand: [0.8, 0.72], back: [0.5, 0.45] };   // 置き場所の初期値（画面の割合）

@@ -127,7 +127,7 @@ a{color:inherit;text-decoration:none}
 .pad{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 
 /* top bar */
-.top{position:sticky;top:0;z-index:5;cursor:pointer;-webkit-tap-highlight-color:transparent;background:var(--bg);display:flex;align-items:center;gap:10px;padding-block:10px}
+.top{position:sticky;top:0;z-index:8;cursor:pointer;-webkit-tap-highlight-color:transparent;background:var(--bg);display:flex;align-items:center;gap:10px;padding-block:10px}
 .logo{font-family:var(--f-display);font-size:19px;letter-spacing:.02em;display:flex;align-items:center;gap:6px}
 .logo .mk{width:26px;height:26px;border-radius:7px;background:var(--card-navy);display:grid;place-items:center;color:var(--card-gold);font-size:14px}
 .logo .lg{height:36px;width:auto;display:block}
@@ -135,7 +135,7 @@ a{color:inherit;text-decoration:none}
 .top .sp{flex:1}
 .iconbtn{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--ink)}
 .iconbtn svg{width:22px;height:22px}
-.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-block:2px 10px;position:sticky;top:56px;z-index:4;background:var(--bg)}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-block:2px 10px;position:sticky;top:56px;z-index:7;background:var(--bg)}   /* SOSの札（z-index:6）がスクロールで上に重ならないように（2026-12-21） */
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;padding:7px 12px;border-radius:9px;background:var(--chip);font-weight:500;font-size:13px;white-space:nowrap}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
@@ -184,15 +184,15 @@ a{color:inherit;text-decoration:none}
 html.wopen,html.wopen body{overflow:hidden;overscroll-behavior:none}
 html.wopen .view{overflow:hidden}
 /* 全枠ギフトテロップ：上部を横に流れる。文字そのものがボタンで、文字と一緒に動く（押すとその配信へ） */
-.gtk{position:relative;flex:0 0 auto;height:32px;overflow:hidden;background:linear-gradient(90deg,#ff5fa8,#8b6cff);contain:layout paint}
+.gtk{position:relative;flex:0 0 auto;height:24px;overflow:hidden;background:linear-gradient(90deg,#ff5fa8,#8b6cff);contain:layout paint}
 .gtk[hidden]{display:none}
 #v-home .gtk{border-radius:12px;margin:0 0 8px}
-.gtk-it{position:absolute;left:0;top:0;height:32px;line-height:32px;padding:0 14px;margin:0;border:0;background:none;color:#fff;font:inherit;font-size:13.5px;font-weight:800;white-space:nowrap;cursor:pointer;will-change:transform;-webkit-tap-highlight-color:transparent;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.gtk-it{position:absolute;left:0;top:0;height:24px;line-height:24px;padding:0 14px;margin:0;border:0;background:none;color:#fff;font:inherit;font-size:13.5px;font-weight:800;white-space:nowrap;cursor:pointer;will-change:transform;-webkit-tap-highlight-color:transparent;text-shadow:0 1px 2px rgba(0,0,0,.25)}
 .gtk-it.big{font-size:14.5px;text-shadow:0 0 10px rgba(255,236,140,.95),0 1px 2px rgba(0,0,0,.3)}
 .w-top{display:flex;align-items:center;gap:8px;padding-block:6px;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
 .w-top .iconbtn{color:#fff}
 /* 大きいギフトの帯は、タイトルの帯の上に重ねて出す（画面をずらさない。2026-12-16 田岸さん） */
-.w-top{position:relative}.w-top>.gtk{position:absolute;inset:0;height:auto;z-index:3}.w-top>.gtk .gtk-it{height:100%;display:flex;align-items:center;line-height:1.2}
+.w-top{position:relative}.w-top>.gtk{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);height:24px;z-index:3}.w-top>.gtk .gtk-it{height:100%;display:flex;align-items:center;line-height:1.2}
 .w-top .ttl{flex:1;min-width:0;font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .w-player{position:relative;width:100%;aspect-ratio:16/9;max-width:100%;background:#000;flex:0 0 auto}
 .w-player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
@@ -299,6 +299,7 @@ html.wopen .view{overflow:hidden}
 .w-bot{flex:none;display:flex;gap:10px;align-items:center;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));background:#14121c;border-top:1px solid #2A2738}
 .w-bot .vbc{flex:1;min-width:0;margin:0}
 .watch.kb{overflow:hidden}
+.pwmask{-webkit-text-security:disc;text-security:disc}
 .obstr .sl{margin-top:12px;font-weight:800}
 .watch.kb .w-bot{position:absolute;left:0;right:0;z-index:5;padding:4px 10px}.watch.kb .w-bot .gfb{width:36px;height:36px;font-size:18px}
 .w-wait{flex:1;min-width:0;display:flex;gap:8px;align-items:center;background:rgba(0,0,0,.45);border:1.5px dashed #3a3450;border-radius:14px;padding:8px 12px;color:#8d86a0;font-size:12px;line-height:1.5;pointer-events:none;user-select:none}
@@ -1332,7 +1333,7 @@ function renderRescue() {
     .sort((a, b) => rank(a) - rank(b) || Date.parse(a.created_at) - Date.parse(b.created_at));
   if (!all.length) { el.innerHTML = ""; return; }
   const list = rescueOpen ? all : all.slice(0, 3), more = all.length - list.length;
-  el.innerHTML = `<div class="sos"><div class="sos-h"><i></i>🦸 ヒーローどこだ〜！ いま来てくれる人を待っています</div>${list.map((r) => {
+  el.innerHTML = `<div class="sos">${list.map((r) => {
     const c = byId.get(r.channel_id), L = liveOf(r.channel_id), left = Math.max(1, Math.round((Date.parse(r.expires_at) - Date.now()) / 6e4));
     return `<button class="sos-c" data-wv="${esc(L.id)}" data-cid="${esc(c.id)}"><span class="av">${img(c.thumbnail_url, c)}</span><span class="bd"><b>${tops.has(c.id) ? `<span class="top">★最推し</span>` : favs.has(c.id) ? `<span class="top" style="background:var(--chip);color:var(--ink)">推し</span>` : ""}${esc(c.title)}</b><span>${r.message ? esc(r.message) + "・" : ""}${L.last_viewers != null ? `いま${L.last_viewers}人・` : ""}あと${left}分</span></span><span class="go">駆けつける</span></button>`;
   }).join("")}${more > 0 ? `<button class="sos-more" data-sosmore="1">ほかに${more}件の救援要請 ▾</button>` : ""}</div>`;
@@ -1785,7 +1786,7 @@ function openWatch(vid, push = true) {
   // いちばん下：コメント欄＋🎁（配信中。お試しモードはアーカイブでも🎁だけ出す）
   // 配信前の枠も、スマホと同じく下の欄と🎁を出す（YouTubeのチャットの入力欄・ハートは隠す。2026-12-21 田岸さん）
   const wBot = s.status === "live" || s.status === "upcoming" || gDemo() ? `<div class="w-bot">${gDemo() && s.status !== "live" ? `<span class="w-wait">🧪 お試しモード：🎁からギフトを試せます</span>` : s.status === "upcoming" ? `<div class="w-wait" aria-disabled="true">配信が始まるとコメントできます</div>` : vbOK ? vbuiCommentBar(c.id) : `<div class="w-wait" aria-disabled="true">コメント欄：VTuberの設定待ち💤</div>`}<button class="gfb" data-gift="${esc(c.id)}" aria-label="ギフト">🎁</button></div>` : "";
-  $("#wLower").innerHTML = (R0 ? `<div class="w-sos">🦸 <b>ヒーローどこだ〜！</b>${R0.message ? `「${esc(R0.message)}」` : ""}　来てくれてありがとう！ コメントで「救援きたよ」って伝えてあげてね${heroNote}</div>` : "") + (canChat
+  $("#wLower").innerHTML = ("") + (canChat
     ? (vbOK
       // OBSとつながっている配信：開いたときはVぶいのコメント欄。YouTubeのチャットは押したときだけ読み込む（2026-12-14 田岸さん）
       ? `<div class="wtabs"><button data-wtab="vv" aria-pressed="true">💬 Vぶい</button><button data-wtab="yt" aria-pressed="false">YouTube</button><button data-wtab="rank" aria-pressed="false" data-ch="${esc(c.id)}">🏆 ランキング</button></div><div class="w-gpl" aria-live="polite" data-cid="${esc(c.id)}"></div><div class="w-chat" data-ytsrc="https://www.youtube.com/live_chat?v=${encodeURIComponent(vid)}&embed_domain=${encodeURIComponent(location.hostname)}"><div class="w-vv" aria-live="polite"><p class="vv0">読み込み中…</p></div><div class="w-rank" hidden></div></div>${wBot}`
@@ -2439,7 +2440,7 @@ function sosBlock(m) {
   const L = liveOf(m.id), used = SOS_TODAY.find((s) => s.channel_id === m.id), act = used && Date.parse(used.expires_at) > Date.now();
   const note = act ? "救援を呼んでいます（10分間、ホームのいちばん上に出ます）" : used ? "今日の救援は使いました。また明日使えます" : L ? "人が少なくてつらい時に。ホームのいちばん上に10分間出て、推してくれている人に通知が届きます（1日1回）" : "配信中だけ使えます（1日1回）";
   return `<div style="display:flex;flex-direction:column;gap:6px"><button class="gbtn sosbtn" data-own="sos" ${L && !used ? "" : "disabled"}>🆘 救援を呼ぶ</button>
-    ${L && !used ? `<input type="text" data-own="sosmsg" maxlength="40" placeholder="ひとこと（任意）例：初見さん歓迎！ゲーム実況中" autocomplete="off">` : ""}<small>${note}</small></div>`;
+    ${L && !used ? `<input type="text" data-own="sosmsg" name="sos-note" maxlength="40" placeholder="ひとこと（任意）例：初見さん歓迎！ゲーム実況中" autocomplete="off" data-1p-ignore data-lpignore="true">` : ""}<small>${note}</small></div>`;
 }
 function ownerBox() {
   const msg = ownMsg ? `<p style="color:#fff;font-weight:700">${esc(ownMsg)}</p>` : "";
@@ -2983,24 +2984,19 @@ function obsBlock(m) {
         <li><b>「⚡ OBSに自動で追加」</b>を押す。Chromeで「このデバイス上の他のアプリやサービスにアクセス」と出たら<b>「許可する」</b></li>
       </ol>
       <label class="sl">サーバーパスワード（手順3でコピーしたもの）</label>
-      <input type="password" data-f="obspw" placeholder="ここに貼り付け" autocomplete="off">
+      <input type="text" data-f="obspw" class="pwmask" placeholder="ここに貼り付け" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true">
       <p class="obsres" data-obsaddres="${esc(m.id)}"></p>
       <button class="gbtn" data-set="obsadd" data-ch="${esc(m.id)}">⚡ OBSに自動で追加</button></div>`;
   // YouTubeの「埋め込みを許可」：オフだと、配信してもVぶいのホームに出ない（2026-12-16 田岸さん：OBS連携の手順に入れる）
-  const partEmbed = `<div class="opart"><h5><i>${n0 + 2}</i>YouTubeで「埋め込みを許可する」にチェックを入れる</h5>
-      <p class="note2"><b>新しく配信を作るとき</b></p>
+  // 埋め込み：配信前にチェックしても、始めると外れることがあるので「配信を始めてからチェック」を毎回の手順にする（2026-12-21 田岸さん）
+  const partEmbed = `<div class="opart"><h5><i>${n0 + 2}</i>配信を始めたら、毎回「埋め込みを許可する」にチェック</h5>
+      <p class="note2">YouTubeは、配信前にチェックしていても、<b>配信が始まるとチェックが外れてしまう</b>ことがあります。外れているとVぶいに出ないので、<b>配信を始めたら毎回</b>次をやってください。</p>
       <ol class="obsteps">
-        <li><a href="https://studio.youtube.com/" target="_blank" rel="noopener"><b>YouTube Studio</b></a>の右上の<b>「作成」→「ライブ配信を開始」</b></li>
-        <li><b>「配信を作成」</b>の画面で<b>「すべて表示」</b>を押して、下へスクロール</li>
-        <li><b>「埋め込みを許可する」</b>にチェックを入れて、作成</li>
+        <li>OBSで配信を始める</li>
+        <li><a href="https://studio.youtube.com/" target="_blank" rel="noopener"><b>YouTube Studio</b></a>のライブ配信の画面で、いまの配信の<b>「編集」</b>を開く</li>
+        <li><b>「詳細」</b>を下までスクロールして、<b>「埋め込みを許可する」</b>にチェック →<b>「保存」</b></li>
       </ol>
-      <p class="note2"><b>もう予約配信を作ってあるとき</b></p>
-      <ol class="obsteps">
-        <li>その配信の<b>「編集」</b>を開いて、下へスクロール</li>
-        <li><b>「埋め込みを許可する」</b>にチェックを入れて、保存</li>
-      </ol>
-      <p class="note2">💡 YouTubeは、新しく配信を作るたびにこのチェックが外れてしまうことがあります（「設定を再利用」でも外れることがあります）。配信を作るたびに確かめてください。</p>
-      <p class="obswarn">※ 配信を始めても<b>Vぶいのホームに出ない</b>ときは、YouTube Studioでその配信の<b>「編集」</b>を開き、<b>「埋め込みを許可する」</b>にチェックを入れて保存してください（1分ほどで出ます）。</p></div>`;
+      <p class="obswarn">⏱ 配信を始めてから<b>Vぶいのホームに出るまで、5分ほど</b>かかります。</p></div>`;
   const partTest = `<div class="opart"><h5><i>${n0 + 3}</i>ちゃんとつながったか確認</h5>
       <p class="note2">下のボタンを押して、<b>OBSの画面の右上のはじ</b>に「✅ Vぶい接続完了」と出たら完了です。</p>
       <button class="gbtn" data-set="obstest" data-ch="${esc(m.id)}">接続確認</button></div>`;
@@ -3015,8 +3011,8 @@ function obsBlock(m) {
   const trouble = `<details class="obsman obstr"><summary>🆘 うまくいかないときは</summary>
       <p class="sl">▶ 配信を始めたのに、Vぶいのホームに出ない</p>
       <ol class="obsteps">
-        <li>まず1〜2分待ってください（YouTubeが「配信中」になるまで少しかかります）</li>
-        <li>YouTube Studioでその配信の<b>「編集」</b>を開き、下へスクロールして<b>「埋め込みを許可する」</b>にチェック →「保存」（これが一番多い原因です。新しく配信を作るたびに外れることがあります）</li>
+        <li>まず5分ほど待ってください（Vぶいのホームに出るまで、5分ほどかかります）</li>
+        <li>YouTube Studioでその配信の<b>「編集」</b>を開き、「詳細」を下までスクロールして<b>「埋め込みを許可する」</b>にチェック →「保存」（これが一番多い原因です。配信を始めるとチェックが外れることがあります）</li>
         <li>配信が<b>「公開」</b>になっているか（限定公開・非公開の配信はVぶいに出ません）</li>
         <li>OBSが開いていて、上の<b>「接続確認」</b>で「✅ Vぶい接続完了」が出るか</li>
       </ol>
@@ -3250,7 +3246,7 @@ async function heroArrive(cid, rid, late = false) {
     const r = await overlayApi({ action: "arrive", channel_id: cid, device: DEVICE });
     const el = document.querySelector(`[data-heronote="${CSS.escape(cid)}"]`);
     if (el) el.textContent = r.ok ? (r.already ? "🦸 この救援では、もう登場ずみです" : "🦸 配信画面に、あなたが登場しました！") : "";
-    else if (late && r.ok && !r.already) toast("🦸 配信画面に、あなたが登場しました！");
+    else if (r.ok && !r.already) toast("🦸 配信画面に、あなたが登場しました！");   // SOSの説明の枠はなくしたので、知らせは小さく（2026-12-21）
   } catch {}
 }
 
@@ -4634,7 +4630,7 @@ function gtkPush(r) {
   GTK.seen.add(r.id); if (GTK.seen.size > 500) GTK.seen = new Set([...GTK.seen].slice(-200));
   const t = { id: r.id, nickname: String(r.nickname || "リスナー"), channel_id: String(r.channel_id || ""), channel_title: String(r.channel_title || ""), stream_id: String(r.stream_id || ""),
     gift_id: String(r.gift_id || ""), gift_name: String(r.gift_name || ""), unit_price: Number(r.unit_price) || 0, qty: Math.max(1, Number(r.qty) || 1), at: Date.now() };
-  if (t.unit_price < 1000) return;
+  if (t.unit_price < 30000) return;   // 上の帯は30,000コイン以上のギフトだけ（2026-12-21 田岸さん）
   t.key = t.nickname + "|" + t.channel_id;
   // 同じ人・同じ枠でまだ流れていないものがあれば1件にまとめる（同じギフトなら数を足す、違うギフトなら高いほうを出す）
   const w = GTK.q.find((x) => x.key === t.key);
