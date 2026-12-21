@@ -1848,6 +1848,16 @@ if (window.visualViewport) {
   };
   vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit);
   document.addEventListener("focusout", () => setTimeout(fit, 50));
+  // iPhoneは、入力欄を押すと「入力欄が見えるように」画面ごと上に動かしてから戻る（一瞬跳ねる）。
+  //   押した瞬間だけ入力欄を画面のいちばん上に置いてから入力を始めると、iPhoneが画面を動かさない（2026-12-21 田岸さん）
+  if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform))) document.addEventListener("touchend", (e) => {
+    const inp = e.target.closest?.("#watch .w-bot input, #watch .w-bot textarea"); if (!inp || document.activeElement === inp || inp.disabled) return;
+    e.preventDefault();
+    const top = inp.getBoundingClientRect().top;
+    inp.style.transform = `translateY(${-Math.max(0, top)}px)`;
+    try { inp.focus({ preventScroll: true }); } catch { inp.focus(); }
+    requestAnimationFrame(() => requestAnimationFrame(() => { inp.style.transform = ""; fit(); }));
+  }, { passive: false });
   // キーボードが出てくる途中も追いかける（出きってから直すと、一瞬画面が上に行って見える。2026-12-21 田岸さん）
   document.addEventListener("focusin", (e) => {
     if (!e.target?.matches?.("#watch input, #watch textarea")) return;
