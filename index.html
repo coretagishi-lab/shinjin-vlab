@@ -546,7 +546,14 @@ html.wopen .view{overflow:hidden}
 .crmask{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.55);outline:2px solid #fff;outline-offset:-2px;pointer-events:none}
 .crzoom{width:min(300px,100%)}
 .ksl{display:flex;flex-direction:column;gap:10px}
-.boot{display:flex;flex-direction:column;gap:14px;padding-top:6px}
+/* 読み込み中：まん中にロゴをどーんと（2026-12-21 田岸さん） */
+.boot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;min-height:calc(100dvh - 260px);padding:20px 0}
+.boot-lg{width:min(62vw,300px);height:auto;animation:bootlg 1.6s ease-in-out infinite}
+@keyframes bootlg{0%,100%{transform:scale(1) rotate(-2deg)}50%{transform:scale(1.08) rotate(2deg)}}
+.boot-dots{display:flex;gap:8px}
+.boot-dots i{width:10px;height:10px;border-radius:50%;background:#ff5fa8;animation:bootdot 1s ease-in-out infinite}
+.boot-dots i:nth-child(2){background:#8b6cff;animation-delay:.15s}.boot-dots i:nth-child(3){background:#3fb8f5;animation-delay:.3s}
+@keyframes bootdot{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-8px);opacity:1}}
 .boot .sk{aspect-ratio:16/9;border-radius:14px;background:linear-gradient(100deg,var(--chip) 30%,color-mix(in srgb,var(--chip) 55%,var(--bg)) 50%,var(--chip) 70%);background-size:200% 100%;animation:skm 1.2s linear infinite}
 .boot p{margin:0;text-align:center;color:var(--muted);font-size:13px}
 @keyframes skm{to{background-position:-200% 0}}
@@ -1075,7 +1082,7 @@ body.dark-nav .nav button[aria-current="page"]{color:#fff}
     <div class="gtk" id="gtkH" hidden aria-live="polite"></div>
     <div id="rescueBar"></div>
     <div class="chips" id="homeChips" role="toolbar" aria-label="表示の切り替え"></div>
-    <div class="feed" id="feed"><div class="boot" aria-live="polite"><div class="sk"></div><div class="sk"></div><div class="sk"></div><p>新人さんの配信を読み込んでいます…</p></div></div>
+    <div class="feed" id="feed"><div class="boot" aria-live="polite"><img class="boot-lg" src="logo.png" alt="Vぶい"><div class="boot-dots"><i></i><i></i><i></i></div><p>新人さんの配信を読み込んでいます…</p></div></div>
     <h1 class="sr">Vぶい（Vブイ・VV）｜新人VTuberを見つける場所</h1>
   </section>
 
