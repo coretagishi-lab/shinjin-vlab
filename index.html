@@ -327,6 +327,11 @@ html.wopen .view{overflow:hidden}
   .watch>#wLower{grid-column:2;grid-row:4/6;border-left:1px solid #2A2738}
   #gp.side{left:auto;border-radius:16px 0 0 0}
 }
+/* パソコンで窓が細い・低いとき（1列の並び）：動画の大きさを窓の高さに合わせて縮め、下のコメント欄と🎁が必ず見えるようにする（2026-12-21 田岸さん） */
+@media (hover:hover) and (pointer:fine) and (max-width:999px),(hover:hover) and (pointer:fine) and (orientation:portrait){
+  .watch>.w-player:not(.vert){width:min(100%,calc((100dvh - 360px) * 16 / 9));min-width:240px;align-self:center}
+  .watch>.w-player.vert{height:max(200px,calc(100dvh - 360px))}
+}
 /* Vぶいのコメント：YouTubeのチャットの上に重ねて流す */
 .w-vbf{position:absolute;left:8px;right:8px;bottom:8px;z-index:2;display:flex;flex-direction:column;gap:4px;pointer-events:none}
 .w-vbf .vf{display:flex;gap:6px;align-items:flex-start;background:rgba(29,24,48,.92);color:#fff;border:1.5px solid #ff7ab8;border-radius:12px;padding:5px 9px;font-size:13px;line-height:1.45;animation:gwfade .25s ease both;box-shadow:0 2px 8px rgba(0,0,0,.25)}
