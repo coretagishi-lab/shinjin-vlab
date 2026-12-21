@@ -1856,6 +1856,7 @@ if (window.visualViewport) {
 const VBF = { cid: null, after: 0, t: 0, busy: false };
 function vbfStart(cid) {
   vbfStop(); VBF.cid = cid; VBF.after = 0;
+  if (!GCAT?.gifts?.length && !GCAT_LAST) giftApi({ action: "catalog" }).then(gCatSave).catch(() => {});   // ギフトの名前を出すために一覧を読んでおく
   const ytOn = () => !$("#wLower [data-wtab='vv']") || $("#wLower [data-wtab='yt']")?.getAttribute("aria-pressed") === "true";
   const tick = async () => {
     if (!watchVid || VBF.cid !== cid || VBF.busy || document.hidden) return; VBF.busy = true;   // 画面を見ていない間は取りに行かない（2026-12-15）
@@ -1936,7 +1937,7 @@ function vvAdd(c) {
   const b = $("#wLower .w-vv"); if (!b || (c.id && VV_SEEN.has(c.id))) return; if (c.id) VV_SEEN.add(c.id);
   b.querySelector(".vv0")?.remove();
   const near = b.scrollHeight - b.scrollTop - b.clientHeight < 60;
-  const gm = /^gift:([^:]+):(\d+)/.exec(String(c.body || "")), g = gm && (GCAT?.gifts || []).find((x) => x.id === gm[1]);
+  const gm = /^gift:([^:]+):(\d+)/.exec(String(c.body || "")), g = gm && giftById(gm[1]);
   const gk = c.kind === "gift" && gm ? `${c.plain_nick || c.nickname}|${gm[1]}` : "";
   const nX = gm && Number(gm[2]) > 1 ? `×${Number(gm[2]).toLocaleString("ja-JP")}` : "";
   if (gk) { const last = b.lastElementChild; if (last && last.dataset.gk === gk && Date.now() - Number(last.dataset.t) < 15000) { last.querySelector(".gx").textContent = nX; last.dataset.t = Date.now(); if (near) b.scrollTop = b.scrollHeight; return; } }
@@ -1951,7 +1952,7 @@ function vbfStop() { clearInterval(VBF.t); VBF.cid = null; }
 function vbfShow(c) {
   const box = $("#wLower .w-chat"); if (!box) return;
   let f = box.querySelector(".w-vbf"); if (!f) { box.insertAdjacentHTML("beforeend", `<div class="w-vbf" aria-live="polite"></div>`); f = box.querySelector(".w-vbf"); }
-  const gm = /^gift:([^:]+):(\d+)/.exec(String(c.body || "")), g = gm && (GCAT?.gifts || []).find((x) => x.id === gm[1]);
+  const gm = /^gift:([^:]+):(\d+)/.exec(String(c.body || "")), g = gm && giftById(gm[1]);
   const text = String(c.body || "");
   // ギフトの連打（コンボ）は1行にまとめて、横の「×N」だけ増やす（2026-12-13）
   const gk = c.kind === "gift" && gm ? `${c.user_id || c.plain_nick || c.nickname}|${gm[1]}` : "";
@@ -1964,6 +1965,8 @@ function vbfShow(c) {
 }
 // 配信終了の画面を押したら、YouTubeに飛ばずにホームへもどる（2026-12-21 田岸さん）
 document.addEventListener("click", (e) => { if (!e.target.closest("[data-wend]")) return; closeWatch(); setTab("home"); });
+// ギフトの名前：いま読んでいる一覧になければ、前に読んだ一覧からさがす（ギフト画面を開く前でも名前が出るように。2026-12-21）
+const giftById = (id) => (GCAT?.gifts || []).find((x) => x.id === id) || (GCAT_LAST?.gifts || []).find((x) => x.id === id) || null;
 function closeWatch(fromPop) {
   if (!watchVid) return;
   logEvent("watch_close", openWatch.ch || null, { sec: Math.round((Date.now() - (openWatch.at || Date.now())) / 1000) });
