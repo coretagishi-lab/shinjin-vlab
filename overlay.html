@@ -285,6 +285,10 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   const SHOW_URL = q.get("show");                 // URLで指定があればそれを優先（"1"/"0"）
   const W = 1920, H = 1080;
   // OBSで配信を始めたら、すぐVぶいに知らせる（Vぶいのホームに早く出すため。2026-12-21 田岸さん）
+  // 演出画面が新しくなったら、演出が出ていない時に自動で読み込み直す（OBSの「キャッシュを更新」を押さなくてよいように。2026-12-21）
+  if (!DEMO) { let base = null; const sig = (t) => t.length + ":" + t.slice(-400);
+    const chk = async () => { try { const t = await (await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" })).text(); if (base === null) base = sig(t); else if (sig(t) !== base) { const idle = () => !fxBusy && !SES.size && !document.querySelector("#fx .banner, .hero"); if (idle()) location.reload(); else setTimeout(chk, 60000); } } catch {} };
+    setTimeout(chk, 20000); setInterval(chk, 10 * 60e3); }
   let obsLiveAt = null;
   addEventListener("obsStreamingStarted", () => { obsLiveAt = Date.now(); try { kick(); } catch {} });
   addEventListener("obsStreamingStopped", () => { obsLiveAt = null; });
@@ -526,7 +530,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     const s = session(key, g, nick, id, combo); s.c = c; SES.set(key, s);
     gLineStart(s);                                                 // コメント欄：贈った瞬間に1行（コンボの「×N」は終わったときに横へ）
     // 真ん中に出すのは今は鳳凰だけ。それ以外は右下の札（〇〇さんから△△ ×N）だけ
-    if (isCenter(g)) { s.fxWait = true; FXQ.push(s); vidPrefetch(g.video_url); }   // 演出が終わるまで、その札は残す（演出と一緒に消える）
+    if (isCenter(g)) { s.fxWait = true; FXQ.push(s); if (FXQ.length <= 2) vidPrefetch(g.video_url); }   // 先読みは次の1〜2本だけ（まとめて読むと配信の回線を食う）   // 演出が終わるまで、その札は残す（演出と一緒に消える）
     chips();
     if (isCenter(g) && !fxBusy) fxNext();
   }
@@ -608,6 +612,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   function vidPrefetch(u) { if (!u || VPF.has(u) || VPF.size > 30) return; VPF.add(u); try { fetch(u, { mode: "cors", credentials: "omit" }).then((r) => r.blob()).catch(() => {}); } catch {} }
   async function fxNext() {
     const s = FXQ.shift(); if (!s) { fxBusy = false; return; }
+    const nx = FXQ[0]; if (nx?.g?.video_url) vidPrefetch(nx.g.video_url);   // 次の演出の動画だけ先に読む
     fxBusy = true;
     if (s.fxWait && !s.chip) showChip(s);                          // 演出の札がまだ順番待ちなら、演出と一緒に出す
     try { await gPlay(s); } catch { try { await gFallback(s); } catch {} }
