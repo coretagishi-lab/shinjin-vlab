@@ -2197,7 +2197,8 @@ async function refreshMine() {
   // 今日使った救援：サーバーの記録に、この端末で覚えている分も足す（入り直しても「また押せる」ように見えないように・2026-12-11）
   const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), mem = store.get("sosToday", null);
   const local = mem && mem.d === day ? mem.list || [] : [];
-  SOS_TODAY = [...(r.sos_today || []), ...local.filter((x) => !(r.sos_today || []).some((y) => y.channel_id === x.channel_id))];
+  // サーバーが今日の分を返してきたら、それを正とする（テスト用リセットなどで消えたのに、この端末だけ「使った」のままにならないように。2026-12-21）
+  SOS_TODAY = Array.isArray(r.sos_today) ? r.sos_today : local;
   store.set("sosToday", { d: day, list: SOS_TODAY.map((x) => ({ channel_id: x.channel_id, expires_at: x.expires_at })) });
   MINE.forEach((m) => { const c = byId.get(m.id); if (c) Object.assign(c, { registered: m.registered, collab_open: m.collab_open, collab_genres: m.collab_genres, x_handle: m.x_handle }); });
   navBadge();
