@@ -55,6 +55,7 @@ async function yt(path: string, params: Record<string, string>) {
 async function liveCheck(ch: string) {
   if (!YT_KEY) return;
   const p = await yt("playlistItems", { part: "contentDetails", playlistId: "UU" + ch.slice(2), maxResults: "5" });
+  sb.rpc("api_use", { p: "overlay", n: 1 }).then(() => {}, () => {});   // YouTubeの利用枠の記録
   let ids = (p.items ?? []).map((it: any) => it.contentDetails?.videoId).filter(Boolean);
   if (!ids.length) return;
   const { data: known } = await sb.from("streams").select("id,status,peak_viewers").in("id", ids);
@@ -63,6 +64,7 @@ async function liveCheck(ch: string) {
   ids = ids.filter((id: string) => !done.has(id));
   if (!ids.length) return;
   const v = await yt("videos", { part: "snippet,liveStreamingDetails,status,player", maxWidth: "360", id: ids.join(",") });
+  sb.rpc("api_use", { p: "overlay", n: 1 }).then(() => {}, () => {});
   const now = new Date().toISOString();
   const rows = (v.items ?? []).filter((it: any) => it.snippet?.channelId === ch).map((it: any) => {
     const ld = it.liveStreamingDetails, lbc = it.snippet?.liveBroadcastContent;
@@ -129,7 +131,9 @@ Deno.serve(async (req) => {
       const { data: prevSt } = await sb.from("overlay_status").select("live_checked_at").eq("channel_id", k.channel_id).maybeSingle();
       // OBSで配信を始めてから5分間は、10秒ごとに確かめる（Vぶいのホームに早く出すため。2026-12-21）
       const ss = Number(body.streaming_since) || 0, fresh = ss > 0 && Date.now() - ss < 5 * 60e3 && !(await liveStream(k.channel_id));
-      const gap = fresh ? 10 : LIVE_CHECK_SEC;
+      // OBSが配信していない間（OBSを開いているだけ）は5分ごと。新しい演出画面（OBSの中）からの連絡のときだけ（YouTubeの利用枠の節約。2026-12-21）
+      const idle = body.obs === true && !ss;
+      const gap = fresh ? 10 : idle ? 300 : LIVE_CHECK_SEC;
       const needCheck = !prevSt?.live_checked_at || Date.parse(prevSt.live_checked_at) < Date.now() - gap * 1000;
       if (needCheck) patch.live_checked_at = new Date().toISOString();
       await sb.from("overlay_status").upsert(patch);
