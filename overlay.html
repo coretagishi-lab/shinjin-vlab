@@ -245,6 +245,21 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
 .hero.named .tag{opacity:1}
 .puff{position:absolute;width:140px;height:40px;border-radius:50%;background:radial-gradient(rgba(255,255,255,.9),rgba(255,255,255,0) 70%);animation:puff .5s ease-out both}
 @keyframes puff{from{opacity:1;transform:scale(.4)}to{opacity:0;transform:scale(1.6)}}
+/* 連続視聴バッジ（🔥の置き換え・2026-12-21）：横長の角丸プレート＋白文字黒ふち。18段階で色が派手・高級になる。1000でカンスト（虹色・金） */
+.sk{--a:#9aa0a6;--b:#5f656b;--f:#1b1b1f;position:relative;display:inline-block;vertical-align:-.12em;min-width:1.9em;height:1.32em;line-height:1.2em;padding:0 .36em;margin-right:3px;border:.12em solid var(--f);border-radius:.38em;background:linear-gradient(180deg,var(--a),var(--b));color:#fff;font-family:var(--f-num,inherit);font-size:.78em;font-weight:900;font-style:normal;text-align:center;letter-spacing:.01em;box-sizing:border-box;white-space:nowrap;flex:none;
+  text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 1px 0 #000,0 -1px 0 #000,1px 0 0 #000,-1px 0 0 #000}
+.sk::before{content:"";position:absolute;left:8%;right:8%;top:.08em;height:38%;border-radius:.3em;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0));pointer-events:none}
+.sk.s2{--a:#c8ec5a;--b:#7cb51f}.sk.s3{--a:#34d77b;--b:#109e8f}.sk.s4{--a:#22c3b5;--b:#2479d6}.sk.s5{--a:#4c8dff;--b:#1d45c8}
+.sk.s6{--a:#7b72ff;--b:#3f2fc4}.sk.s7{--a:#b464ff;--b:#7016c4}.sk.s8{--a:#f05cc0;--b:#9d1fb5}.sk.s9{--a:#ff5a5a;--b:#b8141e}
+.sk.s10{--a:#ff6d3a;--b:#cf2c10}.sk.s11{--a:#ffae2b;--b:#e06200}
+.sk.s12{--a:#ffcb3d;--b:#ee8a00;--f:#c9952a}.sk.s13{--a:#fff06a;--b:#e3b100;--f:#d9a92e}.sk.s14{--a:#e4f05a;--b:#a8a812;--f:#d9a92e}
+.sk.s15{--a:#46e2a4;--b:#06925f;--f:#d9a92e}.sk.s16{--a:#6cb2ff;--b:#1f54e6;--f:#d9a92e}.sk.s17{--a:#ee6bff;--b:#9126e0;--f:#d9a92e}
+.sk.s10::after,.sk.s11::after,.sk.s12::after,.sk.s13::after,.sk.s14::after,.sk.s15::after,.sk.s16::after,.sk.s17::after,.sk.s18::after{content:"✦";position:absolute;right:.08em;top:-.28em;font-size:.62em;color:#fff;text-shadow:0 0 3px #fff8b0}
+.sk.s12,.sk.s13,.sk.s14,.sk.s15,.sk.s16,.sk.s17,.sk.s18{border-color:var(--f);box-shadow:inset 0 0 0 .05em #fff3b8}
+.sk.s13,.sk.s14,.sk.s15,.sk.s16,.sk.s17{box-shadow:inset 0 0 0 .05em #fff3b8,0 0 .35em rgba(255,214,80,.75)}
+.sk.s18{--f:#e8b830;background:linear-gradient(90deg,#ff4d4d,#ffa63d,#ffe95c,#5be37a,#43c6ff,#7a6bff,#e65cff,#ff4d4d);background-size:300% 100%;animation:skrb 2.4s linear infinite;box-shadow:inset 0 0 0 .06em #fff6c8,0 0 .45em rgba(255,225,110,.95),0 0 .9em rgba(255,140,220,.55)}
+.sk.s18::after{content:"✦✦";letter-spacing:-.1em}
+@keyframes skrb{to{background-position:300% 0}}
 .stk{font-weight:900;border-radius:5px;padding:0 3px}.stk.t1{color:#ffb347}.stk.t2{color:#ff7a3c}.stk.t3{color:#ff3c6e}.stk.t4{color:#c77dff}.stk.t5{background:linear-gradient(90deg,#ffd25e,#ff7ab8);color:#3a2300}
 .nbdg{width:1.3em;height:1.3em;vertical-align:-0.28em;margin-right:2px;object-fit:contain}
 </style>
@@ -341,8 +356,8 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   }
   // わんコメ：名前の前のバッジは、YouTubeのメンバーバッジと同じ欄（badges）にスタンプの絵で渡す。名前は絵文字なしの名前＋🔥連続記録（2026-12-12）
   //   バッジが無い古いコメント（plain_nick が無い）は今まで通り、絵文字つきの名前のまま
-  const ocName = (c) => c.plain_nick != null ? `${c.streak >= 2 ? `🔥${c.streak} ` : ""}${c.plain_nick || "リスナー"}` : (c.nickname || "Vぶい");
-  const ocBadges = (c) => [...(c.plain_nick != null ? (c.badges || []).slice(0, 3).filter((id) => /^[A-Za-z0-9_-]+$/.test(id)).map((id) => ({ label: id, url: `https://vvbuibui.com/badges/${id}.webp` })) : []), { label: "Vぶい", url: "https://vvbuibui.com/icon-192.png" }];
+  const ocName = (c) => c.plain_nick != null ? `${c.plain_nick || "リスナー"}` : String(c.nickname || "Vぶい").replace(/🔥\d+\s?/, "");   // 連続視聴は名前ではなくバッジの絵で渡す（2026-12-21）
+  const ocBadges = (c) => [...(Number(c.streak) >= 1 ? [{ label: `連続視聴${Math.min(1000, Math.floor(c.streak))}`, url: `https://vvbuibui.com/badges/streak/${Math.min(1000, Math.floor(c.streak))}.png?v=1` }] : []), ...(c.plain_nick != null ? (c.badges || []).slice(0, 3).filter((id) => /^[A-Za-z0-9_-]+$/.test(id)).map((id) => ({ label: id, url: `https://vvbuibui.com/badges/${id}.webp` })) : []), { label: "Vぶい", url: "https://vvbuibui.com/icon-192.png" }];
   async function ocSend(c, text, gift) {
     if (!onecomme) return false;
     try {
@@ -356,10 +371,13 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
 
   // 名前の前の「🔥数字」（連続視聴）は、数字が大きいほど色が変わる
   const stkTier = (n) => (n >= 30 ? 5 : n >= 20 ? 4 : n >= 10 ? 3 : n >= 5 ? 2 : 1);
-  const nickHtml = (n) => esc(n || "").replace(/🔥(\d+)/, (m, d) => `<span class="stk t${stkTier(+d)}">🔥${d}</span>`);
+  // 連続視聴バッジ（🔥の置き換え・2026-12-21）：18段階で色が変わる横長プレート。1000でカンスト
+  const SK_T = [5, 10, 30, 50, 100, 200, 300, 400, 500, 700, 900, 950, 960, 970, 980, 990, 999, 1000];
+  const skHtml = (n) => { n = Math.min(1000, Math.floor(Number(n) || 0)); return n >= 1 ? `<span class="sk s${SK_T.findIndex((t) => n <= t) + 1}" title="連続視聴 ${n}回">${n}</span>` : ""; };
+  const nickHtml = (n) => esc(n || "").replace(/🔥(\d+)\s?/, (m, d) => skHtml(+d));
   // バッジがIDで届いていれば、名前の前をスタンプの絵で出す（無ければ絵文字つきの名前のまま）
   const bImgs = (ids) => (ids || []).slice(0, 3).map((id) => /^[A-Za-z0-9_-]+$/.test(id) ? `<img class="nbdg" src="badges/${id}.webp" alt="" onerror="this.remove()">` : "").join("");
-  const nickFull = (c) => c && c.plain_nick != null ? `${bImgs(c.badges)}${c.streak >= 2 ? `<span class="stk t${stkTier(c.streak)}">🔥${c.streak}</span> ` : ""}${esc(c.plain_nick)}` : nickHtml(c?.nickname);
+  const nickFull = (c) => c && c.plain_nick != null ? `${bImgs(c.badges)}${skHtml(c.streak)}${esc(c.plain_nick)}` : nickHtml(c?.nickname);
   // ---- この画面に直接コメントを出す（わんコメを使っていない人向け／設定で「いつも出す」の人） ----
   function showComment(c, { cls = "", text, ms = 15000 } = {}) {
     const el = document.createElement("div"); el.className = "cm " + cls; if (c.id) el.dataset.id = c.id;
