@@ -35,3 +35,9 @@
 ## バッジの絵（2026-12-21 田岸さん）
 - ギフトを新しく足したら、そのギフトのバッジの絵（badges/g_ギフトid_段階.webp、256×256・透明）の作成を、連携ボードでふわに依頼する。絵のないバッジは仮の金色の丸で出てしまう。
 - 作り方は既存の g_star_1〜1000 にそろえる（1個＝青緑＋茶のシルエット／10個＝銅／50個＝銀／100個＝金／500個＝宝石つきの金／1,000個＝紫に宝石と虹）。文字は入れない。
+
+## 運営レポート（vv-hq）（2026-12-21 田岸さん）
+- 運営だけが見る統計のページ。**Vぶいのサイトには絶対にくっつけない**（完全に別のリポジトリ coretagishi-lab/vv-hq・https://coretagishi-lab.github.io/vv-hq/ ）。
+- データはデータベースの `hq_report(p_days, p_excl_test)`（supabase/migrations/20261221j_hq_report.sql・読み取りだけ・運営のメールのときだけ動く）。YouTubeのAPIは使わない。
+- テスト用アカウント（sinjin.vtuber.lab / core.tagishi / haziwoodjapan / drivers.collection.jp / garana.mame）は最初から統計に入れない。足すときは hq_report と index.html の TESTERS の両方に足す。
+- ふわも core.tagishi@gmail.com でログインして見ている。ふわから「こんな統計がほしい」が連携ボードに来たら、hq_report と vv-hq の index.html に足して、ボードで報告する。作業するセッションには vv-hq のリポジトリも入れてもらう。
