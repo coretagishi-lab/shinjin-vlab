@@ -53,12 +53,14 @@ async function settings() {
   const s = data?.value ? JSON.parse(data.value) : {};
   return { coin: s.coin || "Vコイン", yen_per_coin: Number(s.yen_per_coin || 1), packs: (s.packs || [500, 1000, 3000]).map(Number), pack_coins: (s.pack_coins || {}) as Record<string, number>,
     creator_rate: Number(s.creator_rate ?? 0.3), expire_months: Number(s.expire_months || 6), combo_sec: Number(s.combo_sec || 10),
-    first_bonus: (s.first_bonus || {}) as Record<string, number>, bonus_days: Number(s.bonus_days || 30) };
+    first_bonus: (s.first_bonus || {}) as Record<string, number>, bulk_bonus: (s.bulk_bonus || {}) as Record<string, number>, bonus_days: Number(s.bonus_days || 30) };
 }
 // チャージパックごとの付与コイン（2026-12-21から ¥500＝214コインの割合。パックは50〜50,000コインの12段階）
 const coinsFor = (st: any, yen: number) => Number(st.pack_coins?.[String(yen)]) || Math.floor(yen / st.yen_per_coin);
 // 初回チャージボーナス（2026-12-21）：そのパックのボーナスコイン数（今は50コインのパックだけ＋50）。1アカウント1回・1枚のカード1回
 const bonusFor = (st: any, yen: number) => Math.max(0, Math.floor(Number(st.first_bonus?.[String(yen)]) || 0));
+// 2回目以降のまとめ買いボーナス（2026-12-21：500コイン以上のパック。初回ボーナスを受け取った支払いには付けない）
+const bulkFor = (st: any, yen: number) => Math.max(0, Math.floor(Number(st.bulk_bonus?.[String(yen)]) || 0));
 async function bonusUsed(uid: string) { const { data } = await sb.from("first_bonus_claims").select("user_id").eq("user_id", uid).maybeSingle(); return !!data; }
 // 支払いに使ったカードの指紋（同じカードなら別のアカウントでも同じ値。初回ボーナスを1枚のカード1回にするため）
 async function cardFp(pi: string, live: boolean) {
@@ -185,19 +187,24 @@ Deno.serve(async (req) => {
       };
       // ① チャージ：支払いが「確定」したときだけ、サーバー側でコインを入れる（コンビニ・銀行振込は入金確定の知らせが来るまで入れない）
       // 初回チャージボーナス：支払いが確定してコインを入れたあとに、同じアカウント・同じカードでまだ受け取っていなければ入れる
-      const bonus = async (uid: string, coins: number, pi: string | null) => {
-        if (!(coins > 0)) return;
-        const fp = pi ? await cardFp(pi, !!ev.livemode) : null;
-        const { data } = await sb.rpc("wallet_bonus", { p_user: uid, p_coins: coins, p_pi: pi, p_fp: fp, p_days: (await settings()).bonus_days });
-        note += " bonus:" + JSON.stringify(data);
+      //   初回ボーナスが付かなかったとき（アカウントやカードで受け取り済み）は、そのパックのまとめ買いボーナスを入れる（重複はしない）
+      const bonus = async (uid: string, coins: number, pi: string | null, bulk = 0) => {
+        const days = (await settings()).bonus_days;
+        let got = false;
+        if (coins > 0) {
+          const fp = pi ? await cardFp(pi, !!ev.livemode) : null;
+          const { data } = await sb.rpc("wallet_bonus", { p_user: uid, p_coins: coins, p_pi: pi, p_fp: fp, p_days: days });
+          got = !!data?.ok; note += " first:" + JSON.stringify(data);
+        }
+        if (!got && bulk > 0 && pi) { const { data } = await sb.rpc("wallet_bonus_bulk", { p_user: uid, p_coins: bulk, p_pi: pi, p_days: days }); note += " bulk:" + JSON.stringify(data); }
       };
       if (ev.type === "checkout.session.completed" || ev.type === "checkout.session.async_payment_succeeded") {
-        if (o.payment_status === "paid" && o.metadata?.user_id && Number(o.metadata?.coins) > 0) { if (await okMode(o.metadata.user_id)) { await credit(o.metadata.user_id, Number(o.metadata.coins), o.id, Number(o.amount_total || 0), o.payment_intent || null); await bonus(o.metadata.user_id, Number(o.metadata.bonus || 0), o.payment_intent || null); } }
+        if (o.payment_status === "paid" && o.metadata?.user_id && Number(o.metadata?.coins) > 0) { if (await okMode(o.metadata.user_id)) { await credit(o.metadata.user_id, Number(o.metadata.coins), o.id, Number(o.amount_total || 0), o.payment_intent || null); await bonus(o.metadata.user_id, Number(o.metadata.bonus || 0), o.payment_intent || null, Number(o.metadata.bulk || 0)); } }
         else note = "未確定のため付与しない：" + (o.payment_status || "");
       }
       // ② ワンタップのチャージ（保存したカード）
       if (ev.type === "payment_intent.succeeded" && o.metadata?.kind === "quick" && o.metadata?.user_id && Number(o.metadata?.coins) > 0)
-        { if (await okMode(o.metadata.user_id)) { await credit(o.metadata.user_id, Number(o.metadata.coins), o.id, Number(o.amount_received || o.amount || 0), o.id); await bonus(o.metadata.user_id, Number(o.metadata.bonus || 0), o.id); } }
+        { if (await okMode(o.metadata.user_id)) { await credit(o.metadata.user_id, Number(o.metadata.coins), o.id, Number(o.amount_received || o.amount || 0), o.id); await bonus(o.metadata.user_id, Number(o.metadata.bonus || 0), o.id, Number(o.metadata.bulk || 0)); } }
       // ③ 返金：返金された割合ぶんのコインを回収（使ってしまった分は借りとして記録し、次のチャージから差し引く）
       if (ev.type === "charge.refunded" && o.payment_intent) {
         const { data: lot } = await sb.from("wallet_lots").select("amount,yen").eq("payment_intent", o.payment_intent).eq("bonus", false).order("id").limit(1).maybeSingle();
@@ -279,7 +286,8 @@ Deno.serve(async (req) => {
       const { data } = await sb.from("gift_catalog").select("id,name,price,tier,effect,icon,sort,video_url").eq("active", true).order("sort");
       const viewer = await userOf(req).catch(() => null);
       return j({ ok: true, gifts: data || [], coin: st.coin, packs: st.packs, pack_coins: Object.fromEntries(st.packs.map((y: number) => [String(y), coinsFor(st, y)])), yen_per_coin: st.yen_per_coin, expire_months: st.expire_months,
-        first_bonus: Object.fromEntries(st.packs.filter((y: number) => bonusFor(st, y) > 0).map((y: number) => [String(y), bonusFor(st, y)])), bonus_days: st.bonus_days,
+        first_bonus: Object.fromEntries(st.packs.filter((y: number) => bonusFor(st, y) > 0).map((y: number) => [String(y), bonusFor(st, y)])),
+        bulk_bonus: Object.fromEntries(st.packs.filter((y: number) => bulkFor(st, y) > 0).map((y: number) => [String(y), bulkFor(st, y)])), bonus_days: st.bonus_days,
         stripe: !!keyFor(viewer), test_pay: (IS_TEST_DB || isTester(viewer)) && !!KEY_TEST });
     }
 
@@ -315,11 +323,11 @@ Deno.serve(async (req) => {
       const yen = Number(body.yen);
       if (!st.packs.includes(yen)) return j({ error: "bad_pack" }, 400);
       if (!KEY) return j({ error: "stripe_not_ready" }, 400);
-      const coins = coinsFor(st, yen), back = backQ(body), bo = bonusFor(st, yen) && !(await bonusUsed(user.id)) ? bonusFor(st, yen) : 0;
+      const coins = coinsFor(st, yen), back = backQ(body), bo = bonusFor(st, yen) && !(await bonusUsed(user.id)) ? bonusFor(st, yen) : 0, bk = bulkFor(st, yen);
       const f = new URLSearchParams({
         mode: "payment", "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "jpy", "line_items[0][price_data][unit_amount]": String(yen),
-        "line_items[0][price_data][product_data][name]": `${st.coin} ${coins.toLocaleString("ja-JP")}${bo ? `（初回ボーナス＋${bo}）` : ""}`, "line_items[0][price_data][product_data][description]": `有効期限：購入から${st.expire_months}か月`,
-        success_url: `${SITE}?charged=1${back}`, cancel_url: `${SITE}?charged=0${back}`, client_reference_id: user.id, "metadata[user_id]": user.id, "metadata[coins]": String(coins), "metadata[bonus]": String(bo),
+        "line_items[0][price_data][product_data][name]": `${st.coin} ${coins.toLocaleString("ja-JP")}${bo ? `（初回ボーナス＋${bo}）` : bk ? `（まとめ買いボーナス＋${bk}）` : ""}`, "line_items[0][price_data][product_data][description]": `有効期限：購入から${st.expire_months}か月`,
+        success_url: `${SITE}?charged=1${back}`, cancel_url: `${SITE}?charged=0${back}`, client_reference_id: user.id, "metadata[user_id]": user.id, "metadata[coins]": String(coins), "metadata[bonus]": String(bo), "metadata[bulk]": String(bk),
         "payment_intent_data[metadata][user_id]": user.id, locale: "ja",
         "custom_text[submit][message]": "購入後のキャンセル・払い戻しはできません。",
       });
@@ -347,10 +355,10 @@ Deno.serve(async (req) => {
       if (!KEY) return j({ error: "stripe_not_ready" }, 400);
       const cus = await customerOf(user, KEY), pm = await savedCard(cus, KEY);
       if (!pm) return j({ error: "no_card" }, 400);
-      const coins = coinsFor(st, yen), bo = bonusFor(st, yen) && !(await bonusUsed(user.id)) ? bonusFor(st, yen) : 0;
+      const coins = coinsFor(st, yen), bo = bonusFor(st, yen) && !(await bonusUsed(user.id)) ? bonusFor(st, yen) : 0, bk = bulkFor(st, yen);
       try {
         const pi = await stripe("payment_intents", { amount: String(yen), currency: "jpy", customer: cus, payment_method: pm.id, confirm: "true",
-          use_stripe_sdk: "false", return_url: `${SITE}?charged=1${backQ(body)}`, "metadata[user_id]": user.id, "metadata[coins]": String(coins), "metadata[bonus]": String(bo), "metadata[kind]": "quick",
+          use_stripe_sdk: "false", return_url: `${SITE}?charged=1${backQ(body)}`, "metadata[user_id]": user.id, "metadata[coins]": String(coins), "metadata[bonus]": String(bo), "metadata[bulk]": String(bk), "metadata[kind]": "quick",
           description: `${st.coin} ${coins}` }, { idem: `quick-${user.id}-${String(body.nonce || "").slice(0, 40) || crypto.randomUUID()}`, key: KEY });
         if (pi.status === "succeeded" || pi.status === "processing") return j({ ok: true, status: pi.status });
         if (pi.status === "requires_action" && pi.next_action?.redirect_to_url?.url) return j({ ok: true, status: "redirect", url: pi.next_action.redirect_to_url.url });   // カード会社の本人確認（3Dセキュア）
