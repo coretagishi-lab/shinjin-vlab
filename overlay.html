@@ -284,6 +284,11 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   const OC_URL = q.get("ocurl") || "http://localhost:11180";
   const SHOW_URL = q.get("show");                 // URLで指定があればそれを優先（"1"/"0"）
   const W = 1920, H = 1080;
+  // OBSで配信を始めたら、すぐVぶいに知らせる（Vぶいのホームに早く出すため。2026-12-21 田岸さん）
+  let obsLiveAt = null;
+  addEventListener("obsStreamingStarted", () => { obsLiveAt = Date.now(); try { kick(); } catch {} });
+  addEventListener("obsStreamingStopped", () => { obsLiveAt = null; });
+  try { window.obsstudio?.getStatus?.((st) => { if (st?.streaming && !obsLiveAt) obsLiveAt = Date.now(); }); } catch {}
   let started = false, after = 0, ack = null, onecomme = null, ocService = q.get("ocsvc") || null, failCount = 0;
   let S = { pos: "bl", size: "m", show: "auto", side: "r", hero: true, peek: true, oc: "", mpos: "br" }, settingsAt = undefined;
   const $ = (s) => document.querySelector(s);
@@ -359,7 +364,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   // わんコメ：名前の前のバッジは、YouTubeのメンバーバッジと同じ欄（badges）にスタンプの絵で渡す。名前は絵文字なしの名前＋🔥連続記録（2026-12-12）
   //   バッジが無い古いコメント（plain_nick が無い）は今まで通り、絵文字つきの名前のまま
   const ocName = (c) => c.plain_nick != null ? `${c.plain_nick || "リスナー"}` : String(c.nickname || "Vぶい").replace(/🔥\d+\s?/, "");   // 連続視聴は名前ではなくバッジの絵で渡す（2026-12-21）
-  const ocBadges = (c) => [...(Number(c.streak) >= 1 ? [{ label: `連続視聴${Math.min(1000, Math.floor(c.streak))}`, url: `https://vvbuibui.com/badges/streak/${Math.min(1000, Math.floor(c.streak))}.png?v=3` }] : []), ...(c.plain_nick != null ? (c.badges || []).slice(0, 3).filter((id) => /^[A-Za-z0-9_-]+$/.test(id)).map((id) => ({ label: id, url: `https://vvbuibui.com/badges/${id}.webp` })) : []), { label: "Vぶい", url: "https://vvbuibui.com/icon-192.png" }];
+  const ocBadges = (c) => [...(Number(c.streak) >= 1 ? [{ label: `連続視聴${Math.min(1000, Math.floor(c.streak))}`, url: `https://vvbuibui.com/badges/streak/${Math.min(1000, Math.floor(c.streak))}.png?v=4` }] : []), ...(c.plain_nick != null ? (c.badges || []).slice(0, 3).filter((id) => /^[A-Za-z0-9_-]+$/.test(id)).map((id) => ({ label: id, url: `https://vvbuibui.com/badges/${id}.webp` })) : [])];   // Vぶいのロゴのバッジは付けない（2026-12-21 田岸さん）
   async function ocSend(c, text, gift) {
     if (!onecomme) return false;
     try {
@@ -1211,7 +1216,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     try {
       const r = await fetch(SB + "/functions/v1/overlay", { method: "POST", headers: { apikey: PK, Authorization: "Bearer " + PK, "Content-Type": "application/json" },
         // after: 最初の1回は0（今あるコメントは出さない）。2回目からは、それより新しいものを受け取る（-1 = 最初はコメントが1つもなかった）
-        body: JSON.stringify({ action: "poll", key: KEY, after: started ? (after || -1) : 0, onecomme: onecomme === true, ack }) });
+        body: JSON.stringify({ action: "poll", key: KEY, after: started ? (after || -1) : 0, onecomme: onecomme === true, ack, streaming_since: obsLiveAt }) });
       const d = await r.json();
       if (d.error === "bad_key") { err("Vぶい：このURLは使えなくなりました。Vぶいの設定画面から新しいURLをコピーしてください"); timer = setTimeout(poll, 30000); return; }
       if (!r.ok) throw new Error(d.error);

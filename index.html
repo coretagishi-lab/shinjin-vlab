@@ -273,13 +273,11 @@ html.wopen .view{overflow:hidden}
 .w-gpl{flex:none;display:flex;gap:6px;overflow-x:auto;padding:0 10px 6px;background:#14121c;scrollbar-width:none;overscroll-behavior-x:contain}
 .w-gpl::-webkit-scrollbar{display:none}
 .w-gpl:empty{display:none}
-.gpl{flex:none;display:flex;align-items:center;gap:5px;height:34px;width:172px;box-sizing:border-box;padding:0 10px 0 3px;border:0;border-radius:999px;background:var(--pc);color:var(--pt);font:inherit;font-size:13px;font-weight:800;cursor:pointer;animation:gplin .25s ease both;transition:opacity .3s,transform .3s}
-.gpl .av,.gpl .av0{flex:none;width:28px;height:28px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:rgba(0,0,0,.25);color:#fff;font-size:13px}
+.gpl{flex:none;display:flex;align-items:center;gap:5px;height:30px;width:auto;max-width:132px;box-sizing:border-box;padding:0 10px 0 3px;border:0;border-radius:999px;background:var(--pc);color:var(--pt);font:inherit;font-size:13px;font-weight:800;cursor:pointer;animation:gplin .25s ease both;transition:opacity .3s,transform .3s}
+.gpl .av,.gpl .av0{flex:none;width:24px;height:24px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:rgba(0,0,0,.25);color:#fff;font-size:13px}
 .gpl .gim{flex:none;width:22px;height:22px;object-fit:contain}
 .gpl b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 .gpl .gx{flex:none;font-size:14px}
-.gpl.mine{box-shadow:inset 0 0 0 2px #fff}
-.gpl.mine::after{content:"連打";flex:none;font-size:10px;font-weight:800;padding:1px 5px;border-radius:6px;background:rgba(0,0,0,.28);color:#fff}
 .gpl.p8{background:linear-gradient(90deg,#ff3b3b,#ff9f1a,#ffe14d,#4cd964,#2ec8ff,#5b6cff,#d14cff,#ff3b3b);background-size:300% 100%;animation:gplin .25s ease both,gplrb 3s linear infinite;text-shadow:0 1px 2px rgba(0,0,0,.45)}
 .gpl.hit{animation:gplhit .25s ease}
 .gpl.out{opacity:0;transform:scale(.8)}
@@ -450,6 +448,8 @@ html.wopen .view{overflow:hidden}
 #v-home,#v-discover{position:relative}
 #discList{height:100%}
 .pl{position:absolute;z-index:3;background:#000;overflow:hidden;pointer-events:none;transition:opacity .12s ease}
+.pl.vvf:not(.fs)::after,.pl.sosf:not(.fs)::after{content:"";position:absolute;inset:0;z-index:9;border:3px solid #ff5fa8;border-radius:12px;pointer-events:none}
+.pl.sosf:not(.fs)::after{border:4px solid #ff2d4a}
 .pl-feed{border-radius:12px}
 .pl-watch{z-index:2}
 .pl.hush{opacity:0}
@@ -1620,6 +1620,8 @@ class Player {
     }, 4000);
     if (this.fr && this.kind !== "watch" && !isIOS && this.muted === soundOn) setTimeout(() => this.sound(soundOn), 300);
     this.vid = vid; this.target = target; this.el.dataset.live = live ? "1" : ""; this.el.hidden = false; this.place(); this.paint();
+    // ホームのカードで再生中も、VVの配信のピンクの枠（SOS中は赤い枠）が見えるように、プレーヤーの上に枠を重ねる（2026-12-21）
+    const card = target?.closest?.(".vid"); this.el.classList.toggle("vvf", !!card?.classList.contains("vv")); this.el.classList.toggle("sosf", !!card?.classList.contains("sos-on"));
   }
   place() {
     const t = this.target, p = this.el.parentNode; if (!t || !p || this.fs) return;
@@ -1833,8 +1835,10 @@ if (window.visualViewport) {
     const typing = document.activeElement?.matches?.("#watch input, #watch textarea");
     // 2026-12-16 田岸さん：背景（配信・コメント欄）は動かさず、コメントの欄だけをキーボードのすぐ上に出す（すき間なし）
     const bot = w.querySelector(".w-bot");
-    if (typing && innerHeight - vv.height > 80) {
-      w.style.top = vv.offsetTop + "px"; w.style.bottom = "auto"; w.style.height = innerHeight + "px"; w.classList.add("kb");
+    // iPhoneは、キーボードが出ると innerHeight も縮むので、画面全体の高さ（レイアウトの高さ）でくらべる（2026-12-21）
+    const full = Math.max(document.documentElement.clientHeight || 0, innerHeight);
+    if (typing && full - vv.height > 80) {
+      w.style.top = vv.offsetTop + "px"; w.style.bottom = "auto"; w.style.height = full + "px"; w.classList.add("kb");
       if (bot) { bot.style.top = Math.max(0, vv.height - bot.offsetHeight) + "px"; }
       if (w.scrollTop) w.scrollTop = 0;   // 視聴画面そのものがずれて上に行かないように
     } else { w.style.top = ""; w.style.bottom = ""; w.style.height = ""; w.classList.remove("kb"); if (bot) bot.style.top = ""; }
@@ -1895,10 +1899,10 @@ function gplAdd(o) {
     el.style.setProperty("--pc", bg); el.style.setProperty("--pt", fg); el.dataset.gid = o.gid; el.dataset.cid = host.dataset.cid || "";
     const av = /^https?:\/\//.test(o.avatar || "") ? `<img class="av" src="${esc(o.avatar)}" alt="" referrerpolicy="no-referrer">` : `<span class="av0">${esc([...(o.nick || "V")][0])}</span>`;
     el.innerHTML = `${av}<b>${esc(o.nick || "リスナー")}</b><span class="gx"></span>`;   // 送った人のアイコン・名前・×N（ギフトの絵は出さない。2026-12-20 田岸さん）
-    el.setAttribute("aria-label", `${o.nick || "リスナー"}さんから${g.name}${o.mine ? "（押すともう1個贈る）" : ""}`);
+    el.setAttribute("aria-label", `${o.nick || "リスナー"}さんから${g.name}`);
     it = { el, n: 0 }; GPL.set(key, it);
   }
-  if (o.mine) it.el.classList.add("mine");
+  if (!it.el.querySelector("img.av") && /^https?:\/\//.test(o.avatar || "")) it.el.querySelector(".av0")?.replaceWith(Object.assign(document.createElement("img"), { className: "av", src: o.avatar, alt: "", referrerPolicy: "no-referrer" }));
   it.n = Math.max(it.n, Number(o.n) || 1);
   it.el.querySelector(".gx").textContent = it.n > 1 ? "×" + it.n.toLocaleString("ja-JP") : "";
   if (!it.el.isConnected) host.append(it.el);                      // 新しい札は右の端に（連打で数が増えるときは、その場で）
@@ -1909,7 +1913,8 @@ function gplAdd(o) {
 function gplDrop(key) { const it = GPL.get(key); if (!it) return; GPL.delete(key); clearTimeout(it.t); it.el.classList.add("out"); setTimeout(() => it.el.remove(), 300); }
 function gplMine(g, n) {
   const host = $("#wLower .w-gpl"); if (!host || host.dataset.cid !== gCh) return;
-  gplAdd({ nick: myNick(), avatar: PROFILE?.avatar_url || "", gid: g.id, n, mine: true });
+  const md = SESSION?.user?.user_metadata || {};
+  gplAdd({ nick: myNick(), avatar: myAvatar() || md.avatar_url || md.picture || "", gid: g.id, n, mine: true });   // 設定のアイコン（なければGoogleのアイコン）
 }
 function gplFeed(c) {
   if (c.kind !== "gift") return;
@@ -1922,8 +1927,7 @@ function gplFeed(c) {
 document.addEventListener("click", async (e) => {
   const p = e.target.closest(".gpl"); if (!p) return;
   const cid = p.dataset.cid, gid = p.dataset.gid; if (!cid) return;
-  if (p.classList.contains("mine")) { if (gCh !== cid || !GCAT) await gLoad(cid); gTap(gid, p); return; }   // 自分の札：もう1個（連打）
-  openGift(cid);                                                   // ほかの人の札：ギフトの画面を開く
+  openGift(cid);                                                   // 札を押すと、ギフトの画面を開く（連打はなし。2026-12-21 田岸さん）
 });
 const VV_SEEN = new Set();
 function vvReset() { VV_SEEN.clear(); const b = $("#wLower .w-vv"); if (b) b.innerHTML = ""; }
@@ -2989,7 +2993,8 @@ function obsBlock(m) {
         <li>その配信の<b>「編集」</b>を開いて、下へスクロール</li>
         <li><b>「埋め込みを許可する」</b>にチェックを入れて、保存</li>
       </ol>
-      <p class="note2">💡 YouTubeは、新しく配信を作るたびにこのチェックが外れてしまうことがあります。前の配信の<b>「設定を再利用」</b>を使って作ると、チェックが引き継がれやすくなります。</p></div>`;
+      <p class="note2">💡 YouTubeは、新しく配信を作るたびにこのチェックが外れてしまうことがあります（「設定を再利用」でも外れることがあります）。配信を作るたびに確かめてください。</p>
+      <p class="obswarn">※ 配信を始めても<b>Vぶいのホームに出ない</b>ときは、YouTube Studioでその配信の<b>「編集」</b>を開き、<b>「埋め込みを許可する」</b>にチェックを入れて保存してください（1分ほどで出ます）。</p></div>`;
   const partTest = `<div class="opart"><h5><i>${n0 + 3}</i>ちゃんとつながったか確認</h5>
       <p class="note2">下のボタンを押して、<b>OBSの画面の右上のはじ</b>に「✅ Vぶい接続完了」と出たら完了です。</p>
       <button class="gbtn" data-set="obstest" data-ch="${esc(m.id)}">接続確認</button></div>`;
@@ -4823,7 +4828,7 @@ load().then(() => {
       if (liveChanged) { await loadOverlayStatus(); if (tab === "home" && !curId && !watchVid) renderHome(); }
     } catch {} finally { deltaBusy = false; }
   }
-  setInterval(streamsDelta, 60000);
+  setInterval(streamsDelta, 30000);   // 配信が始まったら早めにホームに出す（2026-12-21）
   document.addEventListener("visibilitychange", () => { if (!document.hidden) streamsDelta(); });
 });
 })();

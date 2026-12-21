@@ -127,7 +127,10 @@ Deno.serve(async (req) => {
       if (typeof body.onecomme === "boolean") patch.onecomme = body.onecomme;
       if (Number.isInteger(body.ack)) patch.last_test_ack = body.ack;
       const { data: prevSt } = await sb.from("overlay_status").select("live_checked_at").eq("channel_id", k.channel_id).maybeSingle();
-      const needCheck = !prevSt?.live_checked_at || Date.parse(prevSt.live_checked_at) < Date.now() - LIVE_CHECK_SEC * 1000;
+      // OBSで配信を始めてから5分間は、10秒ごとに確かめる（Vぶいのホームに早く出すため。2026-12-21）
+      const ss = Number(body.streaming_since) || 0, fresh = ss > 0 && Date.now() - ss < 5 * 60e3 && !(await liveStream(k.channel_id));
+      const gap = fresh ? 10 : LIVE_CHECK_SEC;
+      const needCheck = !prevSt?.live_checked_at || Date.parse(prevSt.live_checked_at) < Date.now() - gap * 1000;
       if (needCheck) patch.live_checked_at = new Date().toISOString();
       await sb.from("overlay_status").upsert(patch);
       if (needCheck) { try { if (!(await liveStream(k.channel_id))) await liveCheck(k.channel_id); } catch (e) { console.log("liveCheck", String(e)); } }
