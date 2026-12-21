@@ -1,6 +1,6 @@
 -- 運営レポート（report.html）のデータ（2026-12-21 田岸さん依頼）
 -- アクセス・登録の推移、VVの利用、口座登録、ギフト、継続して見ているか…をまとめて1回で返す。
--- 運営（ADMINS）だけが呼べる。テスト用アカウント（田岸さんたちの4つ）は、最初は数えない（画面で切り替えられる）。
+-- 運営（ADMINS）だけが呼べる。テスト用アカウント（田岸さんたちの5つ・2026-12-21 garana.mame を追加）は、最初は数えない（画面で切り替えられる）。
 -- 日付はすべて日本時間で数える。読み取りだけで、何も書き換えない。
 
 create or replace function public.hq_report(p_days int default 30, p_excl_test boolean default true)
@@ -21,7 +21,7 @@ begin
   ),
   tu as (   -- テスト用アカウント
     select id from auth.users
-     where p_excl_test and lower(email) in ('sinjin.vtuber.lab@gmail.com', 'core.tagishi@gmail.com', 'haziwoodjapan@gmail.com', 'drivers.collection.jp@gmail.com')
+     where p_excl_test and lower(email) in ('sinjin.vtuber.lab@gmail.com', 'core.tagishi@gmail.com', 'haziwoodjapan@gmail.com', 'drivers.collection.jp@gmail.com', 'garana.mame@gmail.com')
   ),
   tc as (select id from channels where owner_user_id in (select id from tu)),
   days as (select generate_series((select d0 from prm), (select d1 from prm), interval '1 day')::date as d),
