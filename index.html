@@ -1948,7 +1948,7 @@ function vvEmpty() { const b = $("#wLower .w-vv"); if (b && !b.querySelector(".v
 function vvAdd(c) {
   const b = $("#wLower .w-vv"); if (!b || (c.id && VV_SEEN.has(c.id))) return; if (c.id) VV_SEEN.add(c.id);
   b.querySelector(".vv0")?.remove();
-  const near = b.scrollHeight - b.scrollTop - b.clientHeight < 60;
+  const near = Date.now() < VV_STICK || b.scrollHeight - b.scrollTop - b.clientHeight < 60;   // 自分が送った直後は必ずいちばん下へ
   const gm = /^gift:([^:]+):(\d+)/.exec(String(c.body || "")), g = gm && giftById(gm[1]);
   const gk = c.kind === "gift" && gm ? `${c.plain_nick || c.nickname}|${gm[1]}` : "";
   const nX = gm && Number(gm[2]) > 1 ? `×${Number(gm[2]).toLocaleString("ja-JP")}` : "";
@@ -3273,6 +3273,10 @@ async function heroArrive(cid, rid, late = false) {
 function vbuiCommentBar(cid) {
   return `<form class="vbc" data-vbc="${esc(cid)}"><span class="vbt">Vぶい</span><input type="text" maxlength="100" placeholder="Vぶいでコメント（配信画面に映ります）" autocomplete="off" enterkeyhint="send"><button type="submit">送信</button></form>`;
 }
+// コメントを送ったあとは、Vぶいのコメント欄をいちばん下（最新）に戻す（キーボードが閉じて欄の高さが変わったあとも。2026-12-21 田岸さん）
+let VV_STICK = 0;
+function vvBottom() { const b = $("#wLower .w-vv"); if (b) b.scrollTop = b.scrollHeight; }
+function vvStick() { VV_STICK = Date.now() + 5000; [0, 400, 900, 1600].forEach((ms) => setTimeout(vvBottom, ms)); }
 // キーボードを確実に閉じる（iPhoneは blur だけだと閉じないことがあるので、いったん読み取り専用にしてから外す）
 function kbClose(inp) {
   try { inp.setAttribute("readonly", ""); inp.blur(); document.activeElement?.blur?.(); setTimeout(() => { inp.blur(); inp.removeAttribute("readonly"); }, 350); } catch {}
@@ -3282,7 +3286,7 @@ document.addEventListener("submit", async (e) => {
   if (!needLogin("Vぶいでコメント")) return;
   const inp = f.querySelector("input"), v = inp.value.trim(); if (!v) return;
   // 送信を押したらすぐ欄を空にして、次のコメントを打てるようにする（失敗したときだけ文字を戻す。2026-12-16 田岸さん）
-  inp.value = ""; kbClose(inp);   // 送信したらキーボードを閉じる（2026-12-21 田岸さん）
+  inp.value = ""; kbClose(inp); vvStick();   // 送信したらキーボードを閉じて、コメント欄をいちばん下へ（2026-12-21 田岸さん）
   const back = () => { if (!inp.value) inp.value = v; };
   try {
     const r = await overlayApi({ action: "comment", channel_id: f.dataset.vbc, body: v, device: DEVICE });
