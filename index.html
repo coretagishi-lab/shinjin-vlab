@@ -2207,7 +2207,7 @@ const isAdmin = () => !!(SESSION && ADMINS.includes(SESSION.user?.email)) && !(T
 // テスト役でログインしている間だけ、画面の端に小さく「テスト決済」と出す（本物の支払いと間違えないように）
 function testBadge() {
   let b = document.getElementById("testPay");
-  if (!isTester()) { b?.remove(); return; }
+  if (!IS_TEST || !isTester()) { b?.remove(); return; }   // 本番は本物の決済になったので、テストサイトだけで出す（2026-12-21）
   if (b) return;
   b = document.createElement("div"); b.id = "testPay"; b.textContent = "🧪テスト決済";
   b.style.cssText = "position:fixed;right:6px;top:calc(env(safe-area-inset-top,0px) + 4px);z-index:9999;font-size:10px;line-height:1;padding:3px 6px;border-radius:6px;background:rgba(120,90,0,.85);color:#fff;pointer-events:none;opacity:.85";
