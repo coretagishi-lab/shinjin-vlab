@@ -24,8 +24,9 @@ const isTester = (user: any) => !!user && TESTERS.includes(String(user.email || 
 //   ただしテスト役が本番で送れるギフトは、Vブイ【公式】チャンネルあてだけ（本物のライバーに取り分が出ないように・下の send で止める）
 const IS_TEST_DB = (Deno.env.get("SUPABASE_URL") || "").includes("mlsgbbgbrwseqswtypzr");
 const OFFICIAL_CH = "UCb1mQUGY3CHz_fGHYwBpXsQ";
-const keyFor = (user: any) => (IS_TEST_DB ? KEY_TEST : isTester(user) && KEY_TEST ? KEY_TEST : KEY_LIVE);
-const testerLock = (user: any, ch: string) => !IS_TEST_DB && isTester(user) && ch !== OFFICIAL_CH;
+// 2026-12-21 本番の決済を開始（田岸さん決定）：本番は全員（テスト役の4アカウントも）本物の決済。テスト決済はテスト用データベース（テストサイト）だけ
+const keyFor = (_user: any) => (IS_TEST_DB ? KEY_TEST : KEY_LIVE);
+const testerLock = (_user: any, _ch: string) => false;
 // Webhookの署名シークレット：Vぶい自身のイベント用と、連結アカウント（Connect）のイベント用（テスト用・本番用とも同じURLで受ける）
 const STRIPE_WHS = [Deno.env.get("STRIPE_WEBHOOK_SECRET"), Deno.env.get("STRIPE_CONNECT_WEBHOOK_SECRET"), Deno.env.get("STRIPE_LIVE_WEBHOOK_SECRET"), Deno.env.get("STRIPE_LIVE_CONNECT_WEBHOOK_SECRET")].filter((x): x is string => !!x);
 const SITE = "https://vvbuibui.com/";
@@ -182,8 +183,7 @@ Deno.serve(async (req) => {
       // テストの知らせ（livemode=false）は、テスト役のアカウントの分だけコインを入れる（本番の利用者にテストのお金で入らないように）
       const okMode = async (uid: string) => {
         if (ev.livemode || IS_TEST_DB) return true;   // 本物の支払い／テスト用データベース
-        const { data } = await sb.auth.admin.getUserById(uid); if (isTester(data?.user)) return true;   // 本番でもテスト役の4アカウントだけはテストの支払いでコインを入れる
-        note = "テストの支払いだが、テスト役のアカウントではないので付与しない"; return false;
+        note = "本番でテストの支払いの知らせが来たが、本番は本物の決済だけなので付与しない（" + uid + "）"; return false;
       };
       // ① チャージ：支払いが「確定」したときだけ、サーバー側でコインを入れる（コンビニ・銀行振込は入金確定の知らせが来るまで入れない）
       // 初回チャージボーナス：支払いが確定してコインを入れたあとに、同じアカウント・同じカードでまだ受け取っていなければ入れる
@@ -288,7 +288,7 @@ Deno.serve(async (req) => {
       return j({ ok: true, gifts: data || [], coin: st.coin, packs: st.packs, pack_coins: Object.fromEntries(st.packs.map((y: number) => [String(y), coinsFor(st, y)])), yen_per_coin: st.yen_per_coin, expire_months: st.expire_months,
         first_bonus: Object.fromEntries(st.packs.filter((y: number) => bonusFor(st, y) > 0).map((y: number) => [String(y), bonusFor(st, y)])),
         bulk_bonus: Object.fromEntries(st.packs.filter((y: number) => bulkFor(st, y) > 0).map((y: number) => [String(y), bulkFor(st, y)])), bonus_days: st.bonus_days,
-        stripe: !!keyFor(viewer), test_pay: (IS_TEST_DB || isTester(viewer)) && !!KEY_TEST });
+        stripe: !!keyFor(viewer), test_pay: IS_TEST_DB && !!KEY_TEST });
     }
 
     // だれでも：ギフトランキング（この配信／30日）
