@@ -299,6 +299,7 @@ html.wopen .view{overflow:hidden}
 .w-bot{flex:none;display:flex;gap:10px;align-items:center;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));background:#14121c;border-top:1px solid #2A2738}
 .w-bot .vbc{flex:1;min-width:0;margin:0}
 .watch.kb{overflow:hidden}
+.obstr .sl{margin-top:12px;font-weight:800}
 .watch.kb .w-bot{position:absolute;left:0;right:0;z-index:5;padding:4px 10px}.watch.kb .w-bot .gfb{width:36px;height:36px;font-size:18px}
 .w-wait{flex:1;min-width:0;display:flex;gap:8px;align-items:center;background:rgba(0,0,0,.45);border:1.5px dashed #3a3450;border-radius:14px;padding:8px 12px;color:#8d86a0;font-size:12px;line-height:1.5;pointer-events:none;user-select:none}
 .w-wait b{display:block;color:#b9b2c9;font-size:13px}
@@ -2448,7 +2449,7 @@ function ownerBox() {
     return `<div class="own" data-mine="${esc(m.id)}">${msg}
       <div class="mc"><span class="av">${img(m.custom_icon_url || m.thumbnail_url, c)}</span><div style="flex:1;min-width:0"><b>${esc(m.custom_title || m.title)}</b><span class="ok">✅ 本人登録済み</span></div></div>
       <div class="osum">${m.collab_open ? `<span>🤝 コラボ募集中</span>` : ""}${gs.length ? `<span class="gnr">${gs.map((g, i) => `<em><i>${i + 1}</i>${esc(g)}</em>`).join("")}</span>` : `<span style="opacity:.7">得意ジャンル未設定</span>`}</div>
-      <span class="osum">${vbuiOK(m.id) ? "📺 OBSとつながっています" : "📺 OBS連携はまだです（右上の⚙から設定できます）"}</span>
+      <span class="osum">${vbuiOK(m.id) ? "📺 OBSとつながっています" : OVL.get(m.id)?.last_seen || store.get(obsFlag(m.id), false) ? "📺 OBS連携は設定ずみです（OBSを起動するとつながります）" : "📺 OBS連携はまだです（右上の⚙から設定できます）"}</span>
       ${liveAll(m.id).some((s) => s.embeddable === false) ? `<p class="obswarn" style="margin:6px 0 0">⚠️ <b>いまの配信は、Vぶいのホームに出ていません。</b>YouTubeの設定で「埋め込みを許可」がオフになっています。YouTubeのライブ管理画面の「管理」→ この配信 →「編集」→ 下の「ライセンス」の<b>「埋め込みを許可」にチェック</b>→「保存」で、1分ほどでVぶいに出ます（次からの配信のために、⚙のOBS連携の手順も見てください）。</p>` : ""}
       <a href="guide-vtuber.html" style="color:var(--accent);font-size:12.5px;font-weight:700">📖 使い方ガイド（コラボ・救援のやり方）</a>
       ${sosBlock(m)}</div>`;
@@ -3010,12 +3011,41 @@ function obsBlock(m) {
   const layoutBtn = `<div class="opart"><h5>🔌 接続確認</h5>
       <p class="note2">ボタンを押して、<b>OBSの画面の右上のはじ</b>に「✅ Vぶい接続完了」と出たら、つながっています。</p>
       <button class="gbtn" data-set="obstest" data-ch="${esc(m.id)}">接続確認</button></div>`;
+  // 困ったとき（2026-12-21 田岸さん）
+  const trouble = `<details class="obsman obstr"><summary>🆘 うまくいかないときは</summary>
+      <p class="sl">▶ 配信を始めたのに、Vぶいのホームに出ない</p>
+      <ol class="obsteps">
+        <li>まず1〜2分待ってください（YouTubeが「配信中」になるまで少しかかります）</li>
+        <li>YouTube Studioでその配信の<b>「編集」</b>を開き、下へスクロールして<b>「埋め込みを許可する」</b>にチェック →「保存」（これが一番多い原因です。新しく配信を作るたびに外れることがあります）</li>
+        <li>配信が<b>「公開」</b>になっているか（限定公開・非公開の配信はVぶいに出ません）</li>
+        <li>OBSが開いていて、上の<b>「接続確認」</b>で「✅ Vぶい接続完了」が出るか</li>
+      </ol>
+      <p class="sl">▶ 「接続確認」を押しても、OBSに「Vぶい接続完了」が出ない</p>
+      <ol class="obsteps">
+        <li>OBSが開いているか</li>
+        <li>OBSの「ソース」に<b>「Vぶい（コメント・演出）」</b>があり、横の👁（目のマーク）が開いているか</li>
+        <li>それでも出ないときは、<b>OBSをいったん終了して起動し直して</b>から、もう一度「接続確認」</li>
+      </ol>
+      <p class="sl">▶ Vぶいのコメントやギフトが配信画面に出ない</p>
+      <ol class="obsteps">
+        ${oc === "yes" ? `<li><b>わんコメ</b>が起動しているか（Vぶいのコメントは、わんコメのコメント欄に出ます）</li><li>わんコメのコメント欄が、OBSに入っているか</li>` : ""}
+        <li>上の<b>「接続確認」</b>で「✅ Vぶい接続完了」が出るか</li>
+        <li>大きいギフトの演出は、前の演出が終わってから順番に出ます。少し待ってみてください</li>
+      </ol>
+      <p class="sl">▶ リスナーさんから「ギフトが送れない」「コメントできない」と言われた</p>
+      <ol class="obsteps">
+        <li>ギフトとVぶいのコメントは、<b>OBSがVぶいとつながっている間</b>だけ使えます。OBSを起動しているか見てください</li>
+        <li>配信がVぶいのホームに出ているか（出ていなければ、いちばん上の「ホームに出ない」を見てください）</li>
+      </ol>
+      <p class="note2">それでも直らないときは、<a href="https://x.com/vv__buibui" target="_blank" rel="noopener">Vぶい公式X（@vv__buibui）</a>にご連絡ください。</p>
+    </details>`;
   let body;
   if (!oc || OC_ASK.has(m.id)) body = ocQuestion(m.id, oc);
   else if (done && !ocMissing) body = `${ocLine}
     <div class="obsdone">${JUST_DONE.has(m.id) ? "🎉 <b>設定が完了しました！ おつかれさまでした。</b><br>" : "✅ <b>設定はぜんぶ終わっています。</b><br>"}この画面は<b>閉じて大丈夫</b>です。次からは<b>いつも通りOBSを起動するだけ</b>で、自動でVぶいとつながります。</div>
     <p class="obsres" data-obsres="${esc(m.id)}"></p>
     ${layoutBtn}
+    ${trouble}
     ${obsLook(m.id)}
     <details class="obsman"><summary>📖 最初の設定のやり方をもう一度見る</summary>${steps}</details>
     <details class="obsman"><summary>はじめから設定し直す（パソコンを変えた時など）</summary>
@@ -3027,7 +3057,7 @@ function obsBlock(m) {
     <div class="opart"><h5><i>1</i>わんコメの準備</h5><ol class="obsteps"><li>わんコメを起動しておく</li><li>${ocApiStep()}</li></ol></div>
     <div class="opart"><h5><i>2</i>確認</h5><p class="note2">わんコメを起動したまま、下のボタンを押してください。</p><button class="gbtn" data-set="obstest" data-ch="${esc(m.id)}">接続確認</button></div>
     <p class="obsres" data-obsres="${esc(m.id)}"></p>`;
-  else body = `${ocLine}<p class="note2">やることは<b>全部で${n0 + 3}つ</b>です。上から順番にやれば大丈夫！</p>${steps}<p class="obsres" data-obsres="${esc(m.id)}"></p>`;
+  else body = `${ocLine}<p class="note2">やることは<b>全部で${n0 + 3}つ</b>です。上から順番にやれば大丈夫！</p>${steps}<p class="obsres" data-obsres="${esc(m.id)}"></p>${trouble}`;
   // 左上の「‹ 戻る」：設定の途中で、ひとつ前の画面にもどる（2026-12-16 田岸さん）
   let back = null;
   if (!oc || OC_ASK.has(m.id)) { const sp = OC_STEP.get(m.id) || "q1"; back = sp === "install" ? "q2" : sp === "q2" ? "q1" : (sp === "mix" || sp === "q1") && oc ? "close" : null; }
