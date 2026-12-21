@@ -356,7 +356,7 @@ html.wopen .view{overflow:hidden}
 .gp-back{border:0;background:none;color:#7a7190;font:inherit;font-size:13px;padding:4px 0 10px;cursor:pointer}
 .gp-packs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .gp-packs button{border:1.5px solid #e0d4ea;background:#fff;border-radius:14px;padding:12px 4px;font:inherit;color:#2a2238;display:flex;flex-direction:column;align-items:center;cursor:pointer}
-.gp-packs button.fb{border-color:#ff5fa8;background:#fff3f9}.gp-packs b i{font-style:normal;font-size:.72em;color:#ff3d8b;margin-left:2px}.gp-fb{font-size:12px;color:#ff3d8b;font-weight:800}
+.gp-packs button.fb{border-color:#ff5fa8;background:#fff3f9}.gp-packs b i{display:block;font-style:normal;font-size:.62em;line-height:1.2;color:#ff3d8b}.gp-fb{font-size:12px;color:#ff3d8b;font-weight:800}.gp-packs em.bk{background:#8b6cff}
 .gp-packs button{position:relative}.gp-packs button[aria-pressed="true"]{border-color:#ff5fa8;background:#fff3f9}.gp-packs em{position:absolute;top:-8px;right:-4px;font-style:normal;font-size:10px;font-weight:800;color:#fff;background:#ff5fa8;border-radius:999px;padding:2px 6px}.gp-packs b{font-size:18px}.gp-packs small{font-size:10px;color:#7a7190}.gp-packs span{margin-top:4px;font-weight:700;color:#ff5fa8}
 .gp-pay{border:2px dashed #d9c3ea;border-radius:14px;padding:12px;margin-top:10px;display:flex;flex-direction:column;gap:6px}
 .gp-pay span{font-size:12px;color:#7a7190}.gp-pay .row{display:flex;gap:8px}.gp-pay .row button{flex:1}
@@ -3210,7 +3210,7 @@ let GCAT = null, GWAL = null, gCh = null, gSid = null, gWait = false, gView = "l
 const gAdminDemo = () => !!(SESSION && SESSION.user?.email === "core.tagishi@gmail.com") && !(TEST_RUN && isTester());   // 通しテスト中は出さない
 // お試しモード（運営だけ）。本物の決済を試すときは切れる（この端末だけ・あとで戻せる）
 const gDemo = () => gAdminDemo() && !store.get("gDemoOff", false);
-const G_DEMO_CAT = { ok: true, demo: true, coin: "Vコイン", packs: [117, 234, 467, 1168, 1636, 2336, 3505, 7009, 11682, 23364, 70093, 116822], pack_coins: { 117: 50, 234: 100, 467: 200, 1168: 500, 1636: 700, 2336: 1000, 3505: 1500, 7009: 3000, 11682: 5000, 23364: 10000, 70093: 30000, 116822: 50000 }, yen_per_coin: 500 / 214, first_bonus: { 117: 50 }, expire_months: 6, stripe: true, gifts: [
+const G_DEMO_CAT = { ok: true, demo: true, coin: "Vコイン", packs: [117, 234, 467, 1168, 1636, 2336, 3505, 7009, 11682, 23364, 70093, 116822], pack_coins: { 117: 50, 234: 100, 467: 200, 1168: 500, 1636: 700, 2336: 1000, 3505: 1500, 7009: 3000, 11682: 5000, 23364: 10000, 70093: 30000, 116822: 50000 }, yen_per_coin: 500 / 214, first_bonus: { 117: 50, 234: 67, 467: 103, 1168: 187, 1636: 233, 2336: 307, 3505: 419, 7009: 719, 11682: 1049, 23364: 1787, 70093: 4471, 116822: 6487 }, bulk_bonus: { 1168: 23, 1636: 37, 2336: 57, 3505: 89, 7009: 187, 11682: 317, 23364: 647, 70093: 1997, 116822: 3400 }, expire_months: 6, stripe: true, gifts: [
   { id: "clap", name: "拍手", price: 30, tier: "small", icon: "👏" }, { id: "heart", name: "ハート", price: 30, tier: "small", icon: "💗" },
   { id: "ribbon", name: "リボン", price: 220, tier: "mid", icon: "🎀" }, { id: "bouquet", name: "花束", price: 220, tier: "mid", icon: "💐" },
   { id: "chinchiro", name: "チンチロ", price: 200, tier: "mid", effect: "chinchiro", icon: "🎲" }, { id: "roulette", name: "ルーレット", price: 200, tier: "mid", effect: "roulette", icon: "🎡" },
@@ -3234,6 +3234,8 @@ const rewardPct = (rate) => Math.round(Number(rate || 0) * 100) / 100;
 // 初回チャージボーナス：まだ受け取っていない人だけ、そのパックに「初回ボーナス！」と＋のコイン数を出す（今は50コインのパックだけ＋50）
 const gCoins = (cat, y) => Number(cat?.pack_coins?.[y]) || Math.floor(y / (cat?.yen_per_coin || 1));
 const gFirst = (cat, y) => (cat?.demo || GWAL?.first_bonus_ok ? Number(cat?.first_bonus?.[y]) || 0 : 0);
+// 2回目以降のまとめ買いボーナス（初回ボーナスが出ているパックには出さない）
+const gBulk = (cat, y) => (gFirst(cat, y) ? 0 : Number(cat?.bulk_bonus?.[y]) || 0);
 const gBonus = (cat, y) => { const base = Math.round(y / (cat?.yen_per_coin || 1)), c = gCoins(cat, y); return c > base && base > 0 ? Math.round(((c - base) / base) * 100) : 0; };
 // 視聴画面の動画の上に、OBSと同じ演出画面を重ねて出す（お試し）。全画面でも出るようにプレーヤーの中に置く
 let gDemoF = null, gLab = false, gCard = undefined;   // gCard：保存したカード（次回からワンタップ）   // gLab：お試し中は、押したギフトの演出を動画の上に重ねて出す（配信画面と同じ見え方）
@@ -3270,12 +3272,12 @@ function giftHTML() {
   if (gView === "charge") {
     const pay = !gPay ? "" : demo ? `<div class="gp-pay"><b>${coinFmt(gPay)}円で ${coinFmt(gCoins(cat, gPay))} ${esc(cat.coin)}</b><span>お試し：本物のお金は動きません</span>
       <div class="row"><button class="sbtn gray" data-gpcancel>やめる</button><button class="sbtn" data-gpok>支払う</button></div></div>`
-      : `<div class="gp-pay"><b>${coinFmt(gPay)}円で ${coinFmt(gCoins(cat, gPay))} ${esc(cat.coin)}${gFirst(cat, gPay) ? `<br><span class="gp-fb">🎉 初回ボーナス ＋${coinFmt(gFirst(cat, gPay))}（${cat.bonus_days || 30}日間使えます・先に使われます）</span>` : ""}</b>
+      : `<div class="gp-pay"><b>${coinFmt(gPay)}円で ${coinFmt(gCoins(cat, gPay))} ${esc(cat.coin)}${gFirst(cat, gPay) ? `<br><span class="gp-fb">🎉 初回ボーナス ＋${coinFmt(gFirst(cat, gPay))}（${cat.bonus_days || 30}日間使えます・先に使われます）</span>` : gBulk(cat, gPay) ? `<br><span class="gp-fb">🎁 まとめ買いボーナス ＋${coinFmt(gBulk(cat, gPay))}（${cat.bonus_days || 30}日間使えます・先に使われます）</span>` : ""}</b>
       <div class="row">${gCard ? `<button class="sbtn" data-gquick>💳 ${esc(gCard.brand || "カード")} •••• ${esc(gCard.last4 || "")} で支払う</button>` : ""}<button class="sbtn ${gCard ? "gray" : ""}" data-gcheckout>${gCard ? "別の方法で支払う" : "支払いへ進む"}</button></div>
       <small class="gp-fine">購入後の払い戻しはできません・<a href="tokushoho.html" target="_blank" rel="noopener">特定商取引法にもとづく表記</a></small>
       <button class="gp-back" data-gpcancel>やめる</button></div>`;
     return `${head}<div class="gp-body"><button class="gp-back" data-gback>← ギフトにもどる</button>
-      <div class="gp-packs">${cat.packs.map((y) => { const bo = gBonus(cat, y), fb = gFirst(cat, y); return `<button data-gpack="${y}"${gPay === y ? ' aria-pressed="true"' : ""}${fb ? ' class="fb"' : ""}>${fb ? `<em>初回ボーナス！</em>` : bo ? `<em>＋${bo}%</em>` : ""}<b>${coinFmt(gCoins(cat, y))}${fb ? `<i>＋${coinFmt(fb)}</i>` : ""}</b><small>${esc(cat.coin)}</small><span>${coinFmt(y)}円</span></button>`; }).join("")}</div>${GWAL?.bonus ? `<p class="gp-note">うちボーナス ${coinFmt(GWAL.bonus.amount)} ${esc(cat.coin)}（${md(GWAL.bonus.expires_at)}まで・先に使われます）</p>` : ""}${pay}
+      <div class="gp-packs">${cat.packs.map((y) => { const fb = gFirst(cat, y), bk = gBulk(cat, y), plus = fb || bk; return `<button data-gpack="${y}"${gPay === y ? ' aria-pressed="true"' : ""}${fb ? ' class="fb"' : ""}>${fb ? `<em>初回ボーナス！</em>` : bk ? `<em class="bk">ボーナス</em>` : ""}<b>${coinFmt(gCoins(cat, y))}${plus ? `<i>＋${coinFmt(plus)}</i>` : ""}</b><small>${esc(cat.coin)}</small><span>${coinFmt(y)}円</span></button>`; }).join("")}</div>${GWAL?.bonus ? `<p class="gp-note">うちボーナス ${coinFmt(GWAL.bonus.amount)} ${esc(cat.coin)}（${md(GWAL.bonus.expires_at)}まで・先に使われます）</p>` : ""}${pay}
       ${demo ? `<button class="sbtn" data-gmax style="margin-top:10px;width:100%">🧪 お試し：コインを最大（999,999）にする</button>
       <button class="sbtn gray" data-greal style="margin-top:8px;width:100%">💳 本物の決済でチャージする（お試しを止める）</button>` : gAdminDemo() ? `<button class="sbtn gray" data-gdemo style="margin-top:10px;width:100%">🧪 お試しモードに戻す</button>` : ""}
       ${cat.test_pay ? `<p class="gp-note" style="color:#8a6a00">🧪 テスト決済です（本物のお金は動きません）。カード番号 4242 4242 4242 4242・期限は未来の日付・セキュリティコードは好きな3けた</p>` : ""}${cat.stripe || demo ? "" : `<p class="gp-note">カード払いはただいま準備中です</p>`}</div>`;   // チャージは推しの設定に関係なくできる（「設定待ち」で覆わない）
