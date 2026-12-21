@@ -56,7 +56,7 @@
 /* 縁の線がマスからはみ出さないように、選んでいるスタンプは少しだけ小さくしてから縁を付ける（2026-12-14 はみ出し修正） */
 .bs.sel .bs-img{transform:scale(.9);filter:drop-shadow(2px 0 0 #ff5fa8) drop-shadow(-2px 0 0 #ff5fa8) drop-shadow(0 2px 0 #ff5fa8) drop-shadow(0 -2px 0 #ff5fa8)}
 .bs.sel .bs-tmp{transform:scale(.9);box-shadow:0 0 0 2.5px #ff5fa8}
-.bs-yet{margin-top:14px}.bs-yet summary{cursor:pointer;font-size:15px;font-weight:800;list-style:none;display:flex;align-items:center;gap:6px;margin-bottom:6px}.bs-yet summary::-webkit-details-marker{display:none}.bs-yet summary::after{content:"▾";transition:transform .2s;color:var(--muted)}.bs-yet[open] summary::after{transform:rotate(180deg)}.bs-yet summary span{color:var(--muted);font-size:12px;font-weight:700}
+.bs-got{margin-top:14px}.bs-yeth{margin:0 0 8px}.bs-yet{margin-top:14px}.bs-yet summary{cursor:pointer;font-size:15px;font-weight:800;list-style:none;display:flex;align-items:center;gap:6px;margin-bottom:6px}.bs-yet summary::-webkit-details-marker{display:none}.bs-yet summary::after{content:"▾";transition:transform .2s;color:var(--muted)}.bs-yet[open] summary::after{transform:rotate(180deg)}.bs-yet summary span{color:var(--muted);font-size:12px;font-weight:700}
 .bdgv{text-align:center}
 .bv-big{width:min(64vw,260px);aspect-ratio:1;margin:8px auto 10px}
 .bv-big.off{filter:grayscale(1);opacity:.4}
@@ -4175,19 +4175,34 @@ function badgeBox(role) {
   const list = BDG.defs.filter((d) => d.who === "listener" || (isVt && d.who === "vtuber") || (d.who === "special" && BDG.mine.has(d.id)));
   const got = list.filter((d) => BDG.mine.has(d.id)), yet = list.filter((d) => !BDG.mine.has(d.id));
   const W = BDG.when || {};
-  got.sort((a, b) => Date.parse(W[b.id] || 0) - Date.parse(W[a.id] || 0));   // 新しくもらった順
+  // 獲得済みはレア度順（2026-12-21 田岸さん）：①イベント（special）②各シリーズの最高ランク（ギフトのバッジはその中で後ろ）
+  //   ③そのほかのバッジ ④ギフトを贈ってもらうバッジ。同じ順位の中は、シリーズの中で上の段階ほど前。最後は表の並び順
+  const R = bRarity(BDG.defs);
+  got.sort((a, b) => R(a).r - R(b).r || R(b).f - R(a).f || (a.sort || 0) - (b.sort || 0));
   const cell = (d, on) => `<button class="bs${on ? " on" : ""}${pick.includes(d.id) ? " sel" : ""}" data-bopen="${esc(d.id)}" aria-label="${esc(d.name)}">${bStamp(d, on)}</button>`;
   // 名前の前にどう出るかのプレビュー（選んだバッジのスタンプ＋コメントでの見え方）
   const pv = `<div class="bs-pv"><div class="bs-pvs">${pick.length ? pick.map((x) => { const d = BDG.defs.find((y) => y.id === x); return d ? `<button class="bs on" data-bopen="${esc(d.id)}">${bStamp(d, true)}</button>` : ""; }).join("") : `<p class="note2">スタンプを押して「名前の前に出す」を選ぶと、ここに並びます（3つまで）</p>`}</div>
     <p class="bs-pvl"><small>コメントでの見え方</small><b>${skHtml(3)}${bImgs(pick)}${esc(PROFILE.nickname || "")}</b></p></div>`;
   return `<div id="bdgBox" class="bdgs"><div class="sec-h">バッジ<span>${got.length}/${list.length}個・名前の前に出す ${pick.length}/3</span></div>${pv}
-    <h5 class="bs-mon">獲得済みバッジ</h5>${got.length ? `<div class="bs-grid">${got.map((d) => cell(d, true)).join("")}</div>` : `<p class="note2">まだバッジはありません。下のまだのバッジの条件をクリアすると、ここに集まります。</p>`}
-    ${yet.length ? `<details class="bs-yet" data-byet${BDG.yetOpen ? " open" : ""}><summary>まだのバッジ<span>${yet.length}個</span></summary>${isVt
-      ? [["VTuber", yet.filter((d) => d.who === "vtuber")], ["リスナー", yet.filter((d) => d.who !== "vtuber")]].filter(([, a]) => a.length).map(([l, a]) => `<h6 class="bs-grp">${l}</h6><div class="bs-grid">${a.map((d) => cell(d, false)).join("")}</div>`).join("")
-      : `<div class="bs-grid">${yet.map((d) => cell(d, false)).join("")}</div>`}</details>` : ""}</div>`;
+    <details class="bs-yet bs-got" data-bgot${BDG.gotOpen === false ? "" : " open"}><summary>獲得済みバッジ<span>${got.length}個</span></summary>${got.length ? `<div class="bs-grid">${got.map((d) => cell(d, true)).join("")}</div>` : `<p class="note2">まだバッジはありません。下のまだのバッジの条件をクリアすると、ここに集まります。</p>`}</details>
+    ${yet.length ? `<details class="bs-yet" data-byet${BDG.yetOpen ? " open" : ""}><summary>まだのバッジ<span>${yet.length}個</span></summary><p class="note2 bs-yeth">もらったバッジはカラーで出ます。左から右へ、どう進化していくか見られます。</p>${isVt
+      ? [["VTuber", list.filter((d) => d.who === "vtuber")], ["リスナー", list.filter((d) => d.who !== "vtuber")]].filter(([, a]) => a.length).map(([l, a]) => `<h6 class="bs-grp">${l}</h6><div class="bs-grid">${a.map((d) => cell(d, BDG.mine.has(d.id))).join("")}</div>`).join("")
+      : `<div class="bs-grid">${list.map((d) => cell(d, BDG.mine.has(d.id))).join("")}</div>`}</details>` : ""}</div>`;
 }
-// まだのバッジの開け閉めは、描き直しても覚えておく
-document.addEventListener("toggle", (e) => { if (e.target.matches?.("[data-byet]")) BDG.yetOpen = e.target.open; }, true);
+// 獲得済み・まだのバッジの開け閉めは、描き直しても覚えておく
+document.addEventListener("toggle", (e) => { if (e.target.matches?.("[data-byet]")) BDG.yetOpen = e.target.open; if (e.target.matches?.("[data-bgot]")) BDG.gotOpen = e.target.open; }, true);
+// レア度：id の末尾の数字でシリーズ（comment_1〜5000、g_star_1〜1000 など）を見て、その中の何段目かを出す
+function bRarity(defs) {
+  const ser = {}, key = (id) => { const m = /^(.*?)(?:_(\d+))?$/.exec(id); return [m[1], m[2] ? +m[2] : 0]; };
+  for (const d of defs || []) { const [k, n] = key(d.id); (ser[k] = ser[k] || []).push(n); }
+  for (const k in ser) ser[k].sort((a, b) => a - b);
+  const memo = {};
+  return (d) => memo[d.id] || (memo[d.id] = (() => {
+    const [k, n] = key(d.id), a = ser[k] || [n], i = a.indexOf(n), top = a.length > 1 && i === a.length - 1, gift = /^g_/.test(d.id);
+    const r = d.who === "special" ? 0 : top ? (gift ? 2 : 1) : gift ? 4 : 3;
+    return { r, f: a.length > 1 ? i / (a.length - 1) : 0 };
+  })());
+}
 // スタンプを押したら大きく出す。もらったバッジは、ここで名前の前に出す／外す
 function badgeOpen(id) {
   const d = (BDG.defs || []).find((x) => x.id === id); if (!d) return;
