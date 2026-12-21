@@ -1943,7 +1943,7 @@ function vvAdd(c) {
   if (gk) { const last = b.lastElementChild; if (last && last.dataset.gk === gk && Date.now() - Number(last.dataset.t) < 15000) { last.querySelector(".gx").textContent = nX; last.dataset.t = Date.now(); if (near) b.scrollTop = b.scrollHeight; return; } }
   while (b.children.length >= 300) b.firstElementChild.remove();   // 長い配信でも重くならないように、古い行から消す（300行まで）
   const el = document.createElement("div"); el.className = "vr" + (c.kind === "gift" ? " g" : c.kind === "rescue" ? " r" : ""); if (c.id) el.dataset.id = c.id; if (gk) { el.dataset.gk = gk; el.dataset.t = Date.now(); }
-  const text = c.kind === "gift" ? `${c.plain_nick || c.nickname || "リスナー"}が${g ? g.name : "ギフト"}を贈りました！` : String(c.body || "");
+  const text = c.kind === "gift" ? `${g ? g.name : "ギフト"}を贈りました！` : String(c.body || "");
   el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av0">${esc([...(c.plain_nick || c.nickname || "V")][0])}</span>`}<div><b${c.id && c.kind !== "rescue" ? ` class="vnm" data-dmc="${c.id}" data-dmn="${esc(c.plain_nick || c.nickname || "")}"` : ""}>${nickFull(c)}</b><span class="tx">${esc(text)}</span>${gk ? `<em class="gx">${nX}</em>` : ""}</div>`;
   b.appendChild(el); while (b.children.length > 300) b.firstElementChild.remove();
   if (near) b.scrollTop = b.scrollHeight;
@@ -1958,7 +1958,7 @@ function vbfShow(c) {
   const gk = c.kind === "gift" && gm ? `${c.user_id || c.plain_nick || c.nickname}|${gm[1]}` : "";
   if (gk) { const old = [...f.children].find((x) => x.dataset.gk === gk && !x.classList.contains("out")); if (old) { old.querySelector(".gx").textContent = Number(gm[2]) > 1 ? `×${Number(gm[2]).toLocaleString("ja-JP")}` : ""; return; } }
   const el = document.createElement("div"); el.className = "vf"; if (gk) el.dataset.gk = gk;
-  const gtext = c.kind === "gift" ? `${c.plain_nick || c.nickname || "リスナー"}が${g ? g.name : "ギフト"}を贈りました！` : text;
+  const gtext = c.kind === "gift" ? `${g ? g.name : "ギフト"}を贈りました！` : text;
   el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av0">${esc([...(c.nickname || "V")][0])}</span>`}<span><i>Vぶい</i><b>${nickFull(c)}</b>${esc(gtext)}${gk ? `<em class="gx">${gm && Number(gm[2]) > 1 ? `×${Number(gm[2]).toLocaleString("ja-JP")}` : ""}</em>` : ""}</span>`;
   f.appendChild(el); while (f.children.length > 4) f.firstChild.remove();
   setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 600); }, 20000);
