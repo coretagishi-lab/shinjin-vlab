@@ -220,6 +220,7 @@ html.wopen .view{overflow:hidden}
 .w-chat iframe{position:absolute;left:0;right:0;top:-49px;width:100%;height:calc(100% + 49px + 96px);border:0}
 .w-chat .w-rank{position:absolute;inset:0;overflow:auto;background:#14121c;color:#fff;padding:10px 12px}
 /* Vぶいのコメント欄（OBSとつながっている配信では、開いたときはこちら。さかのぼって読める）2026-12-14 */
+.w-vv .vr.pend{opacity:.55;transition:opacity .2s}
 .w-chat .w-vv{position:absolute;inset:0;overflow:auto;background:#14121c;color:#fff;padding:10px 12px 14px;display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain}
 .w-vv .vr{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5}
 .w-vv .vr>img,.w-vv .vr>.av0{flex:none;width:28px;height:28px;border-radius:50%;object-fit:cover;background:#ff5fa8;display:grid;place-items:center;font-size:12px;font-weight:900;color:#fff}
@@ -1946,7 +1947,10 @@ const VV_SEEN = new Set();
 function vvReset() { VV_SEEN.clear(); const b = $("#wLower .w-vv"); if (b) b.innerHTML = ""; }
 function vvEmpty() { const b = $("#wLower .w-vv"); if (b && !b.querySelector(".vr")) b.innerHTML = `<p class="vv0">まだVぶいからのコメントはありません。<br>下の欄からコメントすると、配信画面に映ります。</p>`; }
 function vvAdd(c) {
-  const b = $("#wLower .w-vv"); if (!b || (c.id && VV_SEEN.has(c.id))) return; if (c.id) VV_SEEN.add(c.id);
+  const b = $("#wLower .w-vv"); if (!b || (c.id && VV_SEEN.has(c.id))) return null;
+  // 自分が送って先に出しておいた行（送信中）と同じコメントが届いたら、新しく足さずにその行を「送れた」にする
+  if (!c._pend && c.kind !== "gift") { const pe = [...b.querySelectorAll(".vr.pend")].find((x) => x.dataset.pt === String(c.body || "") && x.dataset.pn === String(c.plain_nick || c.nickname || "")); if (pe) { pe.classList.remove("pend"); if (c.id) { pe.dataset.id = c.id; VV_SEEN.add(c.id); } return pe; } }
+  if (c.id) VV_SEEN.add(c.id);
   b.querySelector(".vv0")?.remove();
   const near = Date.now() < VV_STICK || b.scrollHeight - b.scrollTop - b.clientHeight < 60;   // 自分が送った直後は必ずいちばん下へ
   const gm = /^gift:([^:]+):(\d+)/.exec(String(c.body || "")), g = gm && giftById(gm[1]);
@@ -1957,8 +1961,10 @@ function vvAdd(c) {
   const el = document.createElement("div"); el.className = "vr" + (c.kind === "gift" ? " g" : c.kind === "rescue" ? " r" : ""); if (c.id) el.dataset.id = c.id; if (gk) { el.dataset.gk = gk; el.dataset.t = Date.now(); }
   const text = c.kind === "gift" ? `${g ? g.name : "ギフト"}を贈りました！` : String(c.body || "");
   el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av0">${esc([...(c.plain_nick || c.nickname || "V")][0])}</span>`}<div><b${c.id && c.kind !== "rescue" ? ` class="vnm" data-dmc="${c.id}" data-dmn="${esc(c.plain_nick || c.nickname || "")}"` : ""}>${nickFull(c)}</b><span class="tx">${esc(text)}</span>${gk ? `<em class="gx">${nX}</em>` : ""}</div>`;
+  if (c._pend) { el.classList.add("pend"); el.dataset.pt = String(c.body || ""); el.dataset.pn = String(c.plain_nick || c.nickname || ""); }
   b.appendChild(el); while (b.children.length > 300) b.firstElementChild.remove();
   if (near) b.scrollTop = b.scrollHeight;
+  return el;
 }
 function vbfStop() { clearInterval(VBF.t); VBF.cid = null; }
 function vbfShow(c) {
@@ -3287,10 +3293,13 @@ document.addEventListener("submit", async (e) => {
   const inp = f.querySelector("input"), v = inp.value.trim(); if (!v) return;
   // 送信を押したらすぐ欄を空にして、次のコメントを打てるようにする（失敗したときだけ文字を戻す。2026-12-16 田岸さん）
   inp.value = ""; kbClose(inp); vvStick();   // 送信したらキーボードを閉じて、コメント欄をいちばん下へ（2026-12-21 田岸さん）
-  const back = () => { if (!inp.value) inp.value = v; };
+  // 押した瞬間に、自分のコメントをコメント欄に出す（サーバーの返事を待たない。2026-12-21 田岸さん：操作感をぬるっと）
+  const md = SESSION?.user?.user_metadata || {};
+  const pel = vvAdd({ _pend: true, kind: "comment", body: v, nickname: myNick(), plain_nick: myNick(), avatar_url: myAvatar() || md.avatar_url || md.picture || null, badges: PROFILE?.badge_pick || [] });
+  const back = () => { pel?.remove(); if (!inp.value) inp.value = v; };
   try {
     const r = await overlayApi({ action: "comment", channel_id: f.dataset.vbc, body: v, device: DEVICE });
-    if (r.ok) { logEvent("comment", f.dataset.vbc); }
+    if (r.ok) { logEvent("comment", f.dataset.vbc); if (pel?.classList.contains("pend")) { pel.classList.remove("pend"); if (r.id) { pel.dataset.id = r.id; VV_SEEN.add(r.id); } } }
     else { back(); toast({ too_fast: "少し待ってから送ってください", not_connected: "いまは配信画面とつながっていません", not_live: "配信が終わっています", no_profile: "先にニックネームを決めてください", banned: "この配信にはコメントできません" }[r.error] || "送れませんでした"); }
   } catch { back(); toast("送れませんでした"); }
 });
