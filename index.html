@@ -3000,11 +3000,11 @@ function obsBlock(m) {
       <button class="gbtn" data-set="obsadd" data-ch="${esc(m.id)}">⚡ OBSに自動で追加</button></div>`;
   // YouTubeの「埋め込みを許可」：オフだと、配信してもVぶいのホームに出ない（2026-12-16 田岸さん：OBS連携の手順に入れる）
   // 埋め込み：配信前にチェックしても、始めると外れることがあるので「配信を始めてからチェック」を毎回の手順にする（2026-12-21 田岸さん）
-  const embCard = store.get("embOk:" + m.id, false) ? "" : `<div class="opart"><h5>📺 配信を始めたら、毎回「埋め込みを許可する」にチェック</h5>
-      <p class="note2">YouTubeは、配信前にチェックしていても、<b>配信が始まるとチェックが外れてしまう</b>ことがあります。外れているとVぶいに出ないので、<b>配信を始めたら毎回</b>次をやってください。</p>
+  const embCard = store.get("embOk:" + m.id, false) ? "" : `<div class="opart"><h5>📺 YouTubeで配信を開始したら、毎回「埋め込みを許可する」にチェック</h5>
+      <p class="note2">YouTubeは、配信前にチェックしていても、<b>YouTubeで「配信を開始」を押すとチェックが外れてしまう</b>ことがあります。外れているとVぶいに出ないので、<b>YouTubeで配信を開始したら毎回</b>次をやってください。</p>
       <ol class="obsteps">
-        <li>OBSで配信を始める</li>
-        <li><a href="https://studio.youtube.com/" target="_blank" rel="noopener"><b>YouTube Studio</b></a>のライブ配信の画面で、いまの配信の<b>「編集」</b>を開く</li>
+        <li><a href="https://studio.youtube.com/" target="_blank" rel="noopener"><b>YouTube Studio</b></a>のライブ配信の画面で<b>「配信を開始」</b>を押す</li>
+        <li>配信が始まったら、同じ画面で、いまの配信の<b>「編集」</b>を開く</li>
         <li><b>「詳細」</b>を下までスクロールして、<b>「埋め込みを許可する」</b>にチェック →<b>「保存」</b></li>
       </ol>
       <p class="obswarn">⏱ 配信を始めてから<b>Vぶいのホームに出るまで、5分ほど</b>かかります。</p>
@@ -3024,7 +3024,7 @@ function obsBlock(m) {
       <p class="sl">▶ 配信を始めたのに、Vぶいのホームに出ない</p>
       <ol class="obsteps">
         <li>まず5分ほど待ってください（Vぶいのホームに出るまで、5分ほどかかります）</li>
-        <li>YouTube Studioでその配信の<b>「編集」</b>を開き、「詳細」を下までスクロールして<b>「埋め込みを許可する」</b>にチェック →「保存」（これが一番多い原因です。配信を始めるとチェックが外れることがあります）</li>
+        <li>YouTube Studioでその配信の<b>「編集」</b>を開き、「詳細」を下までスクロールして<b>「埋め込みを許可する」</b>にチェック →「保存」（これが一番多い原因です。YouTubeで「配信を開始」を押すとチェックが外れることがあります）</li>
         <li>配信が<b>「公開」</b>になっているか（限定公開・非公開の配信はVぶいに出ません）</li>
         <li>OBSが開いていて、上の<b>「接続確認」</b>で「✅ Vぶい接続完了」が出るか</li>
       </ol>
@@ -3273,12 +3273,16 @@ async function heroArrive(cid, rid, late = false) {
 function vbuiCommentBar(cid) {
   return `<form class="vbc" data-vbc="${esc(cid)}"><span class="vbt">Vぶい</span><input type="text" maxlength="100" placeholder="Vぶいでコメント（配信画面に映ります）" autocomplete="off" enterkeyhint="send"><button type="submit">送信</button></form>`;
 }
+// キーボードを確実に閉じる（iPhoneは blur だけだと閉じないことがあるので、いったん読み取り専用にしてから外す）
+function kbClose(inp) {
+  try { inp.setAttribute("readonly", ""); inp.blur(); document.activeElement?.blur?.(); setTimeout(() => { inp.blur(); inp.removeAttribute("readonly"); }, 350); } catch {}
+}
 document.addEventListener("submit", async (e) => {
   const f = e.target.closest("form[data-vbc]"); if (!f) return; e.preventDefault();
   if (!needLogin("Vぶいでコメント")) return;
   const inp = f.querySelector("input"), v = inp.value.trim(); if (!v) return;
   // 送信を押したらすぐ欄を空にして、次のコメントを打てるようにする（失敗したときだけ文字を戻す。2026-12-16 田岸さん）
-  inp.value = ""; inp.blur();   // 送信したらキーボードを閉じる（2026-12-21 田岸さん）
+  inp.value = ""; kbClose(inp);   // 送信したらキーボードを閉じる（2026-12-21 田岸さん）
   const back = () => { if (!inp.value) inp.value = v; };
   try {
     const r = await overlayApi({ action: "comment", channel_id: f.dataset.vbc, body: v, device: DEVICE });

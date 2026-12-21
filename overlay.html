@@ -1199,10 +1199,11 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   function handleSettings(st, at) {
     if (!st) return;
     const changed = settingsAt !== undefined && at !== settingsAt;
-    const ocBefore = S.oc;
+    const ocBefore = S.oc, before = { pos: S.pos, size: S.size, show: S.show };
     S = { ...S, ...st }; applySettings();
     if (S.oc === "no") onecomme = false; else if (ocBefore === "no" && OC) ocInit();
-    if (changed) preview();
+    // 「ここに出ます」の見本は、コメントの場所・大きさを変えたときだけ（ギフトの表示位置などでは出さない。2026-12-21 田岸さん）
+    if (changed && (before.pos !== S.pos || before.size !== S.size || before.show !== S.show)) preview();
     settingsAt = at;
   }
 
