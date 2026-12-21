@@ -246,7 +246,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
 .puff{position:absolute;width:140px;height:40px;border-radius:50%;background:radial-gradient(rgba(255,255,255,.9),rgba(255,255,255,0) 70%);animation:puff .5s ease-out both}
 @keyframes puff{from{opacity:1;transform:scale(.4)}to{opacity:0;transform:scale(1.6)}}
 /* 連続視聴バッジ（🔥の置き換え・2026-12-21）：横長の角丸プレート＋白文字黒ふち。18段階で色が派手・高級になる。1000でカンスト（虹色・金） */
-.sk{--a:#9aa0a6;--b:#5f656b;--f:#1b1b1f;position:relative;display:inline-block;vertical-align:-.12em;min-width:1.9em;height:1.32em;line-height:1.2em;padding:0 .36em;margin-right:3px;border:.12em solid var(--f);border-radius:.38em;background:linear-gradient(180deg,var(--a),var(--b));color:#fff;font-family:var(--f-num,inherit);font-size:.78em;font-weight:900;font-style:normal;text-align:center;letter-spacing:.01em;box-sizing:border-box;white-space:nowrap;flex:none;
+.sk{--a:#9aa0a6;--b:#5f656b;--f:#1b1b1f;position:relative;display:inline-flex;align-items:center;justify-content:center;vertical-align:.24em;min-width:2.3em;height:1.78em;padding:0 .4em;margin-right:3px;border:.14em solid var(--f);border-radius:.45em;background:linear-gradient(180deg,var(--a),var(--b));color:#fff;font-family:var(--f-num,inherit);font-size:.74em;font-weight:900;font-style:normal;line-height:1;letter-spacing:.01em;box-sizing:border-box;white-space:nowrap;flex:none;
   text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 1px 0 #000,0 -1px 0 #000,1px 0 0 #000,-1px 0 0 #000}
 .sk::before{content:"";position:absolute;left:8%;right:8%;top:.08em;height:38%;border-radius:.3em;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0));pointer-events:none}
 .sk.s2{--a:#c8ec5a;--b:#7cb51f}.sk.s3{--a:#34d77b;--b:#109e8f}.sk.s4{--a:#22c3b5;--b:#2479d6}.sk.s5{--a:#4c8dff;--b:#1d45c8}
@@ -357,7 +357,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   // わんコメ：名前の前のバッジは、YouTubeのメンバーバッジと同じ欄（badges）にスタンプの絵で渡す。名前は絵文字なしの名前＋🔥連続記録（2026-12-12）
   //   バッジが無い古いコメント（plain_nick が無い）は今まで通り、絵文字つきの名前のまま
   const ocName = (c) => c.plain_nick != null ? `${c.plain_nick || "リスナー"}` : String(c.nickname || "Vぶい").replace(/🔥\d+\s?/, "");   // 連続視聴は名前ではなくバッジの絵で渡す（2026-12-21）
-  const ocBadges = (c) => [...(Number(c.streak) >= 1 ? [{ label: `連続視聴${Math.min(1000, Math.floor(c.streak))}`, url: `https://vvbuibui.com/badges/streak/${Math.min(1000, Math.floor(c.streak))}.png?v=1` }] : []), ...(c.plain_nick != null ? (c.badges || []).slice(0, 3).filter((id) => /^[A-Za-z0-9_-]+$/.test(id)).map((id) => ({ label: id, url: `https://vvbuibui.com/badges/${id}.webp` })) : []), { label: "Vぶい", url: "https://vvbuibui.com/icon-192.png" }];
+  const ocBadges = (c) => [...(Number(c.streak) >= 1 ? [{ label: `連続視聴${Math.min(1000, Math.floor(c.streak))}`, url: `https://vvbuibui.com/badges/streak/${Math.min(1000, Math.floor(c.streak))}.png?v=2` }] : []), ...(c.plain_nick != null ? (c.badges || []).slice(0, 3).filter((id) => /^[A-Za-z0-9_-]+$/.test(id)).map((id) => ({ label: id, url: `https://vvbuibui.com/badges/${id}.webp` })) : []), { label: "Vぶい", url: "https://vvbuibui.com/icon-192.png" }];
   async function ocSend(c, text, gift) {
     if (!onecomme) return false;
     try {
