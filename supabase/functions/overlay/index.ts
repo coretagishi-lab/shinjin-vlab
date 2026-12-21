@@ -112,6 +112,11 @@ async function ngHit(ch: string, text: string) {
   const t = norm(text);
   return (data?.ng_words || []).find((w: string) => { const n = norm(w); return n && t.includes(n); }) || null;
 }
+// いま配信中の枠（埋め込みが許可されているかも）
+async function liveRow(ch: string) {
+  const { data: lv } = await sb.from("streams").select("id,embeddable,actual_start_at").eq("channel_id", ch).eq("status", "live").limit(1);
+  return lv?.[0] || null;
+}
 async function liveStream(ch: string) {
   const { data: lv } = await sb.from("streams").select("id").eq("channel_id", ch).eq("status", "live").limit(1);
   return lv?.[0]?.id || null;
@@ -130,14 +135,18 @@ Deno.serve(async (req) => {
       if (Number.isInteger(body.ack)) patch.last_test_ack = body.ack;
       const { data: prevSt } = await sb.from("overlay_status").select("live_checked_at").eq("channel_id", k.channel_id).maybeSingle();
       // OBSで配信を始めてから5分間は、10秒ごとに確かめる（Vぶいのホームに早く出すため。2026-12-21）
-      const ss = Number(body.streaming_since) || 0, fresh = ss > 0 && Date.now() - ss < 5 * 60e3 && !(await liveStream(k.channel_id));
+      const lr = await liveRow(k.channel_id);
+      // 配信中なのに「埋め込み不可」のままの枠は、ライバーさんが埋め込みをオンにしたらすぐ分かるように20秒ごとに確かめ直す（2026-12-21）
+      const noEmb = !!lr && lr.embeddable === false;
+      const ss = Number(body.streaming_since) || 0, fresh = ss > 0 && Date.now() - ss < 5 * 60e3 && !lr;
       // OBSが配信していない間（OBSを開いているだけ）は5分ごと。新しい演出画面（OBSの中）からの連絡のときだけ（YouTubeの利用枠の節約。2026-12-21）
       const idle = body.obs === true && !ss;
-      const gap = fresh ? 10 : idle ? 300 : LIVE_CHECK_SEC;
+      const noEmbNew = noEmb && Date.now() - Date.parse(lr.actual_start_at || "") < 20 * 60e3;   // 始まって20分までは20秒ごと、そのあとは2分ごと（YouTubeの利用枠の節約）
+      const gap = fresh ? 10 : noEmb ? (noEmbNew ? 20 : 120) : idle ? 300 : LIVE_CHECK_SEC;
       const needCheck = !prevSt?.live_checked_at || Date.parse(prevSt.live_checked_at) < Date.now() - gap * 1000;
       if (needCheck) patch.live_checked_at = new Date().toISOString();
       await sb.from("overlay_status").upsert(patch);
-      if (needCheck) { try { if (!(await liveStream(k.channel_id))) await liveCheck(k.channel_id); } catch (e) { console.log("liveCheck", String(e)); } }
+      if (needCheck) { try { if (!lr || noEmb) await liveCheck(k.channel_id); } catch (e) { console.log("liveCheck", String(e)); } }
       const settings = cleanSettings(k.settings), settings_at = k.settings_at || null;
       const after = Number.isInteger(body.after) ? body.after : 0;
       if (!after) { const { data: mx } = await sb.from("vbui_comments").select("id").eq("channel_id", k.channel_id).order("id", { ascending: false }).limit(1); return j({ ok: true, channel_id: k.channel_id, last: mx?.[0]?.id || 0, items: [], settings, settings_at }); }
@@ -255,6 +264,7 @@ Deno.serve(async (req) => {
       if (!p) return j({ error: "no_profile" }, 400);
       const { data: rc } = await sb.from("rescue_calls").select("id,created_at").eq("channel_id", ch).gte("created_at", new Date(Date.now() - RESCUE_WINDOW_MIN * 60e3).toISOString()).order("id", { ascending: false }).limit(1);
       if (!rc?.length) return j({ error: "no_rescue" }, 400);
+      if (await ownChannel(user.id, ch)) return j({ error: "self" }, 400);   // 配信者本人は、自分のSOSにはヒーローとして登場しない
       if ((await bannedChannels(user.id, devOf(body.device), await ipHash(req), ch)).length) return j({ error: "banned" }, 403);
       if (!(await connected(ch))) return j({ error: "not_connected" }, 400);
       const sid = await liveStream(ch); if (!sid) return j({ error: "not_live" }, 400);
