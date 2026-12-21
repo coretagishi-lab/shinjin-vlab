@@ -1079,7 +1079,7 @@ body.dark-nav .nav button[aria-current="page"]{color:#fff}
   <!-- HOME -->
   <section class="view pad" id="v-home" aria-label="ホーム">
     <div class="top">
-      <div class="logo"><img class="lg" src="logo.png" alt="Vぶい" width="77" height="36"><small>β</small></div>
+      <div class="logo"><img class="lg" src="logo.png" alt="Vぶい" width="77" height="36"></div>
       <div class="sp"></div>
       <button class="iconbtn" aria-label="名鑑で探す" data-go="dir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
     </div>
@@ -4243,7 +4243,7 @@ document.addEventListener("click", (e) => {
 function renderMy() {
   const el = $("#my"); if (!el) return;
   const v = viewAs();
-  const adm = isAdmin() ? `<div class="adm"><span>👀 運営用：見え方</span>${[["me", "自分"], ["guest", "未ログイン"], ["listener", "リスナー"], ["vtuber", "VTuber"]].map(([k, l]) => `<button data-preview="${k}" aria-pressed="${PREVIEW === k}">${l}</button>`).join("")}</div>` : "";
+  const adm = false ? `<div class="adm"><span>👀 運営用：見え方</span>${[["me", "自分"], ["guest", "未ログイン"], ["listener", "リスナー"], ["vtuber", "VTuber"]].map(([k, l]) => `<button data-preview="${k}" aria-pressed="${PREVIEW === k}">${l}</button>`).join("")}</div>` : "";
   if (authBusy) { el.innerHTML = adm + `<div class="own"><h3>読み込み中…</h3><p>アカウントを確認しています</p></div>`; return; }
   const gear = $("#gear"); if (gear) gear.hidden = !(loggedIn() && v !== "guest");
   if (v === "guest") { el.innerHTML = adm + `<div class="jwrap">${joinPick(null, true)}</div>` + footLinks; navBadge(); return; }
