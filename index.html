@@ -3325,6 +3325,12 @@ async function openGift(cid) {
   el.hidden = false; requestAnimationFrame(() => el.classList.add("on")); giftRender();
 }
 function closeGift() { const el = $("#gp"); if (!el || el.hidden) return; el.classList.remove("on"); setTimeout(() => (el.hidden = true), 220); }
+// ギフト・チャージの画面の外を触ったら閉じる（×以外でも。2026-12-21 田岸さん）。開くボタン（🎁・札の列）を押したときは閉じない
+document.addEventListener("pointerdown", (e) => {
+  const el = $("#gp"); if (!el || el.hidden || !el.classList.contains("on")) return;
+  if (e.target.closest("#gp,[data-gift],.gpl,.toast,#toast")) return;
+  closeGift();
+}, true);
 
 // ---- 押したらすぐ送る ----
 const TAP = { id: null, n: 0, at: 0 };            // 自分の画面のコンボ表示（3秒以内の続き）
