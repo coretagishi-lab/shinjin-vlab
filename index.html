@@ -3299,17 +3299,22 @@ const gHosts = () => [$("#gp:not([hidden]) .gp-in"), WP?.fs ? WP.el.querySelecto
 const giftRender = () => gHosts().forEach((h) => (h.innerHTML = giftHTML()));
 const gPaintBal = () => document.querySelectorAll("[data-gbal]").forEach((e) => (e.textContent = GCAT?.demo ? "使い放題" : coinFmt(gLocal)));
 
+// 最後に読んだギフト一覧を覚えておく（読み込み中に、古い見本の一覧が一瞬出ないように・2026-12-21）
+const GCAT_KEY = "vbui_gcat" + (IS_TEST ? "_t" : "");
+let GCAT_LAST = (() => { try { const v = JSON.parse(localStorage.getItem(GCAT_KEY) || "null"); return v && Array.isArray(v.gifts) && v.gifts.length ? v : null; } catch { return null; } })();
+function gCatSave(r) { if (!r?.ok || !r.gifts?.length) return; GCAT_LAST = r; try { localStorage.setItem(GCAT_KEY, JSON.stringify(r)); } catch {} }
+const gCatTemp = () => (GCAT_LAST ? { ...GCAT_LAST } : { ...G_DEMO_CAT, demo: false, stripe: false, gifts: [] });   // 読めるまでの仮の一覧（覚えていなければ空）
 async function gLoad(cid) {
   gCh = cid; gView = "list"; gPay = null;
   if (cid !== DCNT.__ch) DCNT = { __ch: cid };                    // 推しごとに「何個届いているか」（100個で金・それ以上は贈れない）
   giftApi({ action: "dress_catalog", channel_id: cid }).then((r) => { if (gCh !== cid) return; if (r.ok) { DCAT = r.items; DGOLD = r.settings?.gold_at || 100; DCNT = { ...(r.counts || {}), __ch: cid }; DSP.pend.forEach((n, sl) => (DCNT[sl] = (DCNT[sl] || 0) + n)); } else if (DCAT === null) DCAT = []; if (gTab === "dress") giftRender(); }).catch(() => { if (DCAT === null) DCAT = []; });
   gWait = !gDemo() && !vbuiOK(cid);                              // 推しがまだ設定していない：一覧は見られるけど、黒いフェードで「設定待ち」
   // お試し中も、ギフトの一覧はサーバーの最新を使う（新しく追加したギフトもお試しできるように）。読めるまでは手元の一覧
-  if (gDemo()) { GCAT = G_DEMO_CAT; gLocal = GD.balance; GWAL = null;
-    giftApi({ action: "catalog" }).then((r) => { if (r.ok && r.gifts?.length && gDemo()) { G_DEMO_CAT.gifts = r.gifts; GCAT = G_DEMO_CAT; giftRender(); } }).catch(() => {}); return; }
-  if (!GCAT || GCAT.demo) GCAT = { ...G_DEMO_CAT, demo: false, stripe: false };
-  if (gWait) { gLocal = 0; if (SESSION) giftApi({ action: "wallet" }).then((w) => { if (w.ok) { GWAL = w; gLocal = w.balance; gPaintBal(); } }).catch(() => {}); giftApi({ action: "catalog" }).then((r) => { if (r.ok) { GCAT = r; giftRender(); } }).catch(() => {}); return; }
-  try { const [cat, w] = await Promise.all([giftApi({ action: "catalog" }), giftApi({ action: "wallet" })]); if (cat.ok) GCAT = cat; if (w.ok) { GWAL = w; gLocal = w.balance - gPendCost(); } } catch {}
+  if (gDemo()) { if (GCAT_LAST) G_DEMO_CAT.gifts = GCAT_LAST.gifts; GCAT = G_DEMO_CAT; gLocal = GD.balance; GWAL = null;
+    giftApi({ action: "catalog" }).then((r) => { gCatSave(r); if (r.ok && r.gifts?.length && gDemo()) { G_DEMO_CAT.gifts = r.gifts; GCAT = G_DEMO_CAT; giftRender(); } }).catch(() => {}); return; }
+  if (!GCAT || GCAT.demo) GCAT = gCatTemp();
+  if (gWait) { gLocal = 0; if (SESSION) giftApi({ action: "wallet" }).then((w) => { if (w.ok) { GWAL = w; gLocal = w.balance; gPaintBal(); } }).catch(() => {}); giftApi({ action: "catalog" }).then((r) => { gCatSave(r); if (r.ok) { GCAT = r; giftRender(); } }).catch(() => {}); return; }
+  try { const [cat, w] = await Promise.all([giftApi({ action: "catalog" }), giftApi({ action: "wallet" })]); if (cat.ok) { GCAT = cat; gCatSave(cat); } if (w.ok) { GWAL = w; gLocal = w.balance - gPendCost(); } } catch {}
 }
 // 下から出るギフト画面：名前と「〇人が視聴中」の下までの高さで開く
 async function openGift(cid) {
