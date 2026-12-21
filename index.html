@@ -856,8 +856,8 @@ button.me{width:100%;text-align:left;font:inherit;color:inherit}
 .earn .er-ref{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.earn .er-ref b{font-size:18px;letter-spacing:.12em;font-variant-numeric:tabular-nums}
 .earn .er-ith,.earn .er-it{display:grid;grid-template-columns:74px minmax(0,1.2fr) minmax(0,1fr) 92px;gap:8px;align-items:center;font-size:12.5px}
 .earn .er-ith{color:var(--muted);font-size:11px;border-bottom:1px solid var(--line);padding-bottom:4px}.earn .er-ith span:last-child,.earn .er-it .er-y{text-align:right}
-.earn .er-it{padding:7px 0;border-bottom:1px dashed var(--line)}.earn .er-it .er-g,.earn .er-it .er-f{min-width:0;overflow-wrap:anywhere}.earn .er-it .er-f b{color:#e08a00}.earn .er-it .er-y small{font-size:10px;margin-left:2px;color:var(--muted)}
-@media (max-width:480px){.earn .er-ith{display:none}.earn .er-it{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"g y" "f d"}.earn .er-it .er-g{grid-area:g}.earn .er-it .er-y{grid-area:y}.earn .er-it .er-f{grid-area:f;font-size:11.5px}.earn .er-it .er-d{grid-area:d;color:var(--muted);text-align:right;font-size:11px}}
+.earn .er-it{padding:7px 0;border-bottom:1px dashed var(--line);row-gap:2px}.earn .er-it .er-g{display:flex;align-items:center;gap:6px}.earn .er-it .er-g .eri{flex:none}.earn .er-it .er-g,.earn .er-it .er-f{min-width:0;overflow-wrap:anywhere}.earn .er-it .er-f b{color:#e08a00}.earn .er-it .er-y small{font-size:10px;margin-left:2px;color:var(--muted)}
+@media (max-width:480px){.earn .er-ith{display:none}.earn .er-it{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"g y" "f d"}.earn .er-it .er-g{grid-area:g}.earn .er-it .er-y{grid-area:y;display:block!important;font-weight:800;white-space:nowrap}.earn .er-it .er-f{grid-area:f;font-size:11.5px}.earn .er-it .er-d{grid-area:d;color:var(--muted);text-align:right;font-size:11px}}
 .earn .er-head,.earn .er-row{display:grid;grid-template-columns:64px minmax(0,1fr) 62px 44px 62px 64px;gap:6px;align-items:center;font-size:12px}
 .earn .er-head{color:var(--muted);font-size:11px;border-bottom:1px solid var(--line);padding-bottom:4px}
 .earn .er-row{padding:6px 0;border-bottom:1px dashed var(--line)}.earn .er-g{min-width:0;overflow-wrap:anywhere}
@@ -3719,7 +3719,7 @@ function earnRender() {
     <section class="sbox"><h4>獲得コイン（日ごと・今月）</h4>${days || `<p class="note2">今月はまだギフトが届いていません</p>`}</section>
     <section class="sbox"><h4>🏦 受け取り口座</h4>${acct}</section>
     <section class="sbox"><h4>📤 払い出しの履歴</h4>${pays || `<p class="note2">まだありません</p>`}</section>
-    <section class="sbox"><h4>🧾 明細</h4><div class="er-ith"><span>日時</span><span>ギフト</span><span>リスナー</span><span>Vコイン</span></div>${items || `<p class="note2">まだギフトは届いていません</p>`}</section></div>`);
+    <section class="sbox"><h4>🎁 獲得ギフト一覧</h4><div class="er-ith"><span>日時</span><span>ギフト</span><span>リスナー</span><span>Vコイン</span></div>${items || `<p class="note2">まだギフトは届いていません</p>`}</section></div>`);
 }
 document.addEventListener("click", async (e) => {
   const t = e.target.closest("[data-earn],[data-ex],[data-eacct],[data-ecopy],[data-erclaim]"); if (!t) return;
