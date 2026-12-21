@@ -202,6 +202,8 @@ html.wopen .view{overflow:hidden}
 .w-chat{overflow:hidden}
 /* YouTubeチャットの上の「トップチャット・メニュー」の帯（約49px）は使わないので、上にずらして隠す */
 .w-chat iframe{position:absolute;left:0;right:0;top:-49px;width:100%;height:calc(100% + 49px + 96px);border:0}
+/* 下にVぶいのコメント欄が出ないとき（配信前など）は、YouTubeのチャットの入力欄を隠さない（2026-12-21） */
+.w-chat.yfull iframe{height:calc(100% + 49px)}
 .w-chat .w-rank{position:absolute;inset:0;overflow:auto;background:#14121c;color:#fff;padding:10px 12px}
 /* Vぶいのコメント欄（OBSとつながっている配信では、開いたときはこちら。さかのぼって読める）2026-12-14 */
 .w-chat .w-vv{position:absolute;inset:0;overflow:auto;background:#14121c;color:#fff;padding:10px 12px 14px;display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain}
@@ -1767,8 +1769,8 @@ function openWatch(vid, push = true) {
   $("#wLower").innerHTML = (R0 ? `<div class="w-sos">🦸 <b>ヒーローどこだ〜！</b>${R0.message ? `「${esc(R0.message)}」` : ""}　来てくれてありがとう！ コメントで「救援きたよ」って伝えてあげてね${heroNote}</div>` : "") + (canChat
     ? (vbOK
       // OBSとつながっている配信：開いたときはVぶいのコメント欄。YouTubeのチャットは押したときだけ読み込む（2026-12-14 田岸さん）
-      ? `<div class="wtabs"><button data-wtab="vv" aria-pressed="true">💬 Vぶい</button><button data-wtab="yt" aria-pressed="false">YouTube</button><button data-wtab="rank" aria-pressed="false" data-ch="${esc(c.id)}">🏆 ランキング</button></div><div class="w-gpl" aria-live="polite" data-cid="${esc(c.id)}"></div><div class="w-chat" data-ytsrc="https://www.youtube.com/live_chat?v=${encodeURIComponent(vid)}&embed_domain=${encodeURIComponent(location.hostname)}"><div class="w-vv" aria-live="polite"><p class="vv0">読み込み中…</p></div><div class="w-rank" hidden></div></div>${wBot}`
-      : `<div class="wtabs"><button data-wtab="chat" aria-pressed="true">💬 チャット</button><button data-wtab="rank" aria-pressed="false" data-ch="${esc(c.id)}">🏆 ギフトランキング</button></div><div class="w-chat"><iframe src="https://www.youtube.com/live_chat?v=${encodeURIComponent(vid)}&embed_domain=${encodeURIComponent(location.hostname)}" title="チャット"></iframe><div class="w-rank" hidden></div></div>${wBot}`)
+      ? `<div class="wtabs"><button data-wtab="vv" aria-pressed="true">💬 Vぶい</button><button data-wtab="yt" aria-pressed="false">YouTube</button><button data-wtab="rank" aria-pressed="false" data-ch="${esc(c.id)}">🏆 ランキング</button></div><div class="w-gpl" aria-live="polite" data-cid="${esc(c.id)}"></div><div class="w-chat${wBot ? "" : " yfull"}" data-ytsrc="https://www.youtube.com/live_chat?v=${encodeURIComponent(vid)}&embed_domain=${encodeURIComponent(location.hostname)}"><div class="w-vv" aria-live="polite"><p class="vv0">読み込み中…</p></div><div class="w-rank" hidden></div></div>${wBot}`
+      : `<div class="wtabs"><button data-wtab="chat" aria-pressed="true">💬 チャット</button><button data-wtab="rank" aria-pressed="false" data-ch="${esc(c.id)}">🏆 ギフトランキング</button></div><div class="w-chat${wBot ? "" : " yfull"}"><iframe src="https://www.youtube.com/live_chat?v=${encodeURIComponent(vid)}&embed_domain=${encodeURIComponent(location.hostname)}" title="チャット"></iframe><div class="w-rank" hidden></div></div>${wBot}`)
     : chatOff ? `<div class="w-off">この配信はチャットがオフになっています。<br>映像と音声だけ楽しめます。</div>${wBot}` : `<div class="w-note"><b>アーカイブを再生中</b><br>配信中の枠では、ここにチャットが出て、そのままコメントできます。</div>${wBot}`);
   const w = $("#watch"); w.hidden = false; document.documentElement.classList.add("wopen"); requestAnimationFrame(() => w.classList.add("open"));
   HP?.stop(); DP?.stop();
