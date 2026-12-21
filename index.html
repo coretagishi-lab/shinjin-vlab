@@ -19,6 +19,22 @@
 .bdg-it:not(.on){opacity:.42;filter:grayscale(1)}
 .bdg-it.sel{border-color:#ff5fa8;box-shadow:0 0 0 2px rgba(255,95,168,.25)}
 .bdg-it em{position:absolute;top:-7px;right:-4px;font-style:normal;font-size:9.5px;font-weight:800;color:#fff;background:#ff5fa8;border-radius:999px;padding:1px 6px}
+/* 連続視聴バッジ（🔥の置き換え・2026-12-21）：横長の角丸プレート＋白文字黒ふち。18段階で色が派手・高級になる。1000でカンスト（虹色・金） */
+.sk{--a:#9aa0a6;--b:#5f656b;--f:#1b1b1f;position:relative;display:inline-block;vertical-align:-.12em;min-width:1.9em;height:1.32em;line-height:1.2em;padding:0 .36em;margin-right:3px;border:.12em solid var(--f);border-radius:.38em;background:linear-gradient(180deg,var(--a),var(--b));color:#fff;font-family:var(--f-num,inherit);font-size:.78em;font-weight:900;font-style:normal;text-align:center;letter-spacing:.01em;box-sizing:border-box;white-space:nowrap;flex:none;
+  text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 1px 0 #000,0 -1px 0 #000,1px 0 0 #000,-1px 0 0 #000}
+.sk::before{content:"";position:absolute;left:8%;right:8%;top:.08em;height:38%;border-radius:.3em;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0));pointer-events:none}
+.sk.s2{--a:#c8ec5a;--b:#7cb51f}.sk.s3{--a:#34d77b;--b:#109e8f}.sk.s4{--a:#22c3b5;--b:#2479d6}.sk.s5{--a:#4c8dff;--b:#1d45c8}
+.sk.s6{--a:#7b72ff;--b:#3f2fc4}.sk.s7{--a:#b464ff;--b:#7016c4}.sk.s8{--a:#f05cc0;--b:#9d1fb5}.sk.s9{--a:#ff5a5a;--b:#b8141e}
+.sk.s10{--a:#ff6d3a;--b:#cf2c10}.sk.s11{--a:#ffae2b;--b:#e06200}
+.sk.s12{--a:#ffcb3d;--b:#ee8a00;--f:#c9952a}.sk.s13{--a:#fff06a;--b:#e3b100;--f:#d9a92e}.sk.s14{--a:#e4f05a;--b:#a8a812;--f:#d9a92e}
+.sk.s15{--a:#46e2a4;--b:#06925f;--f:#d9a92e}.sk.s16{--a:#6cb2ff;--b:#1f54e6;--f:#d9a92e}.sk.s17{--a:#ee6bff;--b:#9126e0;--f:#d9a92e}
+.sk.s10::after,.sk.s11::after,.sk.s12::after,.sk.s13::after,.sk.s14::after,.sk.s15::after,.sk.s16::after,.sk.s17::after,.sk.s18::after{content:"✦";position:absolute;right:.08em;top:-.28em;font-size:.62em;color:#fff;text-shadow:0 0 3px #fff8b0}
+.sk.s12,.sk.s13,.sk.s14,.sk.s15,.sk.s16,.sk.s17,.sk.s18{border-color:var(--f);box-shadow:inset 0 0 0 .05em #fff3b8}
+.sk.s13,.sk.s14,.sk.s15,.sk.s16,.sk.s17{box-shadow:inset 0 0 0 .05em #fff3b8,0 0 .35em rgba(255,214,80,.75)}
+.sk.s18{--f:#e8b830;background:linear-gradient(90deg,#ff4d4d,#ffa63d,#ffe95c,#5be37a,#43c6ff,#7a6bff,#e65cff,#ff4d4d);background-size:300% 100%;animation:skrb 2.4s linear infinite;box-shadow:inset 0 0 0 .06em #fff6c8,0 0 .45em rgba(255,225,110,.95),0 0 .9em rgba(255,140,220,.55)}
+.sk.s18::after{content:"✦✦";letter-spacing:-.1em}
+@keyframes skrb{to{background-position:300% 0}}
+.mini .art .sk{position:absolute;left:6px;top:24px;font-size:11px;margin:0}
 .stk{font-weight:900;border-radius:5px;padding:0 4px;margin-right:2px}
 .stk.t1{color:#ffb347}.stk.t2{color:#ff7a3c}.stk.t3{color:#ff3c6e}.stk.t4{color:#b45cff}
 .stk.t5{background:linear-gradient(90deg,#ffd25e,#ff7ab8);color:#3a2300}
@@ -1974,7 +1990,7 @@ function miniCard(c, noLive, sub, liveGo) {
   const L = !noLive && liveOf(c.id), lv = L ? `<span class="lv">LIVE</span>` : "";
   // 推しリスト：配信中のライバーを押したら、カードではなくそのまま配信を開く
   const act = liveGo && L ? `data-wv="${esc(L.id)}"` : `data-open="${esc(c.id)}"`;
-  const sk = liveGo && BDG.streak[c.id] >= 2 ? `<span class="stk t${stkTier(BDG.streak[c.id])}">🔥${BDG.streak[c.id]}</span>` : "";
+  const sk = liveGo && BDG.streak[c.id] >= 1 ? skHtml(BDG.streak[c.id]) : "";
   return `<button class="mini${L ? " onair" : ""}" ${act} data-cid="${esc(c.id)}"><div class="in"><div class="art">${img(c.thumbnail_url, c)}${sk}<span class="n">${noStr(c)}</span>${lv}${tops.has(c.id) ? `<span class="tp">★最推し</span>` : ""}</div>
     <div class="tx"><div class="nm">${esc(c.title)}${c.registered ? `<span class="regm" title="本人登録">✓</span>` : ""}</div><div class="s"><span>登録 ${fmtSubs(c)}</span><span>${sub || `${c.stream_count}回・${hours(c.total_stream_sec)}h`}</span></div></div></div></button>`;
 }
@@ -3996,11 +4012,14 @@ const footLinks = `<p class="note"><a href="for-listener.html">Vぶいの楽し�
 // ---- バッジ・ミッション・連続視聴（2026-12-11）：達成しても演出は出さず、ここに静かに増える。3つまで選んで名前の前に出せる ----
 const BDG = { defs: null, mine: new Set(), streak: {}, at: 0, busy: false, role: "listener", fail: false };
 const stkTier = (n) => (n >= 30 ? 5 : n >= 20 ? 4 : n >= 10 ? 3 : n >= 5 ? 2 : 1);
+// 連続視聴バッジ（🔥の置き換え・2026-12-21）：18段階で色が変わる横長プレート。1000でカンスト
+const SK_T = [5, 10, 30, 50, 100, 200, 300, 400, 500, 700, 900, 950, 960, 970, 980, 990, 999, 1000];
+const skHtml = (n) => { n = Math.min(1000, Math.floor(Number(n) || 0)); return n >= 1 ? `<span class="sk s${SK_T.findIndex((t) => n <= t) + 1}" title="連続視聴 ${n}回">${n}</span>` : ""; };
 // 名前の前の「🔥数字」を、数字が大きいほど色が変わるようにする
-const nickHtml = (n) => esc(n || "").replace(/🔥(\d+)/, (m, d) => `<span class="stk t${stkTier(+d)}">🔥${d}</span>`);
+const nickHtml = (n) => esc(n || "").replace(/🔥(\d+)\s?/, (m, d) => skHtml(+d));
 // コメントの名前：バッジがIDで届いていればスタンプの絵で、無ければ今まで通り（絵文字つきの名前）
 const bImgs = (ids) => (ids || []).slice(0, 3).map((id) => /^[A-Za-z0-9_-]+$/.test(id) ? `<img class="nbdg" src="badges/${id}.webp" alt="" onerror="this.remove()">` : "").join("");
-const nickFull = (c) => c && c.plain_nick != null ? `${bImgs(c.badges)}${c.streak >= 2 ? `<span class="stk t${stkTier(c.streak)}">🔥${c.streak}</span> ` : ""}${esc(c.plain_nick)}` : nickHtml(c?.nickname || "リスナー");
+const nickFull = (c) => c && c.plain_nick != null ? `${bImgs(c.badges)}${skHtml(c.streak)}${esc(c.plain_nick)}` : nickHtml(c?.nickname || "リスナー");
 async function badgeLoad() {
   if (!SESSION || !AUTH || BDG.busy) return;
   BDG.busy = true; BDG.at = Date.now();
@@ -4015,7 +4034,7 @@ async function badgeLoad() {
   } catch { BDG.fail = true; }
   BDG.busy = false;
   const box = $("#bdgBox"); if (box) box.outerHTML = badgeBox(BDG.role);
-  document.querySelectorAll("#my .mini[data-cid]").forEach((b) => { const n = BDG.streak[b.dataset.cid]; const art = b.querySelector(".art"); if (art && n >= 2 && !art.querySelector(".stk")) art.insertAdjacentHTML("beforeend", `<span class="stk t${stkTier(n)}">🔥${n}</span>`); });
+  document.querySelectorAll("#my .mini[data-cid]").forEach((b) => { const n = BDG.streak[b.dataset.cid]; const art = b.querySelector(".art"); if (art && n >= 1 && !art.querySelector(".sk")) art.insertAdjacentHTML("beforeend", skHtml(n)); });
 }
 // バッジは「スタンプ帳」のように：もらった月ごとに丸いスタンプを並べ、押すと大きく出る（2026-12-11 田岸さん・エキタグのような見せ方）
 //   絵は badge_defs.image_url（ふわさんにデザインをお願い中）。絵が届くまでは仮のスタンプ（絵文字）
@@ -4039,7 +4058,7 @@ function badgeBox(role) {
   const cell = (d, on) => `<button class="bs${on ? " on" : ""}${pick.includes(d.id) ? " sel" : ""}" data-bopen="${esc(d.id)}" aria-label="${esc(d.name)}">${bStamp(d, on)}</button>`;
   // 名前の前にどう出るかのプレビュー（選んだバッジのスタンプ＋コメントでの見え方）
   const pv = `<div class="bs-pv"><div class="bs-pvs">${pick.length ? pick.map((x) => { const d = BDG.defs.find((y) => y.id === x); return d ? `<button class="bs on" data-bopen="${esc(d.id)}">${bStamp(d, true)}</button>` : ""; }).join("") : `<p class="note2">スタンプを押して「名前の前に出す」を選ぶと、ここに並びます（3つまで）</p>`}</div>
-    <p class="bs-pvl"><small>コメントでの見え方</small><b>${bImgs(pick)}<span class="stk t1">🔥3</span> ${esc(PROFILE.nickname || "")}</b></p></div>`;
+    <p class="bs-pvl"><small>コメントでの見え方</small><b>${bImgs(pick)}${skHtml(3)}${esc(PROFILE.nickname || "")}</b></p></div>`;
   return `<div id="bdgBox" class="bdgs"><div class="sec-h">バッジ<span>${got.length}/${list.length}個・名前の前に出す ${pick.length}/3</span></div>${pv}
     <h5 class="bs-mon">獲得済みバッジ</h5>${got.length ? `<div class="bs-grid">${got.map((d) => cell(d, true)).join("")}</div>` : `<p class="note2">まだバッジはありません。下のまだのバッジの条件をクリアすると、ここに集まります。</p>`}
     ${yet.length ? `<details class="bs-yet" data-byet${BDG.yetOpen ? " open" : ""}><summary>まだのバッジ<span>${yet.length}個</span></summary>${isVt
