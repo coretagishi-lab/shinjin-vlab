@@ -3148,7 +3148,8 @@ function obsAdd(url, password) {
           const name = "Vぶい（コメント・演出）";
           const vs = await req("GetVideoSettings");
           const width = vs.responseData?.baseWidth || 1920, height = vs.responseData?.baseHeight || 1080;
-          const settings = { url, width, height, reroute_audio: false, shutdown: false, restart_when_active: false };
+          // 30コマ/秒で描く（OBSの負担を軽く。2026-12-21）
+          const settings = { url, width, height, reroute_audio: false, shutdown: false, restart_when_active: false, fps_custom: true, fps: 30 };
           let r = await req("CreateInput", { sceneName, inputName: name, inputKind: "browser_source", inputSettings: settings, sceneItemEnabled: true });
           let updated = false;
           if (!r.requestStatus?.result) { const r2 = await req("SetInputSettings", { inputName: name, inputSettings: settings, overlay: true }); if (!r2.requestStatus?.result) throw new Error(r.requestStatus?.comment || "create"); updated = true; }
@@ -3158,6 +3159,8 @@ function obsAdd(url, password) {
             const sid = idr.responseData?.sceneItemId;
             if (sid) { await req("SetSceneItemLocked", { sceneName, sceneItemId: sid, sceneItemLocked: true }); await req("SetSceneItemEnabled", { sceneName, sceneItemId: sid, sceneItemEnabled: true }); }
           } catch {}
+          // 「現在のページのキャッシュを更新」を自動で押す（いつも新しい演出画面を読み込む。2026-12-21 田岸さん）
+          try { await req("PressInputPropertiesButton", { inputName: name, propertyName: "refreshnocache" }); } catch {}
           clearTimeout(timer); ws.close(); resolve({ sceneName, updated });
         } catch (e) { clearTimeout(timer); ws.close(); reject(e); }
       } else if (m.op === 7) { const f = pend.get(m.d.requestId); if (f) { pend.delete(m.d.requestId); f(m.d); } }
