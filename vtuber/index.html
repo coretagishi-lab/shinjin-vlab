@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>登録者0人でも、配信でギフトがもらえる｜Vぶい（VV）for VTuber</title>
+<title>登録者0人でも、配信でギフトがもらえる｜Vぶい for VTuber</title>
 <meta name="description" content="新人VTuberだけが集まる配信サイト、Vぶい。登録者0人でも配信中にギフトがもらえて、いまのYouTube配信のままOBSで使えます。登録は無料・1分。">
 <link rel="canonical" href="https://vvbuibui.com/vtuber/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="登録者0人でも、配信でギフトがもらえる｜Vぶい（VV）">
+<meta property="og:title" content="登録者0人でも、配信でギフトがもらえる｜Vぶい">
 <meta property="og:description" content="新人VTuberだけが集まる配信サイト。いまのYouTube配信のまま、OBSで使えます。登録は無料・1分。">
 <meta property="og:image" content="https://vvbuibui.com/media/lp/vv-gift-big.jpg">
 <meta property="og:url" content="https://vvbuibui.com/vtuber/">
@@ -23,7 +23,8 @@
        → ①0人でもギフト ②いまの配信のままOBSで ③新人だけで埋もれない ④1,000人を超えても先輩として使い続けられる
        → ギフトの動画 → 報酬のくわしい説明 → 使い方の図解 → 不安 → まずは見てみよう
      デザイン：参考LP（パステル・かわいい・にぎやか）に合わせ、文字は Zen Maru Gothic だけで統一。
-     数字は reward.html・配信者向け利用条件と同じ。変えたらここも直すこと -->
+     数字は reward.html・配信者向け利用条件と同じ。変えたらここも直すこと
+     改行：本文には BudouX で文節ごとに  を入れてある（word-break:keep-all）。文を直したら  を入れ直す -->
 <style>
 :root{
   --cream:#FFF8F0; --white:#FFFFFF; --ink:#3B2D4F; --sub:#6F6382;
@@ -35,6 +36,8 @@
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
 body{margin:0;background:var(--cream);color:var(--ink);font:500 16px/1.8 var(--f);letter-spacing:.03em;font-feature-settings:"palt" 1;overflow-x:hidden}
+/* 日本語は文節の切れ目（）でだけ改行する。本文を直したら scripts/lp-wbr.js をもう一度かけること */
+body{word-break:keep-all;overflow-wrap:anywhere;line-break:strict}
 img,video{max-width:100%;height:auto;display:block}
 a{color:inherit}
 b,strong{font-weight:900}
@@ -47,6 +50,8 @@ b,strong{font-weight:900}
 .btn.sec{background:var(--white);color:var(--ink);box-shadow:0 5px 0 var(--ink)}
 .btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
 .btns{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.hero .btns{flex-wrap:nowrap;gap:10px}.hero .btns .btn{flex:1 1 0;padding:0 10px;font-size:15.5px;white-space:nowrap}
+@media (min-width:900px){.hero .btns .btn{flex:0 0 auto;padding:0 26px;font-size:17px}}
 .note{font-size:12.5px;color:var(--sub)}
 
 /* 飾り */
@@ -190,7 +195,7 @@ b,strong{font-weight:900}
 .last p{margin:0 auto 22px;color:var(--sub);max-width:30em}
 .last .btns{justify-content:center}
 footer{background:var(--ink);color:#d9d2e6;text-align:center;font-size:12.5px;padding:22px 16px 96px}
-footer a{color:#fff;margin:0 6px}
+footer a{color:#fff;margin:0 6px;white-space:nowrap;display:inline-block}
 @media (min-width:900px){footer{padding-bottom:22px}}
 
 /* スマホの下の登録ボタン */
@@ -210,25 +215,25 @@ footer a{color:#fff;margin:0 6px}
 </svg>
 
 <div class="dots">
-<header class="w bar"><a href="../" aria-label="Vぶい トップ"><img src="../logo.png" alt="Vぶい"></a><a class="peek" href="../" data-lp="peek_top">サイトを見る</a></header>
+<header class="w bar"><a href="../" aria-label="Vぶい トップ"><img src="../logo.png" alt="Vぶい"></a><a class="peek" href="../" data-lp="peek_top">サイトを<wbr>見る</a></header>
 
 <div class="w hero">
-  <svg class="deco" style="right:44%;top:58px;width:30px;height:30px"><use href="#star"/></svg>
+  <svg class="deco" style="right:4%;top:150px;width:30px;height:30px"><use href="#star"/></svg>
   <svg class="deco" style="right:6px;top:-6px;width:26px;height:26px"><use href="#spark"/></svg>
   <div class="txt">
-    <span class="pill">新人VTuberだけが集まる配信サイト</span>
-    <h1>登録者<span class="big">0</span>人でも、<br><span class="hl">配信でギフトが</span><br>もらえる。</h1>
-    <p class="lead">Vぶい（VV）なら、いまのYouTube配信のまま、OBSに足すだけ。デビューしたその日から、応援がちゃんと届きます。</p>
+    <span class="pill">新人VTuberだけが<wbr>集まる<wbr>配信サイト</span>
+    <h1>登録者<span class="big">0</span>人でも、<br><span class="hl">配信で<wbr>ギフトが</span><br>もらえる。</h1>
+    <p class="lead">Vぶいなら、<wbr>いまの<wbr>YouTube配信のまま、<wbr>OBSに<wbr>足すだけ。<wbr>デビューした<wbr>その<wbr>日から、<wbr>応援が<wbr>ちゃんと<wbr>届きます。</p>
     <div class="btns">
-      <a class="btn pri" href="../?go=vtuber" data-lp="reg_hero">無料でVTuber登録</a>
-      <a class="btn sec" href="../" data-lp="peek_hero">まずは見てみる</a>
+      <a class="btn pri" href="../?go=vtuber" data-lp="reg_hero">無料で<wbr>VTuber登録</a>
+      <a class="btn sec" href="../" data-lp="peek_hero">まずは<wbr>見てみる</a>
     </div>
-    <p class="note" style="margin-top:10px">YouTubeのアカウントでログインするだけ・1分・お金はかかりません</p>
+    <p class="note" style="margin-top:10px">YouTubeの<wbr>アカウントで<wbr>ログインするだけ・1分・<wbr>お金は<wbr>かかりません</p>
   </div>
   <div class="tv">
-    <span class="lab">VVを入れた配信画面</span>
+    <span class="lab">Vぶいを<wbr>入れた<wbr>配信画面</span>
     <video src="../media/lp/vv-gift-big.mp4" poster="../media/lp/vv-gift-big.jpg" autoplay muted loop playsinline preload="metadata" aria-label="リスナーからのギフトが配信画面いっぱいに出る見本"></video>
-    <p class="cap">リスナーが贈ったギフトが、あなたの配信画面に出ます（見本）</p>
+    <p class="cap">リスナーが<wbr>贈った<wbr>ギフトが、<wbr>あなたの<wbr>配信画面に<wbr>出ます<wbr>（見本）</p>
   </div>
 </div>
 </div>
@@ -236,18 +241,18 @@ footer a{color:#fff;margin:0 6px}
 
 <section class="blk story">
   <div class="w">
-    <div class="center"><span class="kick">VTuberのあなたへ</span><h2 class="h2">夢が叶ってVTuberに。<br><span class="pk">でも、人気者への道は遠い。</span></h2></div>
+    <div class="center"><span class="kick">VTuberの<wbr>あなたへ</span><h2 class="h2">夢が<wbr>叶って<wbr>VTuberに。<br><span class="pk">でも、<wbr>人気者への<wbr>道は<wbr>遠い。</span></h2></div>
     <div class="chat">
-      <div class="bub">やっと夢だったVTuberデビュー！……なのに、配信を開いても<b>同接0人</b>の日がある。</div>
-      <div class="bub r">本当はもっと配信を増やしたい。でも、<b>生活のために仕事もしなくちゃ</b>いけない。</div>
-      <div class="bub">YouTubeで収益化しようとしても、<b>高い壁</b>がある……。</div>
+      <div class="bub">やっと<wbr>夢だった<wbr>VTuberデビュー！<wbr>……なのに、<wbr>配信を<wbr>開いても<b>同接0人</b>の<wbr>日が<wbr>ある。</div>
+      <div class="bub r">本当は<wbr>もっと<wbr>配信を<wbr>増や<wbr>したい。<wbr>でも、<b>生活の<wbr>ために<wbr>仕事もしなくちゃ</b>いけない。</div>
+      <div class="bub">YouTubeで<wbr>収益化しようと<wbr>しても、<b>高い<wbr>壁</b>が<wbr>ある……。</div>
     </div>
     <div class="wall">
       <div class="now"><small>いまの<br>登録者</small><b>0<span>人</span></b></div>
       <div><small>スパチャ<br>解禁まで</small><b>500<span>人</span></b></div>
-      <div><small>動画の収益<br>まで</small><b>1,000<span>人</span></b></div>
+      <div><small>動画の<wbr>収益<br>まで</small><b>1,000<span>人</span></b></div>
     </div>
-    <p class="worry">いつになったら、理想の生活ができるんだろう……。</p>
+    <p class="worry">いつに<wbr>なったら、<wbr>理想の<wbr>生活が<wbr>できるんだろう……。</p>
   </div>
 </section>
 
@@ -255,8 +260,8 @@ footer a{color:#fff;margin:0 6px}
   <svg class="deco" style="left:6%;top:16px;width:30px;height:30px"><use href="#star"/></svg>
   <svg class="deco" style="right:8%;bottom:18px;width:36px;height:36px"><use href="#star"/></svg>
   <div class="w">
-    <h2 class="h2">それを解決するために<br>生まれたのが<span class="vv">VV</span>です！</h2>
-    <p>合言葉は「売れる前に、諦めさせない」。</p>
+    <h2 class="h2">それを<wbr>解決する<wbr>ために<br>生まれたのが<span class="vv">Vぶい</span>です！</h2>
+    <p>合言葉は<wbr>「売れる<wbr>前に、<wbr>諦めさせない」。</p>
   </div>
 </section>
 
@@ -266,132 +271,131 @@ footer a{color:#fff;margin:0 6px}
       <div class="pt">
         <span class="no">1</span>
         <div>
-          <h3>登録者<span class="pk">0人</span>でも、<br>配信中にギフトがもらえる！</h3>
-          <p>リスナーがVぶいから贈ったギフトは、そのままあなたの報酬になります。スパチャ解禁の500人を待たなくていい。デビューした今日から、応援を受け取れます。</p>
-          <div class="mini"><span>報酬は70%から</span><span>登録者の条件なし</span></div>
+          <h3>登録者<span class="pk">0人</span>でも、<br>配信中に<wbr>ギフトが<wbr>もらえる！</h3>
+          <p>リスナーが<wbr>Vぶいから<wbr>贈った<wbr>ギフトは、<wbr>そのまま<wbr>あなたの<wbr>報酬に<wbr>なります。<wbr>スパチャ解禁の<wbr>500人を<wbr>待たなくていい。<wbr>デビューした<wbr>今<wbr>日から、<wbr>応援を<wbr>受け取れます。</p>
+          <div class="mini"><span>登録者の<wbr>条件なし</span><span>デビューした<wbr>日から</span></div>
         </div>
-        <div class="pic"><video src="../media/lp/vv-gift-small.mp4" poster="../media/lp/vv-gift-small.jpg" autoplay muted loop playsinline preload="none" aria-label="小さいギフトが画面のすみに出る見本"></video><p class="cap">ギフトが届くと、配信画面に「〇〇さんから」と出ます</p></div>
+        <div class="pic"><video src="../media/lp/vv-gift-small.mp4" poster="../media/lp/vv-gift-small.jpg" autoplay muted loop playsinline preload="none" aria-label="小さいギフトが画面のすみに出る見本"></video><p class="cap">ギフトが<wbr>届くと、<wbr>配信画面に<wbr>「〇〇さんから」と<wbr>出ます</p></div>
       </div>
 
       <div class="pt rev">
         <span class="no">2</span>
         <div>
-          <h3>いまのYouTube配信のまま、<br><span class="pk">OBSに足すだけ</span>！</h3>
-          <p>配信の場所を変える必要はありません。いつものOBSに「VV」を1つ足すだけで、Vぶいからのギフトやコメントが、いつもの配信画面に出ます。</p>
-          <div class="mini"><span>設定は10分くらい</span><span>次からは自動</span><span>いまの配置はそのまま</span></div>
+          <h3>いまの<wbr>YouTube配信のまま、<br><span class="pk">OBSに<wbr>足すだけ</span>！</h3>
+          <p>配信の<wbr>場所を<wbr>変える<wbr>必要は<wbr>ありません。<wbr>いつもの<wbr>OBSに<wbr>Vぶいを<wbr>1つ足すだけで、<wbr>Vぶいからの<wbr>ギフトや<wbr>コメントが、<wbr>いつもの<wbr>配信画面に<wbr>出ます。</p>
+          <div class="mini"><span>設定は<wbr>5分</span><span>次からは<wbr>自動</span><span>いまの<wbr>配置は<wbr>そのまま</span></div>
         </div>
-        <div class="pic"><video src="../media/lp/vv-wancome.mp4" poster="../media/lp/vv-wancome.jpg" autoplay muted loop playsinline preload="none" aria-label="Vぶいのコメントがわんコメのコメント欄にまざって出る見本"></video><p class="cap">わんコメを使っていれば、Vぶいのコメントもいつもの欄にまざって出ます</p></div>
+        <div class="pic"><video src="../media/lp/vv-wancome.mp4" poster="../media/lp/vv-wancome.jpg" autoplay muted loop playsinline preload="none" aria-label="Vぶいのコメントがわんコメのコメント欄にまざって出る見本"></video></div>
       </div>
 
       <div class="pt">
         <span class="no">3</span>
         <div>
-          <h3>新人だけが集まるから、<br><span class="pk">埋もれない</span>！</h3>
-          <p>有名な配信者だらけのYouTubeとちがって、Vぶいに並ぶのはデビューしたての個人勢VTuberだけ。新人の配信を探しているリスナーが集まっています。</p>
-          <p><b>新人のあなただから、輝ける場所です。</b></p>
-          <div class="mini"><span>VVをつなぐと上の方に並ぶ</span><span>「SOS」で推しのリスナーを呼べる</span></div>
+          <h3>新人だけが<wbr>集まるから、<br><span class="pk">埋もれない</span>！</h3>
+          <p>有名な<wbr>配信者だらけの<wbr>YouTubeと<wbr>ちがって、<wbr>Vぶいに<wbr>並ぶのは<wbr>デビューしたての<wbr>個人勢VTuberだけ。<wbr>新人の<wbr>配信を<wbr>探している<wbr>リスナーが<wbr>集まっています。</p>
+          <p><b>新人の<wbr>あな<wbr>ただから、<wbr>輝ける<wbr>場所です。</b></p>
+          <div class="mini"><span>Vぶいを<wbr>つなぐと<wbr>上の<wbr>方に<wbr>並ぶ</span></div>
         </div>
-        <div class="pic"><img src="img/watch.webp" alt="Vぶいで配信を見ている画面。ギフトのコメントが並んでいる" loading="lazy" width="780" height="1282" style="max-width:220px;margin:0 auto"><p class="cap" style="text-align:center">リスナーはVぶいの中で配信を見て、そのままギフトを贈れます</p></div>
+        <div class="pic"><img src="img/watch.webp" alt="Vぶいで配信を見ている画面。ギフトのコメントが並んでいる" loading="lazy" width="780" height="1282" style="max-width:220px;margin:0 auto"><p class="cap" style="text-align:center">リスナーは<wbr>Vぶいの<wbr>中で<wbr>配信を<wbr>見て、<wbr>そのまま<wbr>ギフトを<wbr>贈れます</p></div>
       </div>
 
       <div class="pt rev">
         <span class="no">4</span>
         <div>
-          <h3>登録者1,000人を超えても、<br><span class="pk">先輩として使い続けられる</span>！</h3>
-          <p>めでたく1,000人を超えたら、「先輩」の枠に移ります。ギフトもVVも、そのまま使い続けられます。しかも報酬は85%にアップ。</p>
+          <h3>登録者1,000人を<wbr>超えても、<br><span class="pk">先輩と<wbr>して<wbr>使い続けられる</span>！</h3>
+          <p>めで<wbr>たく<wbr>1,000人を<wbr>超えたら、<wbr>「先輩」の<wbr>枠に<wbr>移ります。<wbr>ギフトも<wbr>Vぶいの機能も、<wbr>そのまま<wbr>使い続けられます。<wbr>しかも<wbr>報酬は<wbr>85%に<wbr>アップ。</p>
         </div>
         <div class="pic">
           <div class="ladder">
-            <div><b>0人〜</b>ギフトがもらえる<i>報酬70%</i></div>
-            <div><b>500人〜</b>YouTubeのスパチャも解禁<i>報酬70%</i></div>
-            <div class="on"><b>1,000人〜</b>先輩の枠へ・VVは使い続けられる<i>報酬85%</i></div>
+            <div><b>0人〜</b>ギフトが<wbr>もらえる</div>
+            <div><b>500人〜</b>YouTubeの<wbr>スパチャも<wbr>解禁</div>
+            <div class="on"><b>1,000人〜</b>先輩の<wbr>枠へ。<wbr>Vぶいは<wbr>そのまま<wbr>使える</div>
           </div>
         </div>
       </div>
     </div>
-    <div class="goal"><p>ずっと安定して稼ぎながら、<br><span class="y">好きなことに集中できる毎日</span>を、<br>VVで叶えよう！</p></div>
+    <div class="goal"><p>ずっと<wbr>安定して<wbr>稼ぎながら、<br><span class="y">好きな<wbr>ことに<wbr>集中できる<wbr>毎日</span>を、<br>Vぶいで<wbr>叶えよう！</p></div>
   </div>
 </section>
 
 <section class="blk gifts">
   <svg class="deco" style="right:5%;top:22px;width:30px;height:30px"><use href="#spark"/></svg>
   <div class="w">
-    <div class="center"><span class="kick">こんなギフトが届きます</span><h2 class="h2">配信画面が、<span class="pk">ぱっと華やぐ</span>。</h2>
-      <p style="margin:0 0 22px;color:var(--sub)">コメントに色がつくだけじゃありません。リスナーのギフトが、演出つきで配信画面に出ます。</p></div>
+    <div class="center"><span class="kick">こんな<wbr>ギフトが<wbr>届きます</span><h2 class="h2">配信画面が、<span class="pk">ぱっと<wbr>華やぐ</span>。</h2>
+      <p style="margin:0 0 22px;color:var(--sub)">コメントに<wbr>色が<wbr>つくだけじゃありません。<wbr>リスナーの<wbr>ギフトが、<wbr>演出つきで<wbr>配信画面に<wbr>出ます。</p></div>
     <div class="gv">
-      <figure><video src="../media/lp/vv-gift-big.mp4" poster="../media/lp/vv-gift-big.jpg" muted loop playsinline preload="none" aria-label="大きいギフトの見本"></video><figcaption><b>大きいギフト</b>画面いっぱいに演出が広がります（見本：ガラスのお城・鳳凰）</figcaption></figure>
-      <figure><video src="../media/lp/vv-gift-small.mp4" poster="../media/lp/vv-gift-small.jpg" muted loop playsinline preload="none" aria-label="小さいギフトの見本"></video><figcaption><b>小さいギフト</b>画面のすみに「〇〇さんから」。続けて贈られると「×6」のように増えます</figcaption></figure>
-      <figure><video src="../media/lp/vv-wancome.mp4" poster="../media/lp/vv-wancome.jpg" muted loop playsinline preload="none" aria-label="わんコメを使っている場合の見本"></video><figcaption><b>わんコメを使っている場合</b>Vぶいのコメントが、YouTubeのコメントとまざって出ます</figcaption></figure>
-      <figure><video src="../media/lp/vv-nowancome.mp4" poster="../media/lp/vv-nowancome.jpg" muted loop playsinline preload="none" aria-label="わんコメを使っていない場合の見本"></video><figcaption><b>わんコメを使っていない場合</b>VVの画面のすみに、Vぶいのコメントが出ます</figcaption></figure>
+      <figure><video src="../media/lp/vv-gift-big.mp4" poster="../media/lp/vv-gift-big.jpg" muted loop playsinline preload="none" aria-label="大きいギフトの見本"></video><figcaption><b>大きいギフト</b>画面いっぱいに<wbr>演出が<wbr>広がります<wbr>（<wbr>見本：ガラスの<wbr>お城・<wbr>鳳凰）</figcaption></figure>
+      <figure><video src="../media/lp/vv-gift-small.mp4" poster="../media/lp/vv-gift-small.jpg" muted loop playsinline preload="none" aria-label="小さいギフトの見本"></video><figcaption><b>小さい<wbr>ギフト</b>画面の<wbr>すみに<wbr>「〇〇さんから」。<wbr>続けて<wbr>贈られると<wbr>「×6」のように<wbr>増えます</figcaption></figure>
+      <figure><video src="../media/lp/vv-wancome.mp4" poster="../media/lp/vv-wancome.jpg" muted loop playsinline preload="none" aria-label="わんコメを使っている場合の見本"></video><figcaption><b>わんコメを<wbr>使っている<wbr>場合</b>Vぶいの<wbr>コメントが、<wbr>YouTubeの<wbr>コメントと<wbr>まざって<wbr>出ます</figcaption></figure>
+      <figure><video src="../media/lp/vv-nowancome.mp4" poster="../media/lp/vv-nowancome.jpg" muted loop playsinline preload="none" aria-label="わんコメを使っていない場合の見本"></video><figcaption><b>わんコメを<wbr>使っていない<wbr>場合</b>配信画面の<wbr>すみに、<wbr>Vぶいの<wbr>コメントが<wbr>出ます</figcaption></figure>
     </div>
-    <p class="note center" style="margin-top:12px">※ 動画は見本です（配信画面は仮のものです）</p>
+    <p class="note center" style="margin-top:12px">※ 動画は<wbr>見本です<wbr>（配信画面は<wbr>仮の<wbr>ものです）</p>
   </div>
 </section>
 
 <section class="blk dots" id="reward">
   <div class="w">
-    <div class="center"><span class="kick">報酬のしくみ</span><h2 class="h2">届いたギフトが、<br><span class="pk">そのまま報酬に</span>。</h2></div>
+    <div class="center"><span class="kick">報酬の<wbr>しく<wbr>み</span><h2 class="h2">届いた<wbr>ギフトが、<br><span class="pk">そのまま<wbr>報酬に</span>。</h2></div>
     <div class="rate">
-      <div class="rc"><small>登録者が何人でも</small><b>70<span>%</span></b><p>届いたギフトの70%が報酬に</p></div>
-      <div class="rc"><small>登録者1,000人を超えた翌月から</small><b>85<span>%</span></b><p>月末に1,000人を超えていたら、翌月から</p></div>
-      <div class="rc hi"><small>友だち招待のボーナスを足すと</small><b>100<span>%</span></b><p>最大で、届いたギフトがまるごと報酬に</p></div>
+      <div class="rc"><small>登録者が<wbr>何人でも</small><b>70<span>%</span></b><p>届いた<wbr>ギフトの<wbr>70%が<wbr>報酬に</p></div>
+      <div class="rc"><small>登録者1,000人を<wbr>超えた<wbr>翌月から</small><b>85<span>%</span></b><p>月末に<wbr>1,000人を<wbr>超えていたら、<wbr>翌月から</p></div>
+      <div class="rc hi"><small>友だち招待の<wbr>ボーナスを<wbr>足すと</small><b>100<span>%</span></b><p>最大で、<wbr>届いた<wbr>ギフトが<wbr>まる<wbr>ごと<wbr>報酬に</p></div>
     </div>
-    <div class="ex">たとえば、ギフトが <span class="n">100万</span> コイン分届いたら<br>報酬は <span class="n">70万円</span>！<small>1コイン＝1円で計算します。1,000人を超えた翌月からは85万円</small></div>
+    <div class="ex">た<wbr>とえば、<wbr>ギフトが<wbr> <span class="n">100万</span> コイン分<wbr>届いたら<br>報酬は<wbr> <span class="n">70万円</span>！</div>
     <div class="bonus">
-      <div><b>＋5%</b>招待コードを入れて登録すると、2か月間</div>
-      <div><b>＋1%</b>招待した友だちが、VVをつないで初めて配信するごとに（上限＋10%・毎月リセット）</div>
-      <div><b>＋5%</b>1か月に10人招待すると、さらに（招待コードの＋5%とは重なりません）</div>
+      <div><b>＋5%</b>招待コードを<wbr>入れて<wbr>登録すると、<wbr>2か<wbr>月間</div>
+      <div><b>＋1%</b>招待した<wbr>友だ<wbr>ちが、<wbr>Vぶいを<wbr>つないで<wbr>初めて<wbr>配信する<wbr>ごとに<wbr>（上限＋10%・毎月<wbr>リセット）</div>
+      <div><b>＋5%</b>1か月に<wbr>10人招待すると、<wbr>さらに<wbr>（招待コードの<span style="white-space:nowrap">＋5%</span>とは<wbr>重なりません）</div>
     </div>
     <div class="payflow">
       <h3>受け取りかた</h3>
       <ul>
-        <li>残高が3万円以上になったら、月末に締めて、翌月25日に口座へ振り込みます</li>
-        <li>3万円に届かなかった月は、翌月に繰り越します（なくなりません）</li>
-        <li>受け取り口座は、決済会社Stripeの画面で登録します。口座の情報はVぶいには保存されません</li>
-        <li>毎月の獲得コインと残高は、設定の「収益・払い出し」でいつでも見られます</li>
+        <li>残高が<wbr>3万円以上に<wbr>なったら、<wbr>月末に<wbr>締めて、<wbr>翌月25日に<wbr>口座へ<wbr>振り込みます</li>
+        <li>3万円に<wbr>届かなかった<wbr>月は、<wbr>翌月に<wbr>繰り越します<wbr>（なくなりません）</li>
+        <li>受け取り口座は、<wbr>決済会社Stripeの<wbr>画面で<wbr>登録します。<wbr>口座の<wbr>情報は<wbr>Vぶいには<wbr>保存されません</li>
+        <li>毎月の<wbr>獲得コインと<wbr>残高は、<wbr>設定の<wbr>「収益・<wbr>払い出し」で<wbr>いつでも<wbr>見られます</li>
       </ul>
-      <p class="note" style="margin:8px 0 0">くわしくは <a href="../reward.html">配信者の報酬について</a>・<a href="../terms-vtuber.html">配信者向け利用条件</a></p>
+      <p class="note" style="margin:8px 0 0">くわしくは<wbr> <a href="../reward.html">配信者の<wbr>報酬に<wbr>ついて</a>・<a href="../terms-vtuber.html">配信者向け利用条件</a></p>
     </div>
   </div>
 </section>
 
 <section class="blk how">
   <div class="w">
-    <div class="center"><span class="kick">しくみと使い方</span><h2 class="h2">ギフトは、<span class="pk">こうやって届きます</span>。</h2></div>
+    <div class="center"><span class="kick">しくみと<wbr>使い方</span><h2 class="h2">ギフトは、<br><span class="pk">こうやって<wbr>届きます</span>。</h2></div>
     <div class="flow">
       <div class="fb">
         <svg class="ic" viewBox="0 0 64 64" aria-hidden="true"><rect x="18" y="6" width="28" height="52" rx="6" fill="#FFE1EE" stroke="#3B2D4F" stroke-width="3"/><circle cx="32" cy="50" r="2.5" fill="#3B2D4F"/><path d="M32 22c-3-4-9-2-9 3 0 5 9 10 9 10s9-5 9-10c0-5-6-7-9-3z" fill="#FF6FA8" stroke="#3B2D4F" stroke-width="2.5"/></svg>
-        <b>リスナーがVぶいで見る</b><p>Vぶいで新人の配信を見つけて、ギフトを贈ります</p>
+        <b>リスナーが<wbr>Vぶいで<wbr>見る</b><p>Vぶいで<wbr>新人の<wbr>配信を<wbr>見つけて、<wbr>ギフトを<wbr>贈ります</p>
       </div>
       <div class="arr"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M6 17h20M18 9l8 8-8 8" fill="none" stroke="#E2457E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       <div class="fb">
         <svg class="ic" viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="12" width="52" height="36" rx="6" fill="#DDF2FF" stroke="#3B2D4F" stroke-width="3"/><circle cx="32" cy="30" r="10" fill="#fff" stroke="#3B2D4F" stroke-width="3"/><circle cx="32" cy="30" r="3.5" fill="#3B2D4F"/><path d="M24 56h16" stroke="#3B2D4F" stroke-width="3" stroke-linecap="round"/></svg>
-        <b>あなたのOBSの「VV」に届く</b><p>OBSに足したVVが、ギフトとコメントを受け取ります</p>
+        <b>あなたの<wbr>OBSの<wbr>Vぶいに<wbr>届く</b><p>OBSに<wbr>足した<wbr>Vぶいが、<wbr>ギフトと<wbr>コメントを<wbr>受け取ります</p>
       </div>
       <div class="arr"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M6 17h20M18 9l8 8-8 8" fill="none" stroke="#E2457E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       <div class="fb">
         <svg class="ic" viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="12" width="56" height="38" rx="8" fill="#FF6FA8" stroke="#3B2D4F" stroke-width="3"/><path d="M27 22v18l15-9z" fill="#fff" stroke="#3B2D4F" stroke-width="2.5" stroke-linejoin="round"/></svg>
-        <b>YouTubeの配信画面に出る</b><p>YouTubeで見ている人にも、ギフトの演出が見えます</p>
+        <b>YouTubeの<wbr>配信画面に<wbr>出る</b><p>YouTubeで<wbr>見ている<wbr>人にも、<wbr>ギフトの<wbr>演出が<wbr>見えます</p>
       </div>
     </div>
     <div class="steps">
-      <div class="st"><span class="n">STEP 1</span><b>VTuber登録</b><p>YouTubeのアカウントでログインして、チャンネルの持ち主か確かめるだけ。</p><span class="t">1分</span></div>
-      <div class="st"><span class="n">STEP 2</span><b>OBSに「VV」を足す</b><p>設定の画面のボタンを、上から順番に押していくだけ。わんコメを使っているかどうかで、手順を出し分けます。</p><span class="t">10分くらい</span></div>
-      <div class="st"><span class="n">STEP 3</span><b>いつもどおり配信する</b><p>OBSを起動すると自動でつながって、Vぶいに「VV」付きで並びます。</p><span class="t">次からは0分</span></div>
+      <div class="st"><span class="n">STEP 1</span><b>VTuber登録</b><p>YouTubeの<wbr>アカウントで<wbr>ログインして、<wbr>チャンネルの<wbr>持ち主か<wbr>確かめるだけ。</p><span class="t">1分</span></div>
+      <div class="st"><span class="n">STEP 2</span><b>OBSに<wbr>Vぶいを<wbr>足す</b><p>設定の<wbr>画面の<wbr>ボタンを、<wbr>上から<wbr>順番に<wbr>押していくだけ。</p><span class="t">5分</span></div>
+      <div class="st"><span class="n">STEP 3</span><b>いつも<wbr>どおり配信する</b><p>次からは、<wbr>OBSを<wbr>起動するだけで<wbr>自動で<wbr>つながります。</p><span class="t">次からは<wbr>0分</span></div>
     </div>
   </div>
 </section>
 
 <section class="blk dots">
   <div class="w">
-    <div class="center"><span class="kick">よくある不安</span><h2 class="h2">始める前の「大丈夫？」</h2></div>
+    <div class="center"><span class="kick">よく<wbr>ある<wbr>不安</span><h2 class="h2">始める<wbr>前の<wbr>「大丈夫？」</h2></div>
     <div class="qa">
-      <details><summary>本当に無料？あとからお金はかからない？</summary><p><b>無料です。</b>本人登録も、OBSとつなぐのも、ギフトを受け取るのも、お金はかかりません。</p></details>
-      <details><summary>YouTubeのアカウントを勝手に操作されない？</summary><p><b>されません。</b>Vぶいが見るのは「どのチャンネルの持ち主か」だけです。動画の投稿や削除、設定の変更はできない仕組みです。</p></details>
-      <details><summary>OBSの設定、むずかしくない？</summary><p><b>ボタンを順番に押すだけ、10分くらいです。</b>一度つなげば、次からはOBSを起動するだけで自動でつながります。いまの配信画面の配置はくずれません。</p></details>
-      <details><summary>本名や口座を知られたくない</summary><p><b>リスナーに出るのはチャンネル名だけです。</b>口座や本人確認は決済会社Stripeの画面で入力するので、Vぶいにも保存されません。</p></details>
-      <details><summary>合わなかったら、やめられる？</summary><p><b>いつでもやめられます。</b>マイページの「本人登録を解除する」を押すだけ。OBSからVVを外せば、配信画面も元どおりです。</p></details>
-      <details><summary>TwitchやTikTokでも使える？</summary><p><b>いまはYouTubeの配信だけです。</b>ほかの配信サービスにも、少しずつ広げていく予定です。</p></details>
+      <details><summary>本当に<wbr>無料？<wbr>あとから<wbr>お金は<wbr>かからない？</summary><p><b>無料です。</b>本人登録も、<wbr>OBSと<wbr>つなぐのも、<wbr>ギフトを<wbr>受け取るのも、<wbr>お金は<wbr>かかりません。</p></details>
+      <details><summary>OBSの<wbr>設定、<wbr>むずかしくない？</summary><p><b>ボタンを<wbr>順番に<wbr>押すだけ、<wbr>5分ほどです。</b>一度つな<wbr>げば、<wbr>次からは<wbr>OBSを<wbr>起動するだけで<wbr>自動で<wbr>つながります。<wbr>いまの<wbr>配信画面の<wbr>配置は<wbr>くずれません。</p></details>
+      <details><summary>本名や<wbr>口座を<wbr>知られたくない</summary><p><b>リスナーに<wbr>出るのは<wbr>チャンネル名だけです。</b>口座や本人確認は<wbr>決済会社Stripeの<wbr>画面で<wbr>入力するので、<wbr>Vぶいにも<wbr>保存されません。</p></details>
+      <details><summary>合わなかったら、<wbr>やめられる？</summary><p><b>いつでも<wbr>やめられます。</b>マイページの<wbr>「本人登録を<wbr>解除する」を<wbr>押すだけ。<wbr>OBSから<wbr>Vぶいを<wbr>外せば、<wbr>配信画面も<wbr>元どおりです。</p></details>
+      <details><summary>Twitchや<wbr>TikTokでも<wbr>使える？</summary><p><b>いまは<wbr>YouTubeの<wbr>配信だけです。</b>ほかの<wbr>配信サービスにも、<wbr>少しずつ<wbr>広げていく<wbr>予定です。</p></details>
     </div>
   </div>
 </section>
@@ -402,20 +406,20 @@ footer a{color:#fff;margin:0 6px}
   <svg class="deco" style="right:16%;bottom:24px;width:30px;height:30px"><use href="#star"/></svg>
   <div class="w">
     <h2 class="h2">まずは、<span class="pk">見てみよう</span>！</h2>
-    <p>いまどんな新人さんが配信しているか、リスナーからどう見えるか。登録しなくても、そのまま見られます。</p>
+    <p>いまどんな<wbr>新人さんが<wbr>配信しているか、<wbr>リスナーから<wbr>どう<wbr>見えるか。<wbr>登録しなくても、<wbr>そのまま<wbr>見られます。</p>
     <div class="btns">
-      <a class="btn sec" href="../" data-lp="peek_last">Vぶいを見てみる</a>
-      <a class="btn pri" href="../?go=vtuber" data-lp="reg_last">無料でVTuber登録</a>
+      <a class="btn sec" href="../" data-lp="peek_last">Vぶいを<wbr>見てみる</a>
+      <a class="btn pri" href="../?go=vtuber" data-lp="reg_last">無料で<wbr>VTuber登録</a>
     </div>
   </div>
 </section>
 
 <footer>
-  <a href="../">Vぶい トップ</a><a href="../for-vtuber.html">機能をくわしく</a><a href="../guide-vtuber.html">使い方ガイド</a><a href="../reward.html">配信者の報酬</a><a href="../terms-vtuber.html">配信者向け利用条件</a><a href="../privacy.html">プライバシーポリシー</a><br>
-  公式X <a href="https://x.com/vv__buibui">@vv__buibui</a>・お問い合わせ sinjin.vtuber.lab@gmail.com
+  <a href="../">Vぶい<wbr> トップ</a><a href="../for-vtuber.html">機能を<wbr>くわしく</a><a href="../guide-vtuber.html">使い方<wbr>ガイド</a><a href="../reward.html">配信者の<wbr>報酬</a><a href="../terms-vtuber.html">配信者向け利用条件</a><a href="../privacy.html">プライバシーポリシー</a><br>
+  公式X <a href="https://x.com/vv__buibui">@vv__buibui</a>・<wbr>お問い<wbr>合わせ sinjin.vtuber.lab@gmail.com
 </footer>
 
-<div class="dock" id="dock"><a class="btn sec" href="../" data-lp="peek_dock">見てみる</a><a class="btn pri" href="../?go=vtuber" data-lp="reg_dock">無料で登録</a></div>
+<div class="dock" id="dock"><a class="btn sec" href="../" data-lp="peek_dock">見てみる</a><a class="btn pri" href="../?go=vtuber" data-lp="reg_dock">無料で<wbr>登録</a></div>
 
 <script>
 (() => {
