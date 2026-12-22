@@ -204,6 +204,22 @@ footer a{color:#fff;margin:0 6px;white-space:nowrap;display:inline-block}
 .dock .btn{flex:1;min-height:48px;font-size:15px;padding:0 8px;box-shadow:0 3px 0 var(--ink)}
 @media (min-width:900px){.dock{display:none}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.dock{transition:none}}
+
+/* ③の画面イメージ：ホームに新人の配信が並ぶ様子（Vぶいの見本画像だけを使う） */
+.mock{max-width:280px;margin:0 auto;background:#F4F3F7;border:8px solid var(--ink);border-radius:30px;padding:12px 10px 14px;overflow:hidden}
+.mk-tabs{display:flex;gap:6px;margin-bottom:10px}
+.mk-tabs span{font-size:11.5px;font-weight:900;background:#E6E3EC;border-radius:10px;padding:3px 9px;white-space:nowrap}
+.mk-tabs span.on{background:var(--ink);color:#fff}
+.mk-card{margin-bottom:12px}.mk-card:last-child{margin-bottom:0}
+.mk-th{position:relative}.mk-th img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;border:0}
+.mk-day{position:absolute;left:8px;top:8px;background:rgba(35,28,52,.88);color:var(--yel);font-size:10.5px;font-weight:900;border-radius:6px;padding:1px 7px}
+.mk-meta{display:flex;gap:8px;align-items:center;margin-top:6px}
+.mk-av{flex:none;width:30px;height:30px;border-radius:50%;background:var(--pink-l);border:2px solid var(--pink)}.mk-av.b{background:var(--sky-l);border-color:var(--sky)}
+.mk-meta b{display:block;font-size:12.5px;line-height:1.4}
+.mk-meta small{display:flex;align-items:center;gap:4px;font-size:10.5px;color:var(--sub);line-height:1.4}
+.mk-vv{background:var(--pink);color:#fff;font-weight:900;border-radius:4px;padding:0 4px;font-size:9.5px}
+/* 目立たせる文字（ピンク・黄色・マーカー）は、途中で改行せずにかたまりで次の行へ */
+.pk,.y,.hl,.bub b{display:inline-block}
 </style>
 </head>
 <body>
@@ -296,7 +312,11 @@ footer a{color:#fff;margin:0 6px;white-space:nowrap;display:inline-block}
           <p><b>新人の<wbr>あな<wbr>ただから、<wbr>輝ける<wbr>場所です。</b></p>
           <div class="mini"><span>Vぶいを<wbr>つなぐと<wbr>上の<wbr>方に<wbr>並ぶ</span></div>
         </div>
-        <div class="pic"><img src="img/watch.webp" alt="Vぶいで配信を見ている画面。ギフトのコメントが並んでいる" loading="lazy" width="780" height="1282" style="max-width:220px;margin:0 auto"><p class="cap" style="text-align:center">リスナーは<wbr>Vぶいの<wbr>中で<wbr>配信を<wbr>見て、<wbr>そのまま<wbr>ギフトを<wbr>贈れます</p></div>
+        <div class="pic"><div class="mock" aria-label="Vぶいのホームのイメージ。配信中の新人VTuberが並んでいる">
+          <div class="mk-tabs"><span class="on">配信中</span><span>配信予約</span><span>初配信</span></div>
+          <div class="mk-card"><div class="mk-th"><img src="../media/lp/vv-gift-small.jpg" alt="" loading="lazy"><span class="mk-day">デビュー3日目</span></div><div class="mk-meta"><i class="mk-av"></i><div><b>初配信！はじめまして</b><small><span class="mk-vv">VV</span>あなたのチャンネル・配信中</small></div></div></div>
+          <div class="mk-card"><div class="mk-th"><img src="../media/lp/vv-wancome.jpg" alt="" loading="lazy"><span class="mk-day">デビュー12日目</span></div><div class="mk-meta"><i class="mk-av b"></i><div><b>雑談しながらゲーム</b><small>新人VTuber・配信中</small></div></div></div>
+        </div><p class="cap" style="text-align:center">Vぶいのホーム。新人の配信だけが並びます（画面はイメージです）</p></div>
       </div>
 
       <div class="pt rev">
@@ -314,7 +334,7 @@ footer a{color:#fff;margin:0 6px;white-space:nowrap;display:inline-block}
         </div>
       </div>
     </div>
-    <div class="goal"><p>ずっと<wbr>安定して<wbr>稼ぎながら、<br><span class="y">好きな<wbr>ことに<wbr>集中できる<wbr>毎日</span>を、<br>Vぶいで<wbr>叶えよう！</p></div>
+    <div class="goal"><p>ずっと<wbr>安定して<wbr>稼ぎながら、<br><span style="white-space:nowrap"><span class="y">好きなことに集中できる毎日</span>を、</span><br>Vぶいで<wbr>叶えよう！</p></div>
   </div>
 </section>
 
