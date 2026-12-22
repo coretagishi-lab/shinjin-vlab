@@ -1,4 +1,4 @@
--- 運営レポート（report.html）のデータ（2026-12-21 田岸さん依頼）
+-- 運営レポート（vv-hq）のデータ。2026-12-22 VTuber向けLPの流入（lp）を追加（2026-12-21 田岸さん依頼）
 -- アクセス・登録の推移、VVの利用、口座登録、ギフト、継続して見ているか…をまとめて1回で返す。
 -- 運営（ADMINS）だけが呼べる。テスト用アカウント（田岸さんたちの5つ・2026-12-21 garana.mame を追加）は、最初は数えない（画面で切り替えられる）。
 -- 日付はすべて日本時間で数える。読み取りだけで、何も書き換えない。
@@ -262,6 +262,29 @@ begin
       'payouts', (select jsonb_agg(jsonb_build_object('m', period_month, 'n', n, 'gross', g, 'net', nt, 'paid', p) order by period_month)
                     from (select period_month, count(*) n, sum(gross) g, sum(net) nt, count(*) filter (where status = 'paid') p from creator_payouts where channel_id not in (select id from tc) group by 1) t)
     ) as j
+  ),
+
+  -- ── VTuber向けLP（/vtuber/・2026-12-22）：来た人 → ボタン → Vぶい本体へ → 規約同意 → 登録 → 本人登録 ──
+  lpv as (select distinct vid from ev where kind = 'visit' and meta ->> 'land' = 'lp_vtuber' and d >= (select d0 from prm)),
+  lpto as (select distinct vid from ev where kind = 'visit' and meta ->> 'src' = 'lp_vtuber' and d >= (select d0 from prm)),
+  lp as (
+    select jsonb_build_object(
+      'visitors', (select count(*) from lpv),
+      'visits', (select count(distinct visit) from ev where kind = 'visit' and meta ->> 'land' = 'lp_vtuber' and d >= (select d0 from prm)),
+      'clicked', (select count(distinct vid) from ev where kind = 'lp_click' and d >= (select d0 from prm)),
+      'clicks', (select jsonb_agg(jsonb_build_object('k', k, 'n', n) order by n desc) from (select meta ->> 'k' k, count(*) n from ev where kind = 'lp_click' and d >= (select d0 from prm) group by 1) t),
+      'to_vv', (select count(*) from lpto),
+      'to_vv_by', (select jsonb_agg(jsonb_build_object('k', k, 'n', n) order by n desc) from (select coalesce(meta ->> 'med', '不明') k, count(distinct vid) n from ev where kind = 'visit' and meta ->> 'src' = 'lp_vtuber' and d >= (select d0 from prm) group by 1) t),
+      'agree_vt', (select count(distinct e.vid) from ev e where e.vid in (select vid from lpv) and e.kind = 'terms_agree' and e.meta ->> 'role' = 'vtuber'),
+      'signup', (select count(distinct e.vid) from ev e where e.vid in (select vid from lpv) and e.kind = 'signup'),
+      'vt_reg', (select count(distinct e.vid) from ev e where e.vid in (select vid from lpv) and e.kind = 'vt_reg'),
+      'avg_sec', (select round(avg((meta ->> 'sec')::numeric)) from ev where kind = 'leave' and meta ->> 't' = 'lp_vtuber' and (meta ->> 'sec') ~ '^[0-9.]+$' and d >= (select d0 from prm)),
+      'avg_scroll', (select round(avg((meta ->> 'scroll')::numeric)) from ev where kind = 'leave' and meta ->> 't' = 'lp_vtuber' and (meta ->> 'scroll') ~ '^[0-9.]+$' and d >= (select d0 from prm)),
+      'ref', (select jsonb_agg(jsonb_build_object('k', k, 'n', n) order by n desc) from (select coalesce(meta ->> 'ref', '不明') k, count(*) n from ev where kind = 'visit' and meta ->> 'land' = 'lp_vtuber' and d >= (select d0 from prm) group by 1) t),
+      'daily', (select jsonb_agg(jsonb_build_object('d', dd.d,
+                  'visitors', (select count(distinct vid) from ev where kind = 'visit' and meta ->> 'land' = 'lp_vtuber' and ev.d = dd.d),
+                  'to_vv', (select count(distinct vid) from ev where kind = 'visit' and meta ->> 'src' = 'lp_vtuber' and ev.d = dd.d)) order by dd.d) from days dd)
+    ) as j
   )
   select jsonb_build_object(
     'at', now(), 'days', p_days, 'from', (select d0 from prm), 'to', (select d1 from prm), 'excl_test', p_excl_test,
@@ -273,7 +296,8 @@ begin
     'lis_cohort', coalesce((select j from lis_cohort), '[]'::jsonb),
     'v_cohort', coalesce((select j from v_cohort), '[]'::jsonb),
     'acq', (select j from acq),
-    'gift', (select j from gift)
+    'gift', (select j from gift),
+    'lp', (select j from lp)
   ) into res;
   return res;
 end $fn$;
