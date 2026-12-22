@@ -1200,7 +1200,7 @@ async function restAll(path, maxPages = 20) {
   return out;
 }
 // アクセス・動きの記録（2026-12-14）：ACT のものはデータを読み込む前でも記録する。meta はおまけの情報（個人を特定しないものだけ）
-const ACT = new Set(["visit", "tab", "login", "signup", "gift", "charge", "comment", "oshi_add", "watch_open", "watch_close", "leave", "ov", "err", "seg", "mode", "sort", "search", "dm_req", "dm_send", "push_on", "push_off", "share_card"]);
+const ACT = new Set(["vt_reg", "visit", "tab", "login", "signup", "gift", "charge", "comment", "oshi_add", "watch_open", "watch_close", "leave", "ov", "err", "seg", "mode", "sort", "search", "dm_req", "dm_send", "push_on", "push_off", "share_card"]);
 // 1回の訪問ごとの番号（30分以上はなれてから戻ったら新しい訪問）と、運営・テストアカウントの端末の目印（集計から外すため）
 let VID = String(Date.now().toString(36)) + Math.random().toString(36).slice(2, 7), VSTART = Date.now();
 const staffDev = () => { try { if (typeof SESSION !== "undefined" && SESSION && TESTERS.includes(String(SESSION.user?.email || "").toLowerCase())) store.set("staff", 1); } catch {} return !!store.get("staff", 0); };
@@ -2448,6 +2448,7 @@ async function authInit() {
         else {
           const taken = (r.results || []).some((x) => x.result === "taken"), added = (r.results || []).some((x) => x.result === "added");
           ownMsg = taken ? "このチャンネルは、すでに別のアカウントで登録されています。お心当たりがない場合は公式Xまでご連絡ください。" : added ? "本人登録が完了しました🎉 チャンネルの情報を取り込んで、名鑑に登録しました。" : "本人登録が完了しました🎉";
+          if (added) logEvent("vt_reg", null, {});   // 本人登録できた（LPからの流れを数えるため・2026-12-22）
           myRole = "vtuber"; store.set("myRole", "vtuber");
           const rf = store.get("vbuiRef", null);
           if (rf?.code && Date.now() - (rf.at || 0) < 30 * 864e5) {
