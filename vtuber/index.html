@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>同接2人の配信を、変えにいこう｜Vぶい（VV）for VTuber</title>
+<meta name="description" content="デビューしたての個人勢VTuberのための場所、Vぶい。新人だけの配信一覧で見つけてもらえて、登録者0人からギフトで収益化。登録は無料・1分。">
+<link rel="canonical" href="https://vvbuibui.com/vtuber/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="同接2人の配信を、変えにいこう｜Vぶい（VV）">
+<meta property="og:description" content="新人だけの配信一覧で見つけてもらえる。登録者0人から、ギフトで収益化。登録は無料・1分。">
+<meta property="og:image" content="https://vvbuibui.com/media/lp/vv-gift-big.jpg">
+<meta property="og:url" content="https://vvbuibui.com/vtuber/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@vv__buibui">
+<link rel="icon" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Chakra+Petch:wght@600;700&display=swap">
+<!-- VTuber向けのLP（2026-12-22 田岸さん依頼）：ホームにいきなり来てもVTuberへのメリットが伝わらない問題を解決する。
+     流れ：いまの悩みに気づく → VVで解決できる → でも不安あるよね → 全部大丈夫 → まずは見てみよう。
+     書いてある数字は 配信者の報酬について（reward.html）・配信者向け利用条件 と同じ。変えたらここも直すこと -->
+<style>
+:root{
+  --paper:#FBF8F3; --card:#FFFFFF; --ink:#1E1A2B; --sub:#5E5870; --line:#E7E0D5; --pink:#F2448C; --pink-ink:#C8246A; --pink-soft:#FDE6EF;
+  --dark:#16131F; --dark-2:#221E2E; --dark-ink:#F4F0F8; --dark-sub:#B4ADC4;
+  --f-h:"Dela Gothic One","Hiragino Sans","Noto Sans JP",sans-serif;
+  --f-b:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+  --f-n:"Chakra Petch","Zen Kaku Gothic New",sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.85 var(--f-b);font-feature-settings:"palt" 1;letter-spacing:.02em}
+img,video{max-width:100%;height:auto;display:block}
+a{color:inherit}
+.w{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.n{font-family:var(--f-n);letter-spacing:0}
+
+/* ヘッダー */
+.bar{display:flex;align-items:center;justify-content:space-between;padding-block:12px}
+.bar img{height:38px;width:auto}
+.bar a.peek{font-size:13px;font-weight:700;text-decoration:none;border:1.5px solid var(--ink);border-radius:999px;padding:5px 14px}
+
+/* ボタン */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 26px;border-radius:14px;font:700 16px var(--f-b);text-decoration:none;letter-spacing:.04em}
+.btn.pri{background:var(--pink);color:#fff;box-shadow:0 5px 0 var(--pink-ink)}
+.btn.pri:active{transform:translateY(3px);box-shadow:0 2px 0 var(--pink-ink)}
+.btn.sec{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+.btns{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.small{font-size:12.5px;color:var(--sub);margin-top:10px}
+
+/* ファーストビュー */
+.hero{display:grid;gap:28px;padding-block:18px 48px}
+@media (min-width:880px){.hero{grid-template-columns:1.05fr .95fr;align-items:center;padding-block:36px 72px}}
+.tag{display:inline-block;font-weight:700;font-size:13px;border-bottom:2px solid var(--pink);padding-bottom:2px;margin-bottom:14px}
+h1{font-family:var(--f-h);font-weight:400;font-size:clamp(34px,9vw,58px);line-height:1.25;margin:0 0 18px;letter-spacing:.01em}
+h1 .mk{position:relative;white-space:nowrap}
+h1 .mk::after{content:"";position:absolute;left:-2%;right:-2%;bottom:.06em;height:.32em;background:var(--pink-soft);z-index:-1;border-radius:3px}
+.hero p.lead{margin:0 0 24px;color:var(--sub);font-size:16.5px;max-width:30em}
+.shot{position:relative}
+.shot video{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;background:#000;box-shadow:0 18px 40px -18px rgba(30,26,43,.45)}
+.shot .cap{font-size:12px;color:var(--sub);margin-top:8px}
+.live{position:absolute;left:12px;top:12px;background:rgba(22,19,31,.82);color:#fff;font-size:12px;font-weight:700;border-radius:8px;padding:4px 10px;display:flex;align-items:center;gap:6px}
+.live i{width:8px;height:8px;border-radius:50%;background:#FF3B3B;display:block}
+
+/* 見出し */
+section{padding-block:56px}
+.eyebrow{font-weight:700;font-size:13px;color:var(--pink-ink);letter-spacing:.12em;margin:0 0 8px}
+h2{font-family:var(--f-h);font-weight:400;font-size:clamp(26px,6.4vw,40px);line-height:1.35;margin:0 0 14px}
+.intro{color:var(--sub);margin:0 0 28px;max-width:36em}
+
+/* 悩み：配信あるある */
+.pains{display:grid;gap:14px}
+@media (min-width:880px){.pains{grid-template-columns:repeat(3,1fr)}}
+.pain{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:20px 20px 18px}
+.pain .stat{display:flex;align-items:baseline;gap:8px;border-bottom:1px dashed var(--line);padding-bottom:12px;margin-bottom:12px}
+.pain .stat small{font-size:12px;color:var(--sub);font-weight:700}
+.pain .stat b{font-family:var(--f-n);font-size:40px;line-height:1}
+.pain .stat span{font-size:13px;color:var(--sub)}
+.pain h3{font-size:17px;margin:0 0 6px;line-height:1.5}
+.pain p{margin:0;color:var(--sub);font-size:14.5px}
+
+/* 転換 */
+.turn{background:var(--dark);color:var(--dark-ink);border-radius:24px;padding:40px 22px;text-align:center;margin-block:8px}
+.turn h2{color:#fff;margin-bottom:10px}
+.turn p{color:var(--dark-sub);margin:0 auto;max-width:32em}
+.turn .vv{font-family:var(--f-n);color:var(--pink)}
+
+/* 解決 */
+.sol{display:grid;gap:22px;align-items:center;padding-block:34px;border-top:1px solid var(--line)}
+.sol:first-of-type{border-top:0}
+.sol .media{order:2}
+@media (min-width:880px){.sol{grid-template-columns:1fr 1fr;gap:48px}.sol .media{order:0}.sol.rev .media{order:2}}
+.sol .num{font-family:var(--f-n);font-size:14px;color:var(--pink-ink);font-weight:700;letter-spacing:.1em}
+.sol h3{font-family:var(--f-h);font-weight:400;font-size:clamp(23px,5.6vw,32px);line-height:1.4;margin:4px 0 12px}
+.sol p{margin:0 0 10px;color:var(--sub)}
+.sol ul{margin:6px 0 0;padding:0;list-style:none}
+.sol li{position:relative;padding-left:20px;margin:6px 0;font-size:15px}
+.sol li::before{content:"";position:absolute;left:2px;top:.7em;width:9px;height:9px;border-radius:2px;background:var(--pink);transform:rotate(45deg)}
+.media video,.media img{width:100%;border-radius:14px;box-shadow:0 14px 34px -16px rgba(30,26,43,.4);background:#000}
+.media .cap{font-size:12px;color:var(--sub);margin-top:8px}
+.phone{max-width:270px;margin:0 auto;border:8px solid var(--dark);border-radius:28px;overflow:hidden;box-shadow:0 18px 40px -18px rgba(30,26,43,.5);background:var(--dark)}
+.phone img{border-radius:0;box-shadow:none}
+.pay{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:22px}
+.pay .row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding-block:10px}
+.pay .row:last-of-type{border-bottom:0}
+.pay .row span{font-size:14px;color:var(--sub)}
+.pay .row b{font-family:var(--f-n);font-size:30px;line-height:1.1}
+.pay .row b small{font-family:var(--f-b);font-size:13px;margin-left:2px}
+.pay .ex{margin-top:14px;background:var(--pink-soft);border-radius:12px;padding:12px 14px;font-size:14px}
+.pay .ex b{font-family:var(--f-n);font-size:22px;color:var(--pink-ink);white-space:nowrap}
+.pay .note{font-size:12px;color:var(--sub);margin:10px 0 0}
+
+/* 不安 */
+.worries{display:grid;gap:12px}
+@media (min-width:880px){.worries{grid-template-columns:1fr 1fr}}
+.wq{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:18px 18px 16px}
+.wq .q{display:flex;gap:10px;align-items:flex-start;font-weight:700;font-size:16px;line-height:1.55;margin:0 0 10px}
+.wq .q::before{content:"Q";flex:none;font-family:var(--f-n);width:26px;height:26px;border-radius:8px;background:var(--dark);color:#fff;display:grid;place-items:center;font-size:14px;margin-top:1px}
+.wq .a{display:flex;gap:10px;align-items:flex-start;margin:0;color:var(--sub);font-size:14.5px}
+.wq .a::before{content:"A";flex:none;font-family:var(--f-n);width:26px;height:26px;border-radius:8px;background:var(--pink);color:#fff;display:grid;place-items:center;font-size:14px;margin-top:1px}
+.wq .a b{color:var(--ink)}
+
+/* ステップ */
+.steps{display:grid;gap:12px;counter-reset:s}
+@media (min-width:880px){.steps{grid-template-columns:repeat(3,1fr)}}
+.step{border-top:3px solid var(--ink);padding-top:14px}
+.step .t{display:flex;align-items:baseline;gap:10px}
+.step .t b{font-family:var(--f-n);font-size:34px;line-height:1;color:var(--pink)}
+.step .t span{font-weight:700;font-size:17px}
+.step p{margin:6px 0 0;color:var(--sub);font-size:14.5px}
+.step .time{display:inline-block;font-size:12px;font-weight:700;border:1.5px solid var(--line);border-radius:999px;padding:0 10px;margin-top:8px}
+
+/* 最後 */
+.last{text-align:center;padding-block:64px 40px}
+.last h2{margin-bottom:10px}
+.last p{color:var(--sub);margin:0 auto 26px;max-width:30em}
+.last .btns{justify-content:center}
+footer{border-top:1px solid var(--line);padding-block:22px 90px;font-size:12.5px;color:var(--sub);text-align:center}
+footer a{margin:0 6px;color:var(--sub)}
+
+/* スマホの下に出る登録ボタン */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:9;background:rgba(251,248,243,.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;transform:translateY(110%);transition:transform .25s}
+.dock.on{transform:none}
+.dock .btn{flex:1;min-height:48px;font-size:15px;padding:0 10px}
+@media (min-width:880px){.dock{display:none}footer{padding-bottom:22px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.dock{transition:none}}
+</style>
+</head>
+<body>
+<header class="w bar"><a href="../" aria-label="Vぶい トップ"><img src="../logo.png" alt="Vぶい"></a><a class="peek" href="../" data-lp="peek_top">サイトを見る</a></header>
+
+<main>
+<div class="w hero">
+  <div>
+    <span class="tag">デビューしたての個人勢VTuberへ</span>
+    <h1>同接<span class="n">2</span>人の配信を、<br><span class="mk">変えにいこう。</span></h1>
+    <p class="lead">Vぶいは、新人VTuberだけを集めた配信の入り口です。新人を探しに来たリスナーに見つけてもらえて、登録者<span class="n">0</span>人の今日から、ギフトで収益化できます。</p>
+    <div class="btns">
+      <a class="btn pri" href="../?go=vtuber" data-lp="reg_hero">無料でVTuber登録（1分）</a>
+      <a class="btn sec" href="../" data-lp="peek_hero">まずはサイトを見てみる</a>
+    </div>
+    <p class="small">YouTubeのアカウントでログインするだけ。お金はかかりません。</p>
+  </div>
+  <div class="shot">
+    <video src="../media/lp/vv-gift-big.mp4" poster="../media/lp/vv-gift-big.jpg" autoplay muted loop playsinline preload="metadata" aria-label="リスナーからのギフトが配信画面いっぱいに出る見本"></video>
+    <span class="live"><i></i>VVをつないだ配信</span>
+    <p class="cap">リスナーがVぶいから贈ったギフトが、あなたの配信画面に出ます（見本・配信画面は仮のものです）</p>
+  </div>
+</div>
+
+<section class="w" id="pain">
+  <p class="eyebrow">配信、こんなことありませんか</p>
+  <h2>がんばってるのに、<br>報われない理由がある。</h2>
+  <p class="intro">配信が悪いわけじゃありません。新人には、最初から不利な仕組みになっているだけです。</p>
+  <div class="pains">
+    <div class="pain"><div class="stat"><small>同時視聴</small><b>2</b><span>人</span></div>
+      <h3>毎日配信しても、見つけてもらえない</h3>
+      <p>YouTubeのおすすめや検索は、もう人気のある配信が上に来ます。デビューしたてだと、そもそも目に入りません。</p></div>
+    <div class="pain"><div class="stat"><small>スパチャ解禁まで</small><b>500</b><span>人</span></div>
+      <h3>応援したい人がいても、受け取れない</h3>
+      <p>スーパーチャットは登録者500人から、広告の収益は1,000人から。「応援したい」と言ってくれる人がいても、新人のうちは受け取る方法がありません。</p></div>
+    <div class="pain"><div class="stat"><small>今日のコメント</small><b>0</b><span>件</span></div>
+      <h3>静かな配信で、気持ちが続かない</h3>
+      <p>誰も来ない配信を続けるのは、つらいものです。続けられなくて引退してしまう新人さんは、少なくありません。</p></div>
+  </div>
+</section>
+
+<div class="w"><div class="turn">
+  <h2>この3つ、<span class="vv">VV</span>で変えられます。</h2>
+  <p>Vぶいの合言葉は「売れる前に、諦めさせない」。いつものOBSに「VV」を1つ足すだけで、配信がこう変わります。</p>
+</div></div>
+
+<section class="w" id="solve">
+  <div class="sol">
+    <div class="media"><div class="phone"><img src="img/watch.webp" alt="Vぶいで配信を見ている画面。ギフトの演出と、贈られたギフトのコメントが並んでいる" loading="lazy" width="780" height="1282"></div><p class="cap" style="text-align:center">リスナーはVぶいの中で配信を見て、そのままギフトやコメントを送れます</p></div>
+    <div>
+      <span class="num">01｜見つけてもらえる</span>
+      <h3>新人だけの一覧で、<br>上に並ぶ。</h3>
+      <p>Vぶいに並ぶのは、デビューしたての個人勢VTuberだけ。登録者1,000人を超えた人は別の枠に移るので、人気の配信に埋もれません。</p>
+      <ul>
+        <li>本人登録すると、「いま配信中」の上の方に並びます</li>
+        <li>OBSにVVをつなぐと「VV」マークが付いて、さらに上へ</li>
+        <li>リスナーは、Vぶいの中でそのまま配信を見て、コメントやギフトを送れます</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="sol rev">
+    <div class="media">
+      <div class="pay">
+        <div class="row"><span>登録者が何人でも</span><b class="n">70<small>%</small></b></div>
+        <div class="row"><span>登録者1,000人を超えた翌月から</span><b class="n">85<small>%</small></b></div>
+        <div class="row"><span>招待ボーナスを足すと</span><b class="n">最大100<small>%</small></b></div>
+        <div class="ex">たとえば、ギフトが <b>100万</b> コイン分届いたら → 報酬は <b>70万円</b></div>
+        <p class="note">％は、届いたギフトのコインの数に対する割合です（1コイン＝1円で計算）。残高3万円以上で、月末締め・翌月25日に振り込みます。くわしくは<a href="../reward.html">配信者の報酬について</a>。</p>
+      </div>
+    </div>
+    <div>
+      <span class="num">02｜登録者0人から稼げる</span>
+      <h3>スパチャ解禁を<br>待たなくていい。</h3>
+      <p>Vぶいのリスナーが贈ったギフトは、そのままあなたの報酬になります。登録者の人数は関係ありません。デビューした今日から、応援をちゃんと受け取れます。</p>
+      <ul>
+        <li>報酬は、届いたギフトの70%から（1,000人を超えたら85%）</li>
+        <li>受け取り口座の登録は、決済会社Stripeの画面で（Vぶいは口座の情報を持ちません）</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="sol">
+    <div class="media">
+      <video src="../media/lp/vv-wancome.mp4" poster="../media/lp/vv-wancome.jpg" autoplay muted loop playsinline preload="none" aria-label="Vぶいから届いたコメントが、わんコメのコメント欄にまざって出る見本"></video>
+      <p class="cap">Vぶいからのコメントが、いつものコメント欄にまざって出ます（見本）</p>
+    </div>
+    <div>
+      <span class="num">03｜配信が盛り上がる</span>
+      <h3>ギフトとコメントが、<br>配信画面に届く。</h3>
+      <p>ギフトは、コメントに色がつくだけじゃありません。小さいギフトは画面のすみに「〇〇さんから」と出て、大きいギフトは画面いっぱいに演出が広がります。</p>
+      <ul>
+        <li>わんコメを使っていれば、YouTubeのコメントといっしょの欄に出ます</li>
+        <li>「SOS」で推してくれているリスナーにお知らせ。駆けつけた人が画面に登場します（1日1回）</li>
+        <li>毎日見に来てくれた日数やバッジが名前の横に付くので、常連さんがわかります</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="w" id="worry">
+  <p class="eyebrow">でも、ちょっと不安ですよね</p>
+  <h2>始める前の「大丈夫？」に、<br>ぜんぶ答えます。</h2>
+  <div class="worries">
+    <div class="wq"><p class="q">本当に無料？あとからお金を取られない？</p><p class="a"><span><b>無料です。</b>本人登録も、OBSとつなぐのも、ギフトを受け取るのも、お金はかかりません。</span></p></div>
+    <div class="wq"><p class="q">YouTubeのアカウントを勝手に操作されない？</p><p class="a"><span><b>されません。</b>Vぶいが見るのは「どのチャンネルの持ち主か」だけ。動画の投稿や削除、設定の変更はできない仕組みです。</span></p></div>
+    <div class="wq"><p class="q">OBSの設定、むずかしくない？</p><p class="a"><span><b>ボタンを順番に押すだけ、10分くらいです。</b>一度つなげば、次からはOBSを起動するだけで自動でつながります。いまの配信画面の配置はくずれません。</span></p></div>
+    <div class="wq"><p class="q">リスナーが少ないのに、ギフトなんて来る？</p><p class="a"><span><b>まずは、見つけてもらうところからです。</b>Vぶいに来るのは、新人の配信を探しているリスナーさん。上の方に並ぶので、YouTubeだけのときより目に入りやすくなります。</span></p></div>
+    <div class="wq"><p class="q">本名や口座を知られたくない</p><p class="a"><span><b>リスナーに出るのはチャンネル名だけです。</b>口座や本人確認は決済会社Stripeの画面で入力するので、Vぶいにも保存されません。</span></p></div>
+    <div class="wq"><p class="q">合わなかったら、やめられる？</p><p class="a"><span><b>いつでもやめられます。</b>マイページの「本人登録を解除する」を押すだけです。OBSからVVを外せば、配信画面も元どおりです。</span></p></div>
+  </div>
+</section>
+
+<section class="w" id="steps">
+  <p class="eyebrow">始め方</p>
+  <h2>今夜の配信から、使えます。</h2>
+  <div class="steps">
+    <div class="step"><div class="t"><b>1</b><span>VTuber登録</span></div><p>YouTubeのアカウントでログインして、チャンネルの持ち主か確かめるだけ。</p><span class="time">1分</span></div>
+    <div class="step"><div class="t"><b>2</b><span>OBSに「VV」を足す</span></div><p>設定の画面が、上から順番に案内します。わんコメを使っているかどうかで、手順を出し分けます。</p><span class="time">10分くらい</span></div>
+    <div class="step"><div class="t"><b>3</b><span>いつもどおり配信</span></div><p>配信を始めると、Vぶいに「VV」付きで並びます。ギフトやコメントは、配信画面に自動で出ます。</p><span class="time">次からは0分</span></div>
+  </div>
+</section>
+
+<section class="w last">
+  <h2>まずは、のぞいてみよう。</h2>
+  <p>いまどんな新人さんが配信しているか、リスナーからどう見えるか。登録しなくても、そのまま見られます。</p>
+  <div class="btns">
+    <a class="btn sec" href="../" data-lp="peek_last">Vぶいを見てみる</a>
+    <a class="btn pri" href="../?go=vtuber" data-lp="reg_last">無料でVTuber登録（1分）</a>
+  </div>
+  <p class="small">いまはYouTubeの配信だけに対応しています。</p>
+</section>
+</main>
+
+<footer class="w">
+  <a href="../">Vぶい トップ</a><a href="../for-vtuber.html">機能をくわしく</a><a href="../guide-vtuber.html">使い方ガイド</a><a href="../reward.html">配信者の報酬について</a><a href="../terms-vtuber.html">配信者向け利用条件</a><a href="../privacy.html">プライバシーポリシー</a><br>
+  公式X <a href="https://x.com/vv__buibui">@vv__buibui</a>・お問い合わせ sinjin.vtuber.lab@gmail.com
+</footer>
+
+<div class="dock" id="dock"><a class="btn sec" href="../" data-lp="peek_dock">見てみる</a><a class="btn pri" href="../?go=vtuber" data-lp="reg_dock">無料で登録（1分）</a></div>
+
+<script>
+(() => {
+  // スマホは、最初の画面のボタンが見えなくなったら下に登録ボタンを出す
+  const dock = document.getElementById("dock"), hero = document.querySelector(".hero .btns"), last = document.querySelector(".last .btns");
+  if ("IntersectionObserver" in window) {
+    let heroIn = true, lastIn = false; const upd = () => dock.classList.toggle("on", !heroIn && !lastIn);
+    new IntersectionObserver(([e]) => { heroIn = e.isIntersecting; upd(); }).observe(hero);
+    new IntersectionObserver(([e]) => { lastIn = e.isIntersecting; upd(); }).observe(last);
+  }
+  // 動画は画面に入ったときだけ再生（通信を節約）
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target; if (e.isIntersecting) { v.preload = "auto"; v.play().catch(() => {}); } else v.pause(); }), { rootMargin: "80px" });
+    document.querySelectorAll("video").forEach((v) => io.observe(v));
+  }
+  // アクセスの記録（運営レポート用）。Vぶい本体と同じ端末のIDを使う。テスト環境やプレビューでは記録しない
+  const URL_ = "https://sgmzyhvhwbqyudayboes.supabase.co/rest/v1/events", KEY = "sb_publishable_igtK18JrLPQCoKbF0U03Gg_o8fKrApc";
+  if (location.hostname !== "vvbuibui.com") return;
+  let sid = null; try { sid = JSON.parse(localStorage.getItem("sid") || "null"); if (!sid) { sid = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2); localStorage.setItem("sid", JSON.stringify(sid)); } } catch {}
+  const v = Date.now().toString(36) + Math.random().toString(36).slice(2, 7), q = new URLSearchParams(location.search);
+  const log = (kind, meta) => { try { fetch(URL_, { method: "POST", keepalive: true, headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify({ kind, session_id: sid, meta: { ...meta, v } }) }).catch(() => {}); } catch {} };
+  let rh = "direct"; try { if (document.referrer) rh = new URL(document.referrer).hostname || "direct"; } catch {}
+  log("visit", { land: "lp_vtuber", ref: rh, src: q.get("utm_source") || undefined, med: q.get("utm_medium") || undefined, dev: /iPhone|Android.+Mobile|Mobile/i.test(navigator.userAgent) ? "phone" : /iPad|Android/i.test(navigator.userAgent) ? "tablet" : "pc" });
+  document.addEventListener("click", (e) => { const a = e.target.closest("[data-lp]"); if (a) log("lp_click", { k: a.dataset.lp }); });
+  let maxS = 0; addEventListener("scroll", () => { const h = document.documentElement; maxS = Math.max(maxS, Math.round((scrollY + innerHeight) / h.scrollHeight * 100)); }, { passive: true });
+  addEventListener("pagehide", () => log("leave", { t: "lp_vtuber", sec: Math.round(performance.now() / 1000), scroll: maxS }));
+})();
+</script>
+</body>
+</html>
