@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>新人Vtuberさん、Vぶいを助けてください！｜Vぶい</title>
-<meta name="description" content="新人Vtuberを応援するために作ったVぶい。でも、配信してくれる新人さんがまだほとんどいません。いつもの配信にVぶいをつなぐだけで、力になります。">
+<title>新人Vtuberさん、助けてください！｜Vぶい</title>
+<meta name="description" content="頑張っている新人Vtuberが見つけてもらえる場所を作りたい。お願いは1つだけ、VぶいをOBSに追加して配信してください。">
 <link rel="canonical" href="https://vvbuibui.com/join/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="新人Vtuberさん、Vぶいを助けてください！｜Vぶい">
-<meta property="og:description" content="始まったばかりで、配信してくれる新人さんがまだほとんどいません。いつもの配信にVぶいをつなぐだけで、力になります。">
+<meta property="og:title" content="新人Vtuberさん、助けてください！｜Vぶい">
+<meta property="og:description" content="頑張っている新人Vtuberが見つけてもらえる場所を作りたい。お願いは1つだけ、VぶいをOBSに追加して配信してください。">
 <meta property="og:image" content="https://vvbuibui.com/vtuber/img/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -309,6 +309,43 @@ footer a{color:#fff;margin:0 6px;white-space:nowrap;display:inline-block}
 .pill .dn{color:var(--yel);font-size:1.15em;margin:0 2px}
 .msg .pls{display:inline-block;margin-top:6px;font-size:15px;font-weight:900;color:var(--ink);background:var(--yel);border:2.5px solid var(--ink);border-radius:999px;padding:2px 16px;transform:rotate(-2deg)}
 .hero h1 .hl{color:var(--pink-d)}
+
+/* 2026-12-25 「助けてください」版 */
+:root{--red:#FF3B5C;--night:#2A1F3D}
+.hx{background:radial-gradient(120% 80% at 85% 0%,rgba(255,59,92,.35),transparent 60%),var(--night);color:#fff}
+.hx .hero h1{color:#fff;font-size:clamp(32px,9vw,58px)}
+.hx .help{display:inline-block;background:var(--red);color:#fff;border:3px solid #fff;border-radius:16px;padding:0 14px;margin-top:8px;transform:rotate(-2.5deg);box-shadow:0 6px 0 #000}
+.hx .lead{color:#E9E0F7}
+.hx .tv{box-shadow:8px 8px 0 var(--red)}
+.pill.alert{background:var(--red);display:inline-flex;align-items:center;gap:8px}
+.pill.alert i{width:9px;height:9px;border-radius:50%;background:#fff;animation:blink 1s steps(2,start) infinite}
+.pill .dn{color:var(--yel);font-size:1.15em;margin:0 2px}
+@keyframes blink{to{visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.pill.alert i{animation:none}}
+.tape{height:20px;background:repeating-linear-gradient(-45deg,var(--yel) 0 16px,var(--night) 16px 32px)}
+.kick.red{color:#fff;background:var(--red)}
+.facts{display:grid;gap:12px;margin:30px auto 0;max-width:900px}
+@media (min-width:900px){.facts{grid-template-columns:repeat(3,1fr)}}
+.facts div{position:relative;background:#fff;border:3px solid var(--ink);border-left:10px solid var(--red);border-radius:16px;padding:14px 16px 12px 52px}
+.facts .fx{position:absolute;left:12px;top:14px;width:28px;height:28px;border-radius:50%;background:var(--red);color:#fff;font-weight:900;display:grid;place-items:center}
+.facts b{display:block;font-size:17px;line-height:1.5}
+.facts p{margin:2px 0 0;font-size:14px;color:var(--sub)}
+.story .worry{margin-top:26px;font-size:16px}
+.story .worry b{color:var(--ink);font-size:clamp(18px,4.8vw,22px)}
+.ask{background:var(--red);color:#fff;text-align:center;padding-block:52px 56px}
+.ask .kick{background:var(--yel);color:var(--ink);font-size:16px}
+.ask h2{font-weight:900;font-size:clamp(28px,7.6vw,46px);line-height:1.4;margin:10px 0 6px;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.ask h2 .y{display:inline-block;color:var(--ink);background:var(--yel);border:3px solid var(--ink);border-radius:12px;padding:0 10px;transform:rotate(-2deg)}
+.ask .only{font-weight:900;font-size:clamp(20px,5.4vw,26px);margin:8px 0 18px}
+.ask .mini span{color:var(--ink)}
+.hx .bar a.peek{color:var(--ink)}
+.ask .steps{text-align:left;margin-top:40px}
+.ask .st{background:#fff;color:var(--ink)}
+.last.x{background:var(--night);color:#fff}
+.last.x .h2{color:#fff;line-height:1.6}
+.last.x .y{color:var(--yel)}
+.last.x p{color:#E9E0F7}
+.bow{display:inline-block;margin-left:4px}
 </style>
 </head>
 <body>
@@ -319,16 +356,13 @@ footer a{color:#fff;margin:0 6px;white-space:nowrap;display:inline-block}
   </defs>
 </svg>
 
-<div class="dots">
+<div class="hx">
 <header class="w bar"><a href="../" aria-label="Vぶい トップ"><img src="../logo.png" alt="Vぶい"></a><a class="peek" href="../" data-lp="peek_top">サイトを<wbr>見る</a></header>
-
 <div class="w hero">
-  <svg class="deco" style="right:4%;top:150px;width:30px;height:30px"><use href="#star"/></svg>
-  <svg class="deco" style="right:6px;top:-6px;width:26px;height:26px"><use href="#spark"/></svg>
   <div class="txt">
-    <span class="pill">始まってまだ<b class="dn">3</b>日の<wbr>サイトです</span>
-    <h1>新人Vtuberさん、<br>Vぶいを<br><span class="hl nw">助けてください！</span></h1>
-    <p class="lead">新人Vtuberを<wbr>応援したくて、<br class="sp">Vぶいを<wbr>作りました。<br>でも、<wbr>配信してくれる<wbr>新人さんが<br class="sp">まだ<wbr>ほとんどいません。<br>いつもの<wbr>配信に<wbr>Vぶいを<wbr>つなぐだけで、<br class="sp">大きな<wbr>力に<wbr>なります。</p>
+    <span class="pill alert"><i></i>始まってまだ<b class="dn">3</b>日の<wbr>サイトです</span>
+    <h1>新人Vtuberさん、<br><span class="help">助けてください！</span></h1>
+    <p class="lead">頑張っている<wbr>新人Vtuberが、<br class="sp">ちゃんと<wbr>見つけて<wbr>もらえる<wbr>場所を<wbr>作りたい。<br>でも、<wbr>その<wbr>場所は<wbr>Vぶいだけでは<br class="sp">作れないんです。</p>
     <div class="btns">
       <a class="btn sec" href="../" data-lp="peek_hero">Vぶいを<wbr>見てみる</a>
       <a class="btn pri" href="../?go=vtuber" data-lp="reg_hero">力を<wbr>貸す<wbr>（無料）</a>
@@ -341,66 +375,57 @@ footer a{color:#fff;margin:0 6px;white-space:nowrap;display:inline-block}
   </div>
 </div>
 </div>
-<svg class="wave" viewBox="0 0 1440 36" preserveAspectRatio="none" aria-hidden="true"><path d="M0 18c120-18 240-18 360 0s240 18 360 0 240-18 360 0 240 18 360 0v18H0z" fill="#fff"/></svg>
+<div class="tape" aria-hidden="true"></div>
 
 <section class="blk story">
   <div class="w">
-    <div class="center"><span class="kick">新人Vtuberの<wbr>あなたへ</span><h2 class="h2">夢だった<br class="sp">Vtuberデビュー！<br><span class="pk">でも、<wbr>現実は<br class="sp">甘くなかった…</span></h2></div>
+    <div class="center"><span class="kick red">いまの<wbr>新人Vtuber</span><h2 class="h2">デビューしても、<br><span class="pk">見つけて<wbr>もらえない</span></h2></div>
     <div class="chat">
       <div class="bub">ワクワクの<wbr>初配信！<br>……<wbr>でも、<wbr>同接は<b>1人</b>。</div>
       <div class="bub r">ずっと<wbr>話しかけているのに、<br>コメントは<wbr>ひとつも<wbr>来ない。</div>
       <div class="bub">よく<wbr>見たら、<br>その<wbr>1人は<b>自分</b>だった……。</div>
     </div>
-    <p class="worry">誰にも<wbr>見つけて<wbr>もらえないのは、<br class="sp">本当に<wbr>つらいですよね。</p>
-    <p class="twist">……<wbr>実は<wbr>今、<br><span>Vぶいも<wbr>まったく<wbr>同じ<wbr>状況</span>なんです。</p>
-  </div>
-</section>
-
-<section class="born">
-  <svg class="deco" style="left:6%;top:16px;width:30px;height:30px"><use href="#star"/></svg>
-  <svg class="deco" style="right:8%;bottom:18px;width:36px;height:36px"><use href="#star"/></svg>
-  <div class="w">
-    <p class="days">Vぶい、<wbr>始まってまだ<b id="days" class="dn">3</b>日。</p>
-    <h2 class="h2">新人Vtuberさん、<br><span class="vv">助けてください！</span></h2>
-    <p>新人さんを<wbr>応援する<wbr>ために<wbr>作ったのに、<br class="sp">配信してくれる<wbr>新人さんが<br class="sp">まだ<wbr>ほとんどいません。<br>このままだと、<wbr>リスナーさんも<wbr>来てくれません。</p>
+    <div class="facts">
+      <div><span class="fx">!</span><b>大手の<wbr>配信に<wbr>埋もれる</b><p>おすすめに<wbr>出てくるのは、<br class="sp">人気の<wbr>配信ばかり。</p></div>
+      <div><span class="fx">!</span><b>同接0〜1人の<wbr>配信が<wbr>続く</b><p>話しかけても、<br class="sp">コメントが<wbr>来ない<wbr>日が<wbr>続きます。</p></div>
+      <div><span class="fx">!</span><b>スパチャは<wbr>登録者500人から</b><p>応援したい<wbr>人が<wbr>いても、<br class="sp">受け取るしくみが<wbr>ありません。</p></div>
+    </div>
+    <p class="worry">どんなに<wbr>可愛くても、<wbr>面白くても、<wbr>努力していても、<br><b>見つけて<wbr>もらえなければ、<br class="sp">誰にも<wbr>届きません。</b></p>
   </div>
 </section>
 
 <section class="blk dots">
   <div class="w">
+    <div class="center"><span class="kick">だから</span><h2 class="h2">新人Vtuberが<br><span class="pk">見つけて<wbr>もらえる<wbr>場所</span>を<br>作らなきゃいけない</h2></div>
     <div class="msg">
-      <p class="big1">どんなに<wbr>可愛くても、<br class="sp">どんなに<wbr>面白くても、<br><span class="pk">見つけて<wbr>もらえなければ<br class="sp">誰にも<wbr>届きません。</span></p>
-      <p>でも<wbr>私たちは、<wbr>新人Vtuberさんが<br class="sp">みんな<wbr>すごく<wbr>努力している<wbr>ことを<br class="sp">知っています。</p>
-      <ul class="effort">
-        <li><i>1</i>アバターを<wbr>用意して</li>
-        <li><i>2</i>サムネイルを<wbr>作って</li>
-        <li><i>3</i>慣れない<wbr>OBSと<wbr>格闘して</li>
-        <li><i>4</i>マイクも<wbr>調べて<wbr>買って</li>
-      </ul>
-      <p>その<wbr>努力が、<wbr>ちゃんと<wbr>実って<wbr>ほしい。<br><b>それが、<wbr>Vぶいを<wbr>作った<wbr>理由です。</b></p>
-    </div>
-  </div>
-</section>
-
-<section class="blk story">
-  <div class="w">
-    <div class="msg">
-      <p>Vぶいに<wbr>リスナーさんが<wbr>来てくれるのは、<br class="sp">配信している<wbr>新人さんが<wbr>いるから。<br>新人さんが<wbr>いないと、<br class="sp">何も<wbr>始まりません。</p>
+      <p>それが、<wbr>Vぶいです。<br>配信している<wbr>新人さんが<wbr>Vぶいに<wbr>並び、<br class="sp">リスナーさんが<wbr>そこから<wbr>推しを<wbr>見つけます。</p>
       <div class="cycle">
         <div class="cy"><small>はじまり</small><b>新人さんが<br>配信する</b></div><span class="ar" aria-hidden="true"></span>
         <div class="cy c2"><small>すると</small><b>リスナーさんが<br>集まる</b></div><span class="ar" aria-hidden="true"></span>
         <div class="cy c3"><small>そして</small><b>新人さんが<br>見つかる</b></div>
       </div>
-      <p>この<wbr>輪を<wbr>回す<wbr>最初の<wbr>一人に、<br class="sp">あなたが<wbr>なってくれませんか？</p>
-      <p class="big1"><span class="pk">Vぶいを<wbr>OBSに<wbr>つないで、<br class="sp">配信してください！</span><br><small class="pls">お願いします！</small></p>
-      <div class="mini center-mini"><span>いつもの<wbr>YouTube配信は<wbr>そのまま</span><span>OBSに<wbr>追加するだけ<wbr>（5分）</span><span>宣伝の<wbr>お願いは<wbr>なし</span><span>お金は<wbr>かかりません</span></div>
+      <p><b>でも<wbr>この<wbr>輪は、<wbr>配信してくれる<wbr>新人さんが<br class="sp">いないと<wbr>回りません。</b></p>
+    </div>
+  </div>
+</section>
+
+<section class="ask">
+  <div class="w">
+    <span class="kick">お願いは、<wbr>1つだけ</span>
+    <h2>Vぶいを<br class="sp"><span class="y">OBSに<wbr>追加</span>して、<br>配信してください</h2>
+    <p class="only">ただ、<wbr>それだけです。</p>
+    <div class="mini center-mini"><span>いつもの<wbr>YouTube配信は<wbr>そのまま</span><span>追加は<wbr>5分</span><span>宣伝の<wbr>お願いは<wbr>なし</span><span>お金は<wbr>かかりません</span></div>
+    <div class="steps">
+      <div class="st"><span class="n">STEP 1</span><b>Vtuber登録</b><p>配信に<wbr>使っている<wbr>YouTubeアカウントで<br>ログインします</p><span class="t">1分</span></div>
+      <div class="st"><span class="n">STEP 2</span><b>OBSに<wbr>Vぶいを<wbr>追加</b><p>画面の<wbr>案内どおりに<br>ボタンを<wbr>押すだけです</p><span class="t">5分</span></div>
+      <div class="st"><span class="n">STEP 3</span><b>いつも<wbr>どおり配信する</b><p>次からは<wbr>OBSを<wbr>起動するだけで、<br>自動で<wbr>つながります</p><span class="t">次からは<wbr>0分</span></div>
     </div>
   </div>
 </section>
 
 <section class="blk gifts">
   <div class="w">
-    <div class="center"><span class="kick">そのかわり、<wbr>Vぶいで<wbr>できる<wbr>こと</span><h2 class="h2">あなたの<wbr>魅力が、<br><span class="pk">ちゃんと<wbr>届く</span>しく<wbr>み</h2></div>
+    <div class="center"><span class="kick">まだ<wbr>始まって<b class="dn">3</b>日。<wbr>でも</span><h2 class="h2">必要な<wbr>機能は、<br><span class="pk">もう<wbr>そろっています</span></h2></div>
     <div class="pts">
       <div class="pt">
         <span class="no">1</span>
@@ -424,7 +449,6 @@ footer a{color:#fff;margin:0 6px;white-space:nowrap;display:inline-block}
         <span class="no">2</span>
         <div>
           <h3>登録者0人から<br><span class="pk">ギフトが<wbr>使える</span></h3>
-          <p>YouTubeの<wbr>スパチャは、<br class="sp">登録者500人から。<br>でも、<wbr>500人って<br class="sp">本当に<wbr>高い壁ですよね。</p>
           <p>Vぶいなら、<br class="sp">登録者0人から<wbr>ギフトを<wbr>受け取れます。<br>豪華な<wbr>エフェクトで、<br class="sp">配信が<wbr>ぱっと<wbr>華やかに<wbr>なります。</p>
         </div>
         <div class="pic"><video src="../media/lp/vv-gift-small.mp4" poster="../media/lp/vv-gift-small.jpg" autoplay muted loop playsinline preload="none" aria-label="ギフトが配信画面に出る見本"></video></div>
@@ -484,23 +508,10 @@ footer a{color:#fff;margin:0 6px;white-space:nowrap;display:inline-block}
   </div>
 </section>
 
-<section class="blk how">
+<section class="last x">
   <div class="w">
-    <div class="center"><span class="kick">参加の<wbr>しかた</span><h2 class="h2">いつもの<wbr>配信に<br><span class="pk">追加するだけ</span>です</h2></div>
-    <div class="steps">
-      <div class="st"><span class="n">STEP 1</span><b>Vtuber登録</b><p>配信に<wbr>使っている<wbr>YouTubeアカウントで<br>ログインします</p><span class="t">1分</span></div>
-      <div class="st"><span class="n">STEP 2</span><b>OBSに<wbr>Vぶいを<wbr>追加</b><p>画面の<wbr>案内どおりに<br>ボタンを<wbr>押すだけです</p><span class="t">5分</span></div>
-      <div class="st"><span class="n">STEP 3</span><b>いつも<wbr>どおり配信する</b><p>次からは<wbr>OBSを<wbr>起動するだけで、<br>自動で<wbr>つながります</p><span class="t">次からは<wbr>0分</span></div>
-    </div>
-  </div>
-</section>
-
-<section class="last">
-  <svg class="deco" style="left:8%;top:22px;width:32px;height:32px"><use href="#star"/></svg>
-  <svg class="deco" style="right:10%;top:40px;width:24px;height:24px"><use href="#spark"/></svg>
-  <div class="w">
-    <h2 class="h2">新人Vtuberさん、<br><span class="pk">Vぶいを<wbr>助けてください！</span></h2>
-    <p>あなたが<wbr>配信してくれる<wbr>ことが、<br class="sp">これから<wbr>デビューする<wbr>新人さんの<br class="sp">力にもなります。</p>
+    <h2 class="h2">だから<wbr>どうか、<br><span class="y">新人Vtuberが<br class="sp">見つけて<wbr>もらえる<wbr>場所</span>を<br>作る<wbr>ために、<br class="sp">力を<wbr>貸してください<span class="bow">🙇‍♂️</span></h2>
+    <p>あなたの<wbr>配信が、<br class="sp">次に<wbr>デビューする<wbr>新人さんの<wbr>力にもなります。</p>
     <div class="btns">
       <a class="btn sec" href="../" data-lp="peek_last">Vぶいを<wbr>見てみる</a>
       <a class="btn pri" href="../?go=vtuber" data-lp="reg_last">力を<wbr>貸す<wbr>（無料）</a>
