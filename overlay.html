@@ -392,7 +392,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   // ---- この画面に直接コメントを出す（わんコメを使っていない人向け／設定で「いつも出す」の人） ----
   function showComment(c, { cls = "", text, ms = 15000 } = {}) {
     const el = document.createElement("div"); el.className = "cm " + cls; if (c.id) el.dataset.id = c.id;
-    el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : `<span class="av">${esc([...(c.nickname || "V")][0])}</span>`}<div><b>${nickFull(c)}<i>Vぶい</i></b>${esc(text ?? c.body)}</div>`;
+    el.innerHTML = `${c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'av',textContent:'${esc([...(c.nickname || "V")][0])}'}))">` : `<span class="av">${esc([...(c.nickname || "V")][0])}</span>`}<div><b>${nickFull(c)}<i>Vぶい</i></b>${esc(text ?? c.body)}</div>`;
     const st = $("#stack"); st.appendChild(el);
     while (st.children.length > 5) st.firstChild.remove();
     el._t = setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 600); }, ms);
@@ -439,7 +439,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     const side = S.oc === "no" ? (S.pos[1] === "l" ? "l" : "r") : S.side;
     const R = side === "r", dir = R ? 1 : -1, w = vw(), h = vh(), size = 120;
     const el = document.createElement("div"); el.className = "hero fly" + (R ? "" : " l");
-    const face = c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="">` : esc([...(c.nickname || "V")][0]);
+    const face = c.avatar_url ? `<img src="${esc(c.avatar_url)}" alt="" referrerpolicy="no-referrer">` : esc([...(c.nickname || "V")][0]);
     el.innerHTML = `<div class="hb">${CAPE}<div class="face">${face}</div><span class="emb">救援</span></div><div class="tag"><em>${esc(c.nickname)}</em> さんが救援にきた！</div>`;
     $("#root").appendChild(el);
     const landX = R ? w - 560 : 560 - size, landY = Math.round(h * 0.56);
