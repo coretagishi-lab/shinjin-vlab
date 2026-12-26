@@ -11,13 +11,14 @@ begin
   if coalesce(auth.jwt() ->> 'email', '') not in ('sinjin.vtuber.lab@gmail.com', 'core.tagishi@gmail.com') then
     raise exception 'not_admin';
   end if;
-  p_days := greatest(7, least(coalesce(p_days, 30), 365));
+  -- 期間：1＝今日だけ、-1＝昨日だけ（日本時間の0時で切り替え）、7〜365＝今日までの日数（2026-12-26 田岸さん）
+  p_days := case when p_days = -1 then -1 else greatest(1, least(coalesce(p_days, 30), 365)) end;
 
   with
   -- ── 基準 ─────────────────────────────────────────────
   prm as (
-    select ((now() at time zone 'Asia/Tokyo')::date - (p_days - 1)) as d0,
-           (now() at time zone 'Asia/Tokyo')::date as d1
+    select ((now() at time zone 'Asia/Tokyo')::date - case when p_days = -1 then 1 else p_days - 1 end) as d0,
+           ((now() at time zone 'Asia/Tokyo')::date - case when p_days = -1 then 1 else 0 end) as d1
   ),
   tu as (   -- テスト用アカウント
     select id from auth.users
@@ -188,8 +189,8 @@ begin
   listeners as (
     select jsonb_build_object(
       'total', (select count(*) from lis),
-      'act7', (select count(distinct user_id) from lact2 where d > (select d1 from prm) - 7),
-      'act30', (select count(distinct user_id) from lact2 where d > (select d1 from prm) - 30),
+      'act7', (select count(distinct user_id) from lact2 where d > (select d1 from prm) - 7 and d <= (select d1 from prm)),
+      'act30', (select count(distinct user_id) from lact2 where d > (select d1 from prm) - 30 and d <= (select d1 from prm)),
       'ever', (select count(distinct user_id) from lact2),
       'days2', (select count(*) from (select user_id from lact2 group by user_id having count(distinct d) >= 2) t),
       'days5', (select count(*) from (select user_id from lact2 group by user_id having count(distinct d) >= 5) t),
@@ -231,7 +232,7 @@ begin
   ),
 
   -- ── どこから来たか（期間内の訪問） ──────────────────────
-  vis as (select * from ev where kind = 'visit' and d >= (select d0 from prm)),
+  vis as (select * from ev where kind = 'visit' and d between (select d0 from prm) and (select d1 from prm)),
   acq as (
     select jsonb_build_object(
       'ref', (select jsonb_agg(jsonb_build_object('k', k, 'n', n) order by n desc) from (select coalesce(meta ->> 'ref', '不明') k, count(*) n from vis group by 1) t),
@@ -240,13 +241,13 @@ begin
       'dev', (select jsonb_agg(jsonb_build_object('k', k, 'n', n) order by n desc) from (select coalesce(meta ->> 'dev', '不明') k, count(*) n from vis group by 1) t),
       'pwa', (select count(*) from vis where (meta ->> 'pwa') = 'true'),
       'all', (select count(*) from vis),
-      'tabs', (select jsonb_agg(jsonb_build_object('k', k, 'n', n) order by n desc) from (select coalesce(meta ->> 't', '不明') k, count(*) n from ev where kind = 'tab' and d >= (select d0 from prm) group by 1) t),
-      'leave', (select jsonb_agg(jsonb_build_object('k', k, 'n', n, 'sec', s) order by n desc) from (select coalesce(meta ->> 't', '不明') k, count(*) n, round(avg((meta ->> 'sec')::numeric) filter (where (meta ->> 'sec') ~ '^[0-9.]+$')) s from ev where kind = 'leave' and d >= (select d0 from prm) group by 1) t)
+      'tabs', (select jsonb_agg(jsonb_build_object('k', k, 'n', n) order by n desc) from (select coalesce(meta ->> 't', '不明') k, count(*) n from ev where kind = 'tab' and d between (select d0 from prm) and (select d1 from prm) group by 1) t),
+      'leave', (select jsonb_agg(jsonb_build_object('k', k, 'n', n, 'sec', s) order by n desc) from (select coalesce(meta ->> 't', '不明') k, count(*) n, round(avg((meta ->> 'sec')::numeric) filter (where (meta ->> 'sec') ~ '^[0-9.]+$')) s from ev where kind = 'leave' and d between (select d0 from prm) and (select d1 from prm) group by 1) t)
     ) as j
   ),
 
   -- ── ギフトの中身（期間内） ───────────────────────────
-  gsp as (select * from gs where d >= (select d0 from prm)),
+  gsp as (select * from gs where d between (select d0 from prm) and (select d1 from prm)),
   gift as (
     select jsonb_build_object(
       'by_gift', (select jsonb_agg(jsonb_build_object('id', t.gift_id, 'name', coalesce(gc.name, t.gift_id), 'icon', gc.icon, 'tier', gc.tier, 'n', t.n, 'coins', t.c) order by t.c desc)
@@ -256,7 +257,7 @@ begin
       'by_user', (select jsonb_agg(jsonb_build_object('nick', t.nick, 'n', t.n, 'coins', t.c, 'livers', t.l) order by t.c desc)
                     from (select user_id, max(nickname) nick, sum(qty) n, sum(price) c, count(distinct channel_id) l from gsp group by 1 order by 4 desc limit 30) t),
       'by_hour', (select jsonb_agg(jsonb_build_object('h', h, 'coins', c) order by h) from (select extract(hour from created_at at time zone 'Asia/Tokyo')::int h, sum(price) c from gsp group by 1) t),
-      'packs', (select jsonb_agg(jsonb_build_object('yen', yen, 'n', n) order by yen) from (select yen, count(*) n from buy where source = 'stripe' and d >= (select d0 from prm) group by 1) t),
+      'packs', (select jsonb_agg(jsonb_build_object('yen', yen, 'n', n) order by yen) from (select yen, count(*) n from buy where source = 'stripe' and d between (select d0 from prm) and (select d1 from prm) group by 1) t),
       'repeat_buyers', (select count(*) from (select user_id from buy where source = 'stripe' group by 1 having count(*) >= 2) t),
       'coins_left', (select coalesce(sum(remaining), 0) from buy where expires_at > now()),
       'payouts', (select jsonb_agg(jsonb_build_object('m', period_month, 'n', n, 'gross', g, 'net', nt, 'paid', p) order by period_month)
@@ -265,22 +266,22 @@ begin
   ),
 
   -- ── VTuber向けLP（/vtuber/・2026-12-22）：来た人 → ボタン → Vぶい本体へ → 規約同意 → 登録 → 本人登録 ──
-  lpv as (select distinct vid from ev where kind = 'visit' and meta ->> 'land' = 'lp_vtuber' and d >= (select d0 from prm)),
-  lpto as (select distinct vid from ev where kind = 'visit' and meta ->> 'src' = 'lp_vtuber' and d >= (select d0 from prm)),
+  lpv as (select distinct vid from ev where kind = 'visit' and meta ->> 'land' = 'lp_vtuber' and d between (select d0 from prm) and (select d1 from prm)),
+  lpto as (select distinct vid from ev where kind = 'visit' and meta ->> 'src' = 'lp_vtuber' and d between (select d0 from prm) and (select d1 from prm)),
   lp as (
     select jsonb_build_object(
       'visitors', (select count(*) from lpv),
-      'visits', (select count(distinct visit) from ev where kind = 'visit' and meta ->> 'land' = 'lp_vtuber' and d >= (select d0 from prm)),
-      'clicked', (select count(distinct vid) from ev where kind = 'lp_click' and d >= (select d0 from prm)),
-      'clicks', (select jsonb_agg(jsonb_build_object('k', k, 'n', n) order by n desc) from (select meta ->> 'k' k, count(*) n from ev where kind = 'lp_click' and d >= (select d0 from prm) group by 1) t),
+      'visits', (select count(distinct visit) from ev where kind = 'visit' and meta ->> 'land' = 'lp_vtuber' and d between (select d0 from prm) and (select d1 from prm)),
+      'clicked', (select count(distinct vid) from ev where kind = 'lp_click' and d between (select d0 from prm) and (select d1 from prm)),
+      'clicks', (select jsonb_agg(jsonb_build_object('k', k, 'n', n) order by n desc) from (select meta ->> 'k' k, count(*) n from ev where kind = 'lp_click' and d between (select d0 from prm) and (select d1 from prm) group by 1) t),
       'to_vv', (select count(*) from lpto),
-      'to_vv_by', (select jsonb_agg(jsonb_build_object('k', k, 'n', n) order by n desc) from (select coalesce(meta ->> 'med', '不明') k, count(distinct vid) n from ev where kind = 'visit' and meta ->> 'src' = 'lp_vtuber' and d >= (select d0 from prm) group by 1) t),
+      'to_vv_by', (select jsonb_agg(jsonb_build_object('k', k, 'n', n) order by n desc) from (select coalesce(meta ->> 'med', '不明') k, count(distinct vid) n from ev where kind = 'visit' and meta ->> 'src' = 'lp_vtuber' and d between (select d0 from prm) and (select d1 from prm) group by 1) t),
       'agree_vt', (select count(distinct e.vid) from ev e where e.vid in (select vid from lpv) and e.kind = 'terms_agree' and e.meta ->> 'role' = 'vtuber'),
       'signup', (select count(distinct e.vid) from ev e where e.vid in (select vid from lpv) and e.kind = 'signup'),
       'vt_reg', (select count(distinct e.vid) from ev e where e.vid in (select vid from lpv) and e.kind = 'vt_reg'),
-      'avg_sec', (select round(avg((meta ->> 'sec')::numeric)) from ev where kind = 'leave' and meta ->> 't' = 'lp_vtuber' and (meta ->> 'sec') ~ '^[0-9.]+$' and d >= (select d0 from prm)),
-      'avg_scroll', (select round(avg((meta ->> 'scroll')::numeric)) from ev where kind = 'leave' and meta ->> 't' = 'lp_vtuber' and (meta ->> 'scroll') ~ '^[0-9.]+$' and d >= (select d0 from prm)),
-      'ref', (select jsonb_agg(jsonb_build_object('k', k, 'n', n) order by n desc) from (select coalesce(meta ->> 'ref', '不明') k, count(*) n from ev where kind = 'visit' and meta ->> 'land' = 'lp_vtuber' and d >= (select d0 from prm) group by 1) t),
+      'avg_sec', (select round(avg((meta ->> 'sec')::numeric)) from ev where kind = 'leave' and meta ->> 't' = 'lp_vtuber' and (meta ->> 'sec') ~ '^[0-9.]+$' and d between (select d0 from prm) and (select d1 from prm)),
+      'avg_scroll', (select round(avg((meta ->> 'scroll')::numeric)) from ev where kind = 'leave' and meta ->> 't' = 'lp_vtuber' and (meta ->> 'scroll') ~ '^[0-9.]+$' and d between (select d0 from prm) and (select d1 from prm)),
+      'ref', (select jsonb_agg(jsonb_build_object('k', k, 'n', n) order by n desc) from (select coalesce(meta ->> 'ref', '不明') k, count(*) n from ev where kind = 'visit' and meta ->> 'land' = 'lp_vtuber' and d between (select d0 from prm) and (select d1 from prm) group by 1) t),
       'daily', (select jsonb_agg(jsonb_build_object('d', dd.d,
                   'visitors', (select count(distinct vid) from ev where kind = 'visit' and meta ->> 'land' = 'lp_vtuber' and ev.d = dd.d),
                   'to_vv', (select count(distinct vid) from ev where kind = 'visit' and meta ->> 'src' = 'lp_vtuber' and ev.d = dd.d)) order by dd.d) from days dd)
