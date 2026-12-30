@@ -1,5 +1,5 @@
-// マイ（ライバー側）の「配信の道具」：見本と説明を見て、ボタン1つでOBSに入れる（2026-12-31 田岸さん。いまはテストサイトだけ）
-//  index.html からは VVTools.mount(置く場所, 道具箱) だけを呼ぶ
+// 「配信の道具」の小さい別ウィンドウ（tools-window.html）の中身（2026-12-31 田岸さん。いまはテストサイトだけ）
+//  上：OBSに入っている道具（配信中の操作は、開いてすぐ押せる）／下：追加できる道具
 window.VVTools = (() => {
   const { TOOLS, COLORS, DOW, esc } = VVT, MAIN = "Vぶい（コメント・演出）", srcName = (id) => "Vぶい：" + TOOLS[id].name;
   let X = null, ROOT = null, DATA = {}, skew = 0, loadedFor = null, openId = null, saveT = 0, failed = false;
@@ -10,19 +10,17 @@ window.VVTools = (() => {
   const $$ = (s, e = document) => [...e.querySelectorAll(s)];
 
   const CSS = `
-.vtl{margin:18px 0 0}
-.vtl>p{margin:0 0 10px;font-size:13px;color:var(--muted);line-height:1.7}
-.vtl-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
-.vtl-c{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
-.vtl-s{height:148px;background:#4B5A78;display:grid;place-items:center;overflow:hidden;border:0;padding:0;width:100%;cursor:pointer}
-.vtl-b{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
-.vtl-b b{font-size:15px}.vtl-b p{margin:0;font-size:12.5px;line-height:1.6;color:var(--muted);flex:1}
-.vtl-r{display:flex;gap:8px;margin-top:4px}
+.vtl>p{margin:6px 0 0;font-size:12.5px;color:var(--muted);line-height:1.6}
+.vtl h2{font-size:13px;margin:16px 0 8px;color:var(--muted)}
+.vtl-c{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px;display:grid;grid-template-columns:104px minmax(0,1fr);gap:4px 12px;align-items:center}
+.vtl-s{height:78px;background:#4B5A78;border-radius:9px;display:grid;place-items:center;overflow:hidden;border:0;padding:0;width:100%;cursor:pointer}
+.vtl-b b{font-size:14.5px}.vtl-b p{margin:2px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted)}
+.vtl-r{display:flex;gap:8px;grid-column:1/-1;margin-top:4px}
 .vtl button.v{flex:1;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:700;font-size:13px;cursor:pointer;padding:6px 8px}
 .vtd button.v{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:700;font-size:13.5px;cursor:pointer;padding:8px 14px}
 .vtl button.v.p,.vtd button.v.p{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .vtl button.v:disabled,.vtd button.v:disabled{opacity:.55}
-.vtl-on{font-size:12px;font-weight:700;color:var(--ok)}
+.vtl-on{margin:0 0 8px;font-size:12px;font-weight:700;color:var(--ok)}
 .vtd{text-align:left;font-size:14px;line-height:1.7}
 .vtd h3{margin:0;font-size:18px;flex:1}.vtd h4{margin:20px 0 8px;font-size:14px}
 .vtd-t{display:flex;align-items:center;gap:10px;margin-bottom:12px}
@@ -87,14 +85,21 @@ window.VVTools = (() => {
   // ── 見た目 ──
   function paint() {
     $$("[data-vtp]").forEach((e) => { if (!e.isConnected || !e.parentElement.clientWidth) return; const id = e.dataset.vtp, c = shown(id), z = VVT.sizeOf(id, c), p = e.parentElement, big = "big" in e.dataset;
-      VVT.draw(e, id, c, { width: Math.floor(Math.min((p.clientWidth - 28), big ? 460 : 1e4, ((big ? 330 : 124) * z.w) / z.h)), now: now() }); e.style.opacity = DATA[id] && c.on === false ? .4 : 1; });
+      VVT.draw(e, id, c, { width: Math.floor(Math.min((p.clientWidth - (big ? 28 : 12)), big ? 420 : 1e4, ((big ? 260 : 66) * z.w) / z.h)), now: now() }); e.style.opacity = DATA[id] && c.on === false ? .4 : 1; });
   }
   const btns = (id) => (inObs(id) ? `<button class="v" data-vt="show" data-id="${id}">${cfgOf(id).on === false ? "画面に出す" : "画面から隠す"}</button>` : `<button class="v p" data-vt="add" data-id="${id}">OBSに追加</button>`);
+  // 開いてすぐ押せる操作（配信中に使うもの）
+  function quick(id) {
+    const c = cfgOf(id), b = (a, t, p) => `<button class="v${p ? " p" : ""}" data-vt="${a}" data-id="${id}">${t}</button>`;
+    return (id === "menu" ? b("prev", "1つ戻る") + b("next", "次へ", 1) : id === "timer" ? (c.end_at ? b("stop", "止める") + b("start", "やり直す") : b("start", "スタート", 1)) : "") + b("show", c.on === false ? "画面に出す" : "隠す") + b("open", "設定");
+  }
   function cards() {
     if (!ROOT?.isConnected) return;
-    ROOT.innerHTML = `<div class="sec-h">配信の道具</div>${X.sample ? `<p>テストサイトなので、ログインしなくても「見本のライバー」として試せます。</p>` : ""}<p>気になる道具の「説明と設定」を見て、「OBSに追加」を押すと配信画面に入ります。すべて無料です。</p>
-      ${failed ? `<p>道具を読み込めませんでした。<button class="v" data-vt="reload">もう一度読み込む</button></p>` : `<div class="vtl-g">${Object.keys(TOOLS).map((id) => `<div class="vtl-c"><button class="vtl-s" data-vt="open" data-id="${id}" aria-label="${TOOLS[id].name}の説明と設定"><div data-vtp="${id}"></div></button>
-      <div class="vtl-b"><b>${TOOLS[id].name}</b>${inObs(id) ? `<span class="vtl-on">OBSに入っています</span>` : ""}<p>${TOOLS[id].short}</p><div class="vtl-r"><button class="v" data-vt="open" data-id="${id}">説明と設定</button>${btns(id)}</div></div></div>`).join("")}</div>`}`;
+    const ids = Object.keys(TOOLS), on = ids.filter(inObs), off = ids.filter((i) => !inObs(i));
+    const card = (id, body, row) => `<div class="vtl-c"><button class="vtl-s" data-vt="open" data-id="${id}" aria-label="${TOOLS[id].name}の説明と設定"><div data-vtp="${id}"></div></button><div class="vtl-b"><b>${TOOLS[id].name}</b>${body}</div><div class="vtl-r">${row}</div></div>`;
+    ROOT.innerHTML = (X.sample ? `<p>見本のライバーとして試せます。</p>` : "") + (failed ? `<p>道具を読み込めませんでした。</p><div class="vtl-r"><button class="v" data-vt="reload">もう一度読み込む</button></div>`
+      : `${on.length ? `<h2>OBSに入っている道具</h2>${on.map((id) => card(id, cfgOf(id).on === false ? `<p>いまは画面から隠しています</p>` : "", quick(id))).join("")}` : ""}
+      ${off.length ? `<h2>追加できる道具（無料）</h2>${off.map((id) => card(id, `<p>${TOOLS[id].short}</p>`, `<button class="v" data-vt="open" data-id="${id}">説明と設定</button>${btns(id)}`)).join("")}` : ""}`);
     paint();
   }
   const field = (id, k, l, a = "") => `<label>${l}<input data-vf="${k}" value="${esc(cfgOf(id)[k])}" maxlength="24" autocomplete="off" ${a}></label>`;
@@ -164,7 +169,7 @@ window.VVTools = (() => {
     flush(); const c = cfgOf(id), n = VVT.lines(c.items, 8).length, P = { show: () => ({ on: c.on === false }), color: () => ({ color: b.dataset.v }), start: () => ({ end_at: Math.round(now() + c.min * 60e3), on: true }), stop: () => ({ end_at: null }), next: () => ({ idx: Math.min(n, +c.idx + 1) }), prev: () => ({ idx: Math.max(0, +c.idx - 1) }), first: () => ({ idx: 0 }) }[a];
     if (!P) return; await save(id, P());
     if (a === "color") $$("#vtool .vcl button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-    if (a === "show") { cards(); const o = document.querySelector("#vtool [data-obsrow]"); if (o && openId === id) o.innerHTML = obsRow(id); }
+    if (["show", "start", "stop"].includes(a)) { cards(); const o = document.querySelector("#vtool [data-obsrow]"); if (o && openId === id) o.innerHTML = obsRow(id); }
   });
   // 書いている途中の内容を集める
   function pending() {

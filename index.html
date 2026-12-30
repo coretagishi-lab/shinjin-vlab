@@ -697,6 +697,7 @@ html.wopen .view{overflow:hidden}
 .obsteps{margin:0;padding-left:1.3em;font-size:13px;line-height:1.7}
 .cbtn2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.cbtn2 .gbtn{flex:1;min-width:180px}
 .obsres{margin:0;font-size:13px;line-height:1.7}
+.toolbn{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;text-align:left;border:0;border-radius:14px;background:var(--card-navy);color:#fff;font:inherit;padding:14px 16px;margin:8px 0;cursor:pointer}.toolbn span{flex:1;min-width:0}.toolbn b{display:block;font-size:15.5px}.toolbn small{display:block;font-size:12px;line-height:1.5;color:#D9D5EA;margin-top:2px}.toolbn svg{flex:none}
 .obsman summary{font-size:13px;font-weight:700;cursor:pointer}
 .obsman p{font-size:12.5px;line-height:1.7;margin:6px 0}
 .bdg.vbc{left:58px;bottom:8px;top:auto;background:#ff5fa8;color:#fff;display:flex;align-items:center;gap:4px}
@@ -2986,19 +2987,16 @@ const obsFlag = (ch) => "obsAdded:" + ch + ":" + String(OKEYS[ch] || "").slice(0
 const isMobileUA = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const OSET0 = { pos: "bl", size: "m", show: "auto", side: "r", hero: true, peek: true, mpos: "br" };
 const overlayUrl = (k) => `${location.origin}/overlay.html?k=${encodeURIComponent(k)}${IS_TEST ? "&env=test" : ""}`;   // テストサイトから入れたOBSは、テスト用データベースにつなぐ（2026-12-31：付いておらず、テストのOBS連携が動かなかった）
-/* ---------- 配信の道具（週間予定表・カウントダウンなど）：いまはテストサイトだけ（2026-12-31 田岸さん） ---------- */
-const TOOLS_ON = IS_TEST, SAMPLE_KEY = "sample-test-liver";   // 見本のカギはテスト用データベースにだけある
-let toolsJs = null;
-const toolsLoad = () => toolsJs ||= ["js/vv-tools-def.js", "js/vv-tools.js"].reduce((p, src) => p.then(() => new Promise((ok, ng) => { const x = document.createElement("script"); x.src = src + "?v=1"; x.onload = ok; x.onerror = ng; document.head.appendChild(x); })), Promise.resolve());
-async function toolsMount() {
-  const el = $("#vvTools"); if (!el) return;
-  try {
-    await toolsLoad(); const m = MINE[0];
-    if (m && !OKEYS[m.id]) await loadKeys();
-    const key = m ? OKEYS[m.id] : SAMPLE_KEY; if (!key || !el.isConnected) return;
-    VVTools.mount(el, { SB_URL, SB_KEY, key, sample: !m, name: m ? m.custom_title || m.title : "見本のライバー", mobile: isMobileUA, store, toast, overlay, closeOv, overlayUrl, toolUrl: (k, t) => `${location.origin}/tools.html?t=${t}&k=${encodeURIComponent(k)}${IS_TEST ? "&env=test" : ""}` });
-  } catch (e) { toolsJs = null; console.error(e); }
-}
+/* ---------- 「機能を追加する」：配信の道具（週間予定表・カウントダウンなど）を小さい別ウィンドウで開く。いまはテストサイトだけ（2026-12-31 田岸さん） ---------- */
+const TOOLS_ON = IS_TEST;
+const toolsBanner = (ch = "") => !TOOLS_ON ? "" : `<button type="button" class="toolbn" data-toolwin="${esc(ch)}"><span><b>機能を追加する</b><small>週間予定表・カウントダウンなどを配信画面に出せます</small></span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>`;
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-toolwin]"); if (!b) return;
+  const url = `tools-window.html?ch=${encodeURIComponent(b.dataset.toolwin)}${IS_TEST ? "&env=test" : ""}`;
+  if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) { location.href = url; return; }   // ホーム画面のアプリでは、同じ画面で開く（「Vぶいにもどる」で戻れる）
+  const w = isMobileUA ? window.open(url, "vvtools") : window.open(url, "vvtools", `popup=yes,width=480,height=520,left=${Math.max(0, screenX + outerWidth - 520)},top=${Math.max(0, screenY + 80)}`);
+  if (w) w.focus(); else location.href = url;
+});
 // 見え方の違いの図（ミニ配信画面）
 function ocDiagram(kind) {
   const fig = `<span class="sfig"><i></i><b></b></span>`;
@@ -3140,6 +3138,7 @@ function obsBlock(m) {
     ${layoutBtn}
     ${trouble}
     ${obsLook(m.id)}
+    ${toolsBanner(m.id)}
     <details class="obsman"><summary>📖 最初の設定のやり方をもう一度見る</summary>${steps}</details>
     <details class="obsman"><summary>はじめから設定し直す（パソコンを変えた時など）</summary>
       <div class="obsreset"><p><b>OBS連携を、いちばん最初の状態にもどします。</b><br>① 先にOBSの「ソース」の「Vぶい（コメント・演出）」をクリック → 下のゴミ箱マークで消す<br>② 下のボタンを押す<br>（①をしないと、OBSがすぐつながって「設定ずみ」にもどってしまいます）</p>
@@ -3160,6 +3159,7 @@ function obsBlock(m) {
     <h4>📺 OBS連携（Vぶいのコメント・演出を配信画面に出す）</h4>
     ${stat}
     ${body}
+    ${body.includes("data-toolwin") ? "" : toolsBanner(m.id)}
     ${oc && !OC_ASK.has(m.id) ? `<p class="note2">🛡 OBSに追加されるのは<b>透明な1枚のシート</b>だけです。いまの立ち絵や枠の位置・大きさは動かしません。うっかり動かさないように、カギもかけておきます。</p>
     <details class="obsman"><summary>自分で追加する場合（くわしい人向け）</summary>
       <p>OBSの「ソース」の＋ →「ブラウザ」を追加して、URLに下を貼り付け、幅と高さをOBSの画面サイズ（ふつうは1920と1080）にしてください。</p>
@@ -4307,7 +4307,7 @@ function renderMy() {
   const adm = false ? `<div class="adm"><span>👀 運営用：見え方</span>${[["me", "自分"], ["guest", "未ログイン"], ["listener", "リスナー"], ["vtuber", "VTuber"]].map(([k, l]) => `<button data-preview="${k}" aria-pressed="${PREVIEW === k}">${l}</button>`).join("")}</div>` : "";
   if (authBusy) { el.innerHTML = adm + `<div class="own"><h3>読み込み中…</h3><p>アカウントを確認しています</p></div>`; return; }
   const gear = $("#gear"); if (gear) gear.hidden = !(loggedIn() && v !== "guest");
-  if (v === "guest") { el.innerHTML = adm + `<div class="jwrap">${joinPick(null, true)}</div>${TOOLS_ON ? `<div id="vvTools"></div>` : ""}` + footLinks; navBadge(); if (TOOLS_ON) toolsMount(); return; }
+  if (v === "guest") { el.innerHTML = adm + `<div class="jwrap">${joinPick(null, true)}</div>${toolsBanner()}` + footLinks; navBadge(); return; }
   const nick = PROFILE?.nickname || (isAdmin() ? "（プレビュー）" : "");
   const av = myAvatar();
   const vtName = v === "vtuber" && MINE[0] ? (MINE[0].custom_title || MINE[0].title) : null;
@@ -4319,10 +4319,9 @@ function renderMy() {
     <div class="sec-h">推しリスト<span>${fav.length}人・★最推し${tops.size}/3</span></div>
     ${fav.length ? `<div class="grid">${fav.map((c) => miniCard(c, false, null, true)).join("")}</div>` : `<div class="empty"><strong>まだ推しがいません</strong>気になったライバーのカードで「推しリスト登録」を押すと、ここに集まります。</div>`}
     `;
-  const vtuberView = `${ownerBox()}${TOOLS_ON ? `<div id="vvTools"></div>` : ""}${collabBox()}<div class="sec-h">🤝 コラボ相手をさがす</div><div id="myCollab"></div>`;   // コラボはVTuberタブの中だけ（2026-12-14）
+  const vtuberView = `${ownerBox()}${collabBox()}<div class="sec-h">🤝 コラボ相手をさがす</div><div id="myCollab"></div>`;   // コラボはVTuberタブの中だけ（2026-12-14）
   el.innerHTML = adm + newsBar(MINE.length > 0) + head + seg + badgeBox(role) + (role === "vtuber" ? vtuberView : listenerView);   // 説明リンクは⚙設定の下にある（2026-12-15）
   if (role === "vtuber") renderCollab();
-  if (TOOLS_ON) toolsMount();
   navBadge();
 }
 document.addEventListener("click", async (e) => {
