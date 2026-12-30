@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Vぶい 配信の道具</title>
+<!-- 「機能を追加する」を押すと開く、小さい別ウィンドウ（2026-12-31 田岸さん）。配信中に、OBSやゲーム画面のじゃまをせずに操作するためのもの -->
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#F5F5F8;--surface:#FFFFFF;--ink:#1D1A2B;--muted:#6B6880;--line:#E4E2EC;--chip:#EBEAF1;--accent:#FFAE1A;--accent-ink:#3A2600;--ok:#1A7F57}
+@media (prefers-color-scheme:dark){:root{--bg:#0F0E15;--surface:#1A1824;--ink:#F1EFF7;--muted:#9C98AE;--line:#2C2939;--chip:#25222F;--accent:#FFC24A;--accent-ink:#2A1B00;--ok:#3CC48F;color-scheme:dark}}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;-webkit-text-size-adjust:100%;touch-action:manipulation}
+[hidden]{display:none!important}
+button{touch-action:manipulation}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{max-width:640px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;gap:10px;min-height:36px}.top b{font-size:16px;flex:1}
+.top a,.top select{font:inherit;font-size:13px;color:var(--ink)}
+.top select{max-width:50%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px}
+.tag{background:#C41E52;color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:2px 8px}
+.msg{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:12px}
+.pwmask{-webkit-text-security:disc;text-security:disc}
+#vtool{position:fixed;inset:0;z-index:10;background:var(--surface);overflow:auto}
+#vtool>div{max-width:612px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 14px calc(30px + env(safe-area-inset-bottom))}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:20px;padding:9px 16px;font-size:13px;z-index:20;max-width:calc(100vw - 32px)}
+</style>
+</head>
+<body>
+<main><div class="top"><b>配信の道具</b><span class="tag" id="tag" hidden>テスト環境</span><select id="chs" aria-label="チャンネル" hidden></select><a href="./" id="back" hidden>Vぶいにもどる</a></div><div id="box"><p class="msg">読み込み中…</p></div></main>
+<div id="vtool" hidden></div><div id="toast" role="status" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="js/vv-tools-def.js?v=2"></script>
+<script src="js/vv-tools.js?v=2"></script>
+<script>
+(async () => {
+  const q = new URLSearchParams(location.search), IS_TEST = /^test\./.test(location.hostname) || q.get("env") === "test", $ = (s) => document.querySelector(s);
+  const SB_URL = IS_TEST ? "https://mlsgbbgbrwseqswtypzr.supabase.co" : "https://sgmzyhvhwbqyudayboes.supabase.co";
+  const SB_KEY = IS_TEST ? "sb_publishable_5KLfHBp2EUFE3Rp8A1FlTA_avmlr36A" : "sb_publishable_igtK18JrLPQCoKbF0U03Gg_o8fKrApc";
+  const env = IS_TEST ? "&env=test" : "", say = (t) => { $("#box").className = ""; $("#box").innerHTML = `<p class="msg">${t}</p>`; };
+  $("#tag").hidden = !IS_TEST; if (IS_TEST) $("#back").href = "./?env=test&tab=my"; $("#back").hidden = !!window.opener;
+  let tt; const toast = (t) => { const e = $("#toast"); e.textContent = t; e.hidden = false; clearTimeout(tt); tt = setTimeout(() => { e.hidden = true; }, 2200); };
+  const store = { get(k, d) { try { const v = localStorage.getItem("vvt:" + k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem("vvt:" + k, JSON.stringify(v)); } catch {} } };
+  const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const fnCall = async (fn, body, jwt) => (await fetch(`${SB_URL}/functions/v1/${fn}`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${jwt}`, "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+  const show = (key, name, sample) => VVTools.mount($("#box"), { SB_URL, SB_KEY, key, name, sample, mobile, store, toast,
+    overlay: (_, h) => { $("#vtool").innerHTML = `<div>${h}</div>`; $("#vtool").hidden = false; $("#vtool").scrollTop = 0; }, closeOv: () => { $("#vtool").hidden = true; $("#vtool").innerHTML = ""; },
+    overlayUrl: (k) => `${location.origin}/overlay.html?k=${encodeURIComponent(k)}${env}`, toolUrl: (k, t) => `${location.origin}/tools.html?t=${t}&k=${encodeURIComponent(k)}${env}` });
+  try {
+    const auth = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, detectSessionInUrl: false, flowType: "pkce" } }).auth;
+    const { data: { session } } = await auth.getSession();
+    // テストサイトでは、ログインしていなくても見本のライバーで試せる（見本のカギはテスト用データベースにだけある）
+    if (!session) return IS_TEST ? show("sample-test-liver", "見本のライバー", true) : say("Vぶいにログインしてから、もう一度開いてください。");
+    const mine = (await fnCall("owner", { action: "mine" }, session.access_token)).mine || [];
+    if (!mine.length) return IS_TEST ? show("sample-test-liver", "見本のライバー", true) : say("この機能は、本人登録したVtuberさんが使えます。");
+    const open = async (id) => { const c = mine.find((m) => m.id === id) || mine[0], { data: { session: s } } = await auth.getSession(), r = await fnCall("overlay", { action: "key", channel_id: c.id }, s.access_token); if (!r.key) return say("読み込めませんでした。もう一度開いてください。"); show(r.key, c.custom_title || c.title, false); };
+    const sel = $("#chs"); sel.hidden = mine.length < 2; mine.forEach((m) => { const o = new Option(m.custom_title || m.title, m.id); sel.add(o); }); if (mine.some((m) => m.id === q.get("ch"))) sel.value = q.get("ch"); sel.onchange = () => open(sel.value).catch(() => say("読み込めませんでした。もう一度開いてください。"));
+    await open(sel.value);
+  } catch (e) { console.error(e); say("読み込めませんでした。通信を確かめて、もう一度開いてください。"); }
+})();
+</script>
+</body>
+</html>
