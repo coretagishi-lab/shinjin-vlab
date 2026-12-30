@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Vぶい 配信の道具</title>
+<!-- OBSのブラウザソース用（2026-12-31）。1つの道具につき1枚。背景は透明。設定は Vぶいの「マイ」→「配信の道具」から -->
+<style>html,body{margin:0;background:transparent;overflow:hidden}#t{position:absolute;left:0;top:0}#err{display:none;font:700 20px/1.5 "Hiragino Sans","Yu Gothic",sans-serif;background:#C62F3A;color:#fff;border-radius:12px;padding:12px 18px;margin:8px}</style>
+</head>
+<body>
+<div id="t"></div><div id="err"></div>
+<script src="js/vv-tools-def.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search), IS_TEST = /^test\./.test(location.hostname) || q.get("env") === "test";
+  const SB = IS_TEST ? "https://mlsgbbgbrwseqswtypzr.supabase.co" : "https://sgmzyhvhwbqyudayboes.supabase.co";
+  const PK = IS_TEST ? "sb_publishable_5KLfHBp2EUFE3Rp8A1FlTA_avmlr36A" : "sb_publishable_igtK18JrLPQCoKbF0U03Gg_o8fKrApc";
+  const KEY = q.get("k") || "", id = q.get("t"), err = document.getElementById("err"), el = document.getElementById("t");
+  const say = (t) => { err.textContent = t; err.style.display = t ? "block" : "none"; };
+  if (!VVT.TOOLS[id]) return say("Vぶい：この道具は見つかりませんでした");
+  VVT.addCss();
+  let cfg = null, skew = 0, fails = 0;
+  const paint = () => { if (cfg) VVT.draw(el, id, cfg, { now: Date.now() + skew }); };
+  const fit = () => { const w = VVT.obsSize(id).w, s = innerWidth / w || 1; el.style.zoom = s; }; addEventListener("resize", fit); fit();
+  async function load() {
+    try {
+      const r = await fetch(SB + "/rest/v1/rpc/tool_get", { method: "POST", headers: { apikey: PK, "Content-Type": "application/json" }, body: JSON.stringify({ p_key: KEY, p_tool: id, p_obs: !!window.obsstudio }) });
+      const d = await r.json(); if (!r.ok) throw 0;
+      if (d.error === "bad_key") { cfg = null; el.innerHTML = ""; return say("Vぶい：このURLは使えなくなりました。Vぶいの「マイ」から入れ直してください"); }
+      skew = Date.parse(d.now) - Date.now(); cfg = d.tools[id]?.cfg || {}; fails = 0; say(""); paint();
+    } catch { if (++fails > 3 && !cfg) say("Vぶい：通信できません。インターネットの接続を確認してください"); }
+  }
+  load(); setInterval(load, 60e3); setInterval(paint, 250);
+  try { window.supabase.createClient(SB, PK, { auth: { persistSession: false, autoRefreshToken: false } }).channel("tool:" + KEY + ":" + id)
+    .on("broadcast", { event: "cfg" }, (m) => { if (m.payload) { cfg = m.payload; paint(); } }).subscribe(); } catch {}
+})();
+</script>
+</body>
+</html>

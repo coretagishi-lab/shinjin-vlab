@@ -2985,7 +2985,20 @@ const OKEYS = {}, OSET = {};
 const obsFlag = (ch) => "obsAdded:" + ch + ":" + String(OKEYS[ch] || "").slice(0, 8);
 const isMobileUA = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const OSET0 = { pos: "bl", size: "m", show: "auto", side: "r", hero: true, peek: true, mpos: "br" };
-const overlayUrl = (k) => `${location.origin}/overlay.html?k=${encodeURIComponent(k)}`;
+const overlayUrl = (k) => `${location.origin}/overlay.html?k=${encodeURIComponent(k)}${IS_TEST ? "&env=test" : ""}`;   // テストサイトから入れたOBSは、テスト用データベースにつなぐ（2026-12-31：付いておらず、テストのOBS連携が動かなかった）
+/* ---------- 配信の道具（週間予定表・カウントダウンなど）：いまはテストサイトだけ（2026-12-31 田岸さん） ---------- */
+const TOOLS_ON = IS_TEST, SAMPLE_KEY = "sample-test-liver";   // 見本のカギはテスト用データベースにだけある
+let toolsJs = null;
+const toolsLoad = () => toolsJs ||= ["js/vv-tools-def.js", "js/vv-tools.js"].reduce((p, src) => p.then(() => new Promise((ok, ng) => { const x = document.createElement("script"); x.src = src + "?v=1"; x.onload = ok; x.onerror = ng; document.head.appendChild(x); })), Promise.resolve());
+async function toolsMount() {
+  const el = $("#vvTools"); if (!el) return;
+  try {
+    await toolsLoad(); const m = MINE[0];
+    if (m && !OKEYS[m.id]) await loadKeys();
+    const key = m ? OKEYS[m.id] : SAMPLE_KEY; if (!key || !el.isConnected) return;
+    VVTools.mount(el, { SB_URL, SB_KEY, key, sample: !m, name: m ? m.custom_title || m.title : "見本のライバー", mobile: isMobileUA, store, toast, overlay, closeOv, overlayUrl, toolUrl: (k, t) => `${location.origin}/tools.html?t=${t}&k=${encodeURIComponent(k)}${IS_TEST ? "&env=test" : ""}` });
+  } catch (e) { toolsJs = null; console.error(e); }
+}
 // 見え方の違いの図（ミニ配信画面）
 function ocDiagram(kind) {
   const fig = `<span class="sfig"><i></i><b></b></span>`;
@@ -4294,7 +4307,7 @@ function renderMy() {
   const adm = false ? `<div class="adm"><span>👀 運営用：見え方</span>${[["me", "自分"], ["guest", "未ログイン"], ["listener", "リスナー"], ["vtuber", "VTuber"]].map(([k, l]) => `<button data-preview="${k}" aria-pressed="${PREVIEW === k}">${l}</button>`).join("")}</div>` : "";
   if (authBusy) { el.innerHTML = adm + `<div class="own"><h3>読み込み中…</h3><p>アカウントを確認しています</p></div>`; return; }
   const gear = $("#gear"); if (gear) gear.hidden = !(loggedIn() && v !== "guest");
-  if (v === "guest") { el.innerHTML = adm + `<div class="jwrap">${joinPick(null, true)}</div>` + footLinks; navBadge(); return; }
+  if (v === "guest") { el.innerHTML = adm + `<div class="jwrap">${joinPick(null, true)}</div>${TOOLS_ON ? `<div id="vvTools"></div>` : ""}` + footLinks; navBadge(); if (TOOLS_ON) toolsMount(); return; }
   const nick = PROFILE?.nickname || (isAdmin() ? "（プレビュー）" : "");
   const av = myAvatar();
   const vtName = v === "vtuber" && MINE[0] ? (MINE[0].custom_title || MINE[0].title) : null;
@@ -4306,9 +4319,10 @@ function renderMy() {
     <div class="sec-h">推しリスト<span>${fav.length}人・★最推し${tops.size}/3</span></div>
     ${fav.length ? `<div class="grid">${fav.map((c) => miniCard(c, false, null, true)).join("")}</div>` : `<div class="empty"><strong>まだ推しがいません</strong>気になったライバーのカードで「推しリスト登録」を押すと、ここに集まります。</div>`}
     `;
-  const vtuberView = `${ownerBox()}${collabBox()}<div class="sec-h">🤝 コラボ相手をさがす</div><div id="myCollab"></div>`;   // コラボはVTuberタブの中だけ（2026-12-14）
+  const vtuberView = `${ownerBox()}${TOOLS_ON ? `<div id="vvTools"></div>` : ""}${collabBox()}<div class="sec-h">🤝 コラボ相手をさがす</div><div id="myCollab"></div>`;   // コラボはVTuberタブの中だけ（2026-12-14）
   el.innerHTML = adm + newsBar(MINE.length > 0) + head + seg + badgeBox(role) + (role === "vtuber" ? vtuberView : listenerView);   // 説明リンクは⚙設定の下にある（2026-12-15）
   if (role === "vtuber") renderCollab();
+  if (TOOLS_ON) toolsMount();
   navBadge();
 }
 document.addEventListener("click", async (e) => {
