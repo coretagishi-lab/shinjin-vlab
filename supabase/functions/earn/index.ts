@@ -217,10 +217,10 @@ Deno.serve(async (req) => {
       const { data: unpaidRows } = await sb.from("gift_sends").select("creator_share").eq("channel_id", c.id).neq("status", "refunded").is("payout_id", null);
       const debt = await debtOf(c.id), unpaid = Math.max(0, Math.floor((unpaidRows || []).reduce((a, r) => a + Number(r.creator_share || 0), 0)) - debt);
       // なくなった取引（カード会社の取り消し・返金）。だれの支払いかは返さない
-      const { data: vr } = await sb.from("gift_share_voids").select("send_id,coins,yen,reason,state,settled_payout_id,created_at").eq("channel_id", c.id).order("id", { ascending: false }).limit(30);
+      const { data: vr } = await sb.from("gift_share_voids").select("send_id,yen,reason,state,settled_payout_id,created_at").eq("channel_id", c.id).order("id", { ascending: false }).limit(30);
       const vs = [...new Set((vr || []).map((v) => v.send_id))];
       const { data: vg } = vs.length ? await sb.from("gift_sends").select("id,created_at").in("id", vs) : { data: [] as any[] }; const vat = new Map((vg || []).map((g: any) => [g.id, g.created_at]));
-      const voids = (vr || []).filter((v) => v.state === "removed" || v.settled_payout_id || (ps.deduct_from && v.created_at >= ps.deduct_from)).map((v) => ({ at: v.created_at, gift_at: vat.get(v.send_id) || null, coins: v.coins, yen: Number(v.yen), card: v.reason === "チャージバック", state: v.state === "removed" ? "before" : v.settled_payout_id ? "done" : "next" }));
+      const voids = (vr || []).filter((v) => v.state === "removed" || v.settled_payout_id || (ps.deduct_from && v.created_at >= ps.deduct_from)).map((v) => ({ at: v.created_at, gift_at: vat.get(v.send_id) || null, yen: Number(v.yen), card: v.reason === "チャージバック", state: v.state === "removed" ? "before" : v.settled_payout_id ? "done" : "next" }));
       // 今月の獲得コイン（日ごと）：円ではなくコインの数で見せる
       const { data: mrows } = await sb.from("gift_sends").select("created_at,price,void_coins").eq("channel_id", c.id).neq("status", "refunded").gte("created_at", jstMonthStart()).limit(20000);
       const dm = new Map<string, { coins: number; n: number }>(); let month_coins = 0;
