@@ -1262,27 +1262,37 @@ async function load(refresh = false) {
   try {
     const cache = refresh ? null : await idb.get(IS_TEST ? "data1-test" : "data1");
     const age = cache ? Date.now() - cache.t : Infinity, chAge = cache ? Date.now() - (cache.chT || cache.t) : Infinity;
-    let c, s, chT = Date.now();
+    // 2026-12-31：どれか1つでも失敗すると全部を捨てていて、混んだときに「配信中0」になっていた。
+    //   配信中の一覧（軽い）だけは必ず読み、ほかが読めなければ、この端末に保存した前回の分で補う（load.part＝あとで取り直す）
+    let c, s, chT = Date.now(), part = false;
+    const liveQ = () => restAll(`streams?select=${ST_COLS}&status=eq.live&order=updated_at.desc`, 2);
+    const chQ = () => restAll(`channel_list?select=${CH_COLS}&order=listed_at.asc,id.asc`);
     if (cache && age < 6 * 3600e3 && cache.wm && cache.CH?.length) {
       const fresh = chAge < 3600e3;
       const [c1, d] = await Promise.all([
-        fresh ? cache.CH : restAll(`channel_list?select=${CH_COLS}&order=listed_at.asc,id.asc`),
-        streamsSince(cache.wm),
+        fresh ? cache.CH : chQ().catch(() => { part = true; return null; }),
+        streamsSince(cache.wm).catch(() => { part = true; return liveQ(); }),
       ]);
       if (d.length >= 1000) throw new Error("too_many_changes");   // 変わった数が多すぎる時は全部取り直す（下へ）
-      c = c1; if (fresh) chT = cache.chT || cache.t;
-      s = mergeStreams(cache.ST || [], d); ST_WM = wmOf(d, cache.wm);
+      c = c1 || cache.CH; if (fresh || !c1) chT = cache.chT || cache.t;
+      s = mergeStreams(cache.ST || [], d); ST_WM = part ? cache.wm : wmOf(d, cache.wm);
     }
     if (!s) {
-      [c, s] = await Promise.all([   // 2026-12-31：登録者の伸び（channel_gain30）はいちばん重く、混むと全体が読めなくなっていたので、名鑑のランキングで選んだ人だけが読む（loadGain）
-        restAll(`channel_list?select=${CH_COLS}&order=listed_at.asc,id.asc`),
-        restAll(`streams?select=${ST_COLS}&status=neq.none&order=updated_at.desc`, 3),
+      // 2026-12-31：登録者の伸び（channel_gain30）はいちばん重く、混むと全体が読めなくなっていたので、名鑑のランキングで選んだ人だけが読む（loadGain）
+      const back = await idb.get(IS_TEST ? "data1-test" : "data1");
+      const [c1, lv, all] = await Promise.all([
+        chQ().catch((e) => { if (!back?.CH?.length) throw e; part = true; return null; }),
+        liveQ(),
+        restAll(`streams?select=${ST_COLS}&status=neq.none&order=updated_at.desc`, 3).catch(() => { part = true; return null; }),
       ]);
-      ST_WM = wmOf(s);
+      c = c1 || back.CH; if (!c1) chT = back.chT || back.t || 0;
+      s = mergeStreams(all || (back?.ST || []).filter((x) => x.status !== "live"), lv);
+      ST_WM = all ? wmOf(all) : back?.wm || wmOf(lv);
     }
+    load.part = part;
     load.rawCH = c; load.chT = chT; ST_RAW = s;
     CH = c.map((x) => ({ ...x })); ST = s; DAILY = []; live = true;
-    cacheSave();
+    if (!part) { cacheSave(); load.partN = 0; } else if ((load.partN = (load.partN || 0) + 1) <= 4) setTimeout(async () => { if (document.hidden) return; try { await load(true); await loadOverlayStatus(); if (!curId && !watchVid) refreshCurrent(); } catch {} }, 30000 * load.partN * (0.7 + Math.random() * 0.6));
     const pR = loadRescue(); loadOverlayStatus().then(() => { if (typeof tab !== "undefined" && tab === "home") renderHome(); return pR; }).then(() => heroCheck(), () => {});
   } catch (e) {
     if (e?.message === "too_many_changes") return load(true);
