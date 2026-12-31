@@ -115,6 +115,7 @@
   - /join/ の流れ：①助けてください ②今の新人Vtuberの現状 ③だから見つけてもらえる場所が必要 ④お願いは1つだけ ⑤機能はもうそろっている ⑥力を貸してください。
   - 文字原稿（田岸さんが直す用）：https://docs.google.com/document/d/18Q0sHRJLWb4JukVyaBFnqJjZJZvPx-8QYQgkgfl9rBU/edit
   - 計測は `land=lp_join`。運営レポートのLPの欄は今 `lp_vtuber` しか数えていない（足すには hq_report と vv-hq の両方を直す）。
+  - **LPのヒートマップ**（2026-12-31）：`js/lp-heat.js` が /vtuber/ と /join/ の押した場所・見た時間・どこまで見たかを events（kind=`lp_heat`）に記録。集計は `hq_heat`（`20261231c_hq_heat.sql`）、見る場所は vv-hq の「ヒートマップ」。`?heat=1` は vv-hq が枠の中に開く下敷き用で、記録しない。区画（section など）の並びやクラス名を変えると新しい図として数え直しになる。新しいLPに付けるときは、記録の中で `window.LPH = { log, p }` を置き、最後に lp-heat.js を読み込み、vv-hq の `LP_PATH` に足す。
 - ショート動画も同じ流れ（同接1人 → 見つけてもらえない → お願いは1つだけ → 助けてください）で作る予定。
 - 新しく登録したVtuberには、公式アカウントからウェルカムメッセージが1回届く（`20261224_vt_welcome_dm.sql`）。
 
