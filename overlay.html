@@ -1244,7 +1244,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     timer = setTimeout(poll, rtOK ? 30000 : 2000);
   }
   applySettings();
-  if (!DEMO) { realtime(); ocInit().then(poll); dressLoad(); setInterval(dressLoad, 60e3); }
+  if (!DEMO) { realtime(); ocInit().then(poll); dressLoad(); let dn = 0; setInterval(() => { if (!rtOK || ++dn % 5 === 0) dressLoad(); }, 60e3); }   // 着せ替えの変更は通知ですぐ届くので、聞き直しは5分ごと（通知が切れているときだけ1分ごと）
   // わんコメが起動しているかを10秒ごとに確かめる
   //  ・閉じた → Vぶいのコメントは、この画面のすみっこに自動で出す
   //  ・また起動した → すみっこのコメントはすっと消して、また わんコメ（YouTubeのコメント）に混ぜて出す

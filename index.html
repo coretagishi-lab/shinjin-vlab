@@ -1256,6 +1256,18 @@ async function streamsSince(wm) {
   const since = new Date(Date.parse(wm) - 60e3).toISOString();
   return rest(`streams?select=${ST_COLS}&updated_at=gt.${encodeURIComponent(since)}&order=updated_at.desc&limit=1000`);
 }
+// 控え（2026-12-31）：名鑑と配信一覧を10分ごとに1つのファイルにしたもの（supabase/functions/snap）。
+//   開いた人は、データベースから丸ごと読む代わりにこれを読み、控えのあとで変わった配信だけを聞く。読めない・古すぎるときは前と同じくデータベースから読む
+async function snapGet() {
+  if (IS_TEST) return null;
+  try {
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 12e3);
+    const r = await fetch(`${SB_URL}/storage/v1/object/public/snap/list.json?m=${Math.floor(Date.now() / 120e3)}`, { signal: ac.signal }); const d = r.ok ? await r.json() : null; clearTimeout(to);
+    const age = d ? Date.now() - d.t : Infinity;
+    if (age > 10 * 60e3) setTimeout(() => fetch(`${SB_URL}/functions/v1/snap`).catch(() => {}), Math.random() * 3000);   // 古くなっていたら、作り直しを頼む（何人が頼んでも9分に1回だけ）
+    return d?.wm && d.CH?.length && age < 6 * 3600e3 ? d : null;
+  } catch { return null; }
+}
 let cacheT = null;
 const cacheSave = () => { clearTimeout(cacheT); cacheT = setTimeout(() => idb.set(IS_TEST ? "data1-test" : "data1", { t: Date.now(), chT: load.chT || Date.now(), CH: load.rawCH || [], ST: ST_RAW, wm: ST_WM }), 3000); };
 async function load(refresh = false) {
@@ -1270,12 +1282,20 @@ async function load(refresh = false) {
     if (cache && age < 6 * 3600e3 && cache.wm && cache.CH?.length) {
       const fresh = chAge < 3600e3;
       const [c1, d] = await Promise.all([
-        fresh ? cache.CH : chQ().catch(() => { part = true; return null; }),
+        fresh ? cache.CH : snapGet().then((x) => x?.CH || chQ()).catch(() => { part = true; return null; }),
         streamsSince(cache.wm).catch(() => { part = true; return liveQ(); }),
       ]);
       if (d.length >= 1000) throw new Error("too_many_changes");   // 変わった数が多すぎる時は全部取り直す（下へ）
       c = c1 || cache.CH; if (fresh || !c1) chT = cache.chT || cache.t;
       s = mergeStreams(cache.ST || [], d); ST_WM = part ? cache.wm : wmOf(d, cache.wm);
+    }
+    if (!s) {
+      const x = await snapGet();
+      const d = x && await streamsSince(x.wm).catch(() => null);
+      if (x && (!d || d.length < 1000)) {   // 控えのあとの変わった分が読めなくても、控えだけで先に出す（あとで取り直す）
+        if (!d) part = true;
+        c = x.CH; s = mergeStreams(x.ST, d || []); ST_WM = d ? wmOf(d, x.wm) : x.wm;
+      }
     }
     if (!s) {
       // 2026-12-31：登録者の伸び（channel_gain30）はいちばん重く、混むと全体が読めなくなっていたので、名鑑のランキングで選んだ人だけが読む（loadGain）
@@ -1295,7 +1315,7 @@ async function load(refresh = false) {
     if (!part) { cacheSave(); load.partN = 0; } else if ((load.partN = (load.partN || 0) + 1) <= 4) setTimeout(async () => { if (document.hidden) return; try { await load(true); await loadOverlayStatus(); if (!curId && !watchVid) refreshCurrent(); } catch {} }, 30000 * load.partN * (0.7 + Math.random() * 0.6));
     const pR = loadRescue(); loadOverlayStatus().then(() => { if (typeof tab !== "undefined" && tab === "home") renderHome(); return pR; }).then(() => heroCheck(), () => {});
   } catch (e) {
-    if (e?.message === "too_many_changes") return load(true);
+    if (e?.message === "too_many_changes") return load(true);   // 控えから取り直す（控えのあとの変更も多すぎるときは、上でデータベースから読む）
     if (refresh && live) throw e; // 引っぱって更新で通信できなかった時は、今の表示をそのまま残す
     // データベースが一時的に混んで読めなかった時（2026-12-08 検索から開いて「配信中0」になった件）：
     //  この端末に保存した前回の一覧があればそれを出し、なければ同梱の控えを出す。裏で自動でやり直し、読めたら画面を差し替える
@@ -1896,8 +1916,9 @@ function vbfStart(cid) {
   vbfStop(); VBF.cid = cid; VBF.after = 0;
   if (!GCAT?.gifts?.length && !GCAT_LAST) giftApi({ action: "catalog" }).then(gCatSave).catch(() => {});   // ギフトの名前を出すために一覧を読んでおく
   const ytOn = () => !$("#wLower [data-wtab='vv']") || $("#wLower [data-wtab='yt']")?.getAttribute("aria-pressed") === "true";
+  let last = 0, want = 0, soonT = 0, tries = 0;
   const tick = async () => {
-    if (!watchVid || VBF.cid !== cid || VBF.busy || document.hidden) return; VBF.busy = true;   // 画面を見ていない間は取りに行かない（2026-12-15）
+    if (!watchVid || VBF.cid !== cid || VBF.busy || document.hidden) return; VBF.busy = true; last = Date.now();   // 画面を見ていない間は取りに行かない（2026-12-15）
     try {
       if (!VBF.after && $("#wLower .w-vv")) {   // はじめに、この配信でこれまでに届いた分をさかのぼって出す
         const h = await fetch(`${SB_URL}/functions/v1/vfeed`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ channel_id: cid }) }).then((x) => x.json()).catch(() => ({}));
@@ -1905,14 +1926,26 @@ function vbfStart(cid) {
         vvReset(); (h.items || []).forEach((c) => vvAdd(c));
         if (h.last) VBF.after = h.last;
       }
-      const r = await giftApi({ action: "feed", channel_id: cid, after: VBF.after });
+      const r = await giftApi({ action: "feed", channel_id: cid, after: VBF.after, want });
+      if (VBF.cid !== cid) { VBF.busy = false; return; }
       if (r.ok) { const first = !VBF.after; VBF.after = r.last || VBF.after; if (!first) (r.items || []).forEach((c) => { vvAdd(c); gplFeed(c); if (ytOn()) vbfShow(c); }); }
       if (first0) { first0 = false; vvEmpty(); }
     } catch {}
     VBF.busy = false;
+    if (want > VBF.after && tries < 2) { tries++; soon(900); }   // 合図は来たのに、まだ受け取れていない
   };
   let first0 = true;
-  tick(); VBF.t = setInterval(tick, 4000);
+  // 2026-12-31：4秒ごとに聞きに行くのをやめて、「新しいのが来た」の合図が来たら取りに行く（早く出て、軽い）。
+  //   合図がつながっていないときだけ、いままで通り4秒ごと。つながっていても、取りこぼしの用心に20秒ごとに聞く
+  //   コメントが次々に来ても、取りに行くのは2秒に1回まで（まとめて受け取る）
+  const soon = (ms) => { if (soonT) return; soonT = setTimeout(() => { soonT = 0; if (VBF.busy) return soon(300); tick(); }, Math.max(ms, last + 2000 - Date.now())); };
+  let rt = false;
+  try {
+    VBF.ch = AUTH?.channel?.(`vvfeed:${cid}`);
+    VBF.ch?.on("broadcast", { event: "new" }, (m) => { const id = Number(m.payload?.id) || 0; if (id && id <= VBF.after) return; want = Math.max(want, id); tries = 0; soon(Math.random() * 400); })
+      .subscribe((st) => { rt = st === "SUBSCRIBED"; });
+  } catch {}
+  tick(); VBF.t = setInterval(() => { if (!rt || Date.now() - last > 19e3) tick(); }, 4000);
 }
 // Vぶいのコメント欄：1行ずつ足す。同じ人の同じギフトの連打は1行にまとめて「×N」だけ増やす。いちばん下を見ているときだけ自動で下へ
 // ---- ギフトの札の列（タブのすぐ下）：誰かがギフトを贈ったら、色つきの札を横に並べる（2026-12-20 田岸さん） ----
@@ -2020,7 +2053,7 @@ function vvAdd(c) {
   if (near) b.scrollTop = b.scrollHeight;
   return el;
 }
-function vbfStop() { clearInterval(VBF.t); VBF.cid = null; }
+function vbfStop() { clearInterval(VBF.t); VBF.cid = null; if (VBF.ch) { try { AUTH.removeChannel(VBF.ch); } catch {} VBF.ch = null; } }
 function vbfShow(c) {
   const box = $("#wLower .w-chat"); if (!box) return;
   let f = box.querySelector(".w-vbf"); if (!f) { box.insertAdjacentHTML("beforeend", `<div class="w-vbf" aria-live="polite"></div>`); f = box.querySelector(".w-vbf"); }
@@ -4152,7 +4185,7 @@ document.addEventListener("submit", async (e) => {
   const ta = $("#dmText"), v = ta.value.trim(); if (!v) return;
   const d = await dmRpc("dm_send", { p_to: DM.peer, p_body: v }); if (d) { ta.value = ""; dmLoad(false); logEvent("dm_send", null); }
 });
-setInterval(() => { if (!document.hidden) dmPoll(); }, 30000);
+setInterval(() => { if (!document.hidden) dmPoll(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) dmPoll(); });
 
 /* ---------- LP・ガイドを下から出るシートで開く ---------- */
@@ -4823,8 +4856,12 @@ function gtkStart() {
   if (gtkStart.on) return; gtkStart.on = true;
   setInterval(gtkNext, 2000);   // 画面を切り替えたあと、その画面で流せるものを流す
   try {
-    AUTH?.channel?.("vbui-gift-ticker")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "gift_ticker" }, (p) => gtkPush(p?.new))
+    // 2026-12-31：データベースの見張り（postgres_changes）は、だれかが開いている間ずっと1秒に10回データベースを調べていて重かった。
+    //   大きいギフトが確定したときだけ届く合図に変えた（gift 関数の shown）。中身は合図のあとで読む
+    let at = 0, wait = 0;
+    const pull = async () => { wait = 0; at = Date.now(); try { (await rest(`gift_ticker?select=*&unit_price=gte.30000&created_at=gte.${encodeURIComponent(new Date(Date.now() - GTK_STALE).toISOString())}&order=id.desc&limit=10`)).reverse().forEach(gtkPush); } catch {} };
+    AUTH?.channel?.("vvticker")
+      .on("broadcast", { event: "new" }, () => { if (!wait) wait = setTimeout(pull, Math.max(Math.random() * 1500, at + 8000 - Date.now())); })
       .subscribe();
   } catch (e) { console.log("ticker", e); }
 }
@@ -5014,7 +5051,7 @@ load().then(() => {
   setInterval(() => { if (tab === "home" && !curId && !HP?.target) renderHome(); }, 60000);
   // 1分ごとに「最近変わった配信」だけ取りに行く（配信が始まったら1〜2分でホームに出す）。
   //  全部の取り直しはしない（2026-12-02 送信量対策）。画面を裏に回している間は止め、戻ってきたらすぐ追いつく
-  setInterval(streamsDelta, 30000);   // 配信が始まったら早めにホームに出す（2026-12-21）
+  setInterval(streamsDelta, 45000 + Math.random() * 15000);   // 配信が始まったら早めにホームに出す（2026-12-21）
   document.addEventListener("visibilitychange", () => { if (!document.hidden) streamsDelta(); });
 });
 })();

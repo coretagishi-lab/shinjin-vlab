@@ -37,8 +37,7 @@ select public.refresh_channel_gain_cache(), public.refresh_channel_month_cache()
 create or replace view public.channel_gain30 with (security_invoker = false) as select channel_id, gain, days from public.channel_gain_cache;
 create or replace view public.channel_month_views as select channel_id, viewers_month, impressions_month, clicks_month from public.channel_month_cache;
 
-select cron.schedule('vtuber-gain-cache', '26 * * * *', 'select public.refresh_channel_gain_cache()');
-select cron.schedule('vtuber-month-cache', '4-59/10 * * * *', 'select public.refresh_channel_month_cache()');
+-- いつ計算し直すかは、下の 5) にまとめた
 
 -- 2) 変わったチャンネルだけ書きかえる
 create or replace function public.refresh_channel_stats_cache() returns void language sql security definer set search_path = public as $f$
@@ -66,5 +65,33 @@ begin
   end if;
   return new;
 end $f$;
+
+-- 5) 統計は1日1回（毎朝4時40分）にする（2026-12-31 田岸さん「1日1回、これくらい増えたとわかればいい」）
+--    前は、配信回数・合計時間・最高同接の集計を5分ごとに全員分やり直していて、裏で動く処理の中でいちばん重かった
+create or replace function public.refresh_daily_caches() returns void language plpgsql security definer set search_path = public as $f$
+begin
+  perform refresh_channel_stats_cache(); perform refresh_channel_gain_cache(); perform refresh_channel_month_cache();
+end $f$;
+-- 新しく入ったチャンネルだけは、朝を待たずに1時間ごとに数を入れる（まだ数がない人だけなので軽い）
+create or replace function public.fill_channel_stats_cache() returns void language sql security definer set search_path = public as $f$
+  insert into channel_stats_cache (channel_id, stream_count, total_stream_sec, best_peak_viewers, updated_at)
+  select c.id, x.n, x.sec, x.pk, now()
+    from channels c cross join lateral (
+      select count(*) filter (where ok) n, coalesce(sum(least(extract(epoch from coalesce(s.actual_end_at, now()) - s.actual_start_at), 86400)) filter (where ok), 0)::bigint sec, max(s.peak_viewers) pk
+        from (select *, actual_start_at is not null and ((status = 'ended' and actual_end_at is not null) or status = 'live') ok from streams where channel_id = c.id) s) x
+   where not exists (select 1 from channel_stats_cache k where k.channel_id = c.id)
+  on conflict (channel_id) do nothing;
+$f$;
+revoke all on function public.refresh_daily_caches(), public.fill_channel_stats_cache() from public, anon, authenticated;
+select cron.schedule('vtuber-daily-cache', '40 19 * * *', 'select public.refresh_daily_caches()');
+select cron.schedule('vtuber-stats-new', '7 * * * *', 'select public.fill_channel_stats_cache()');
+select cron.unschedule(jobid) from cron.job where jobname = 'vtuber-channel-stats-cache';
+
+-- 6) ギフトの帯は合図（broadcast）で届くようにしたので、データベースの見張りをやめる（だれかが開いている間ずっと1秒に10回調べていた）
+do $d$ begin
+  if exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'gift_ticker') then
+    alter publication supabase_realtime drop table public.gift_ticker;
+  end if;
+end $d$;
 
 select 'speed ready' as ok;

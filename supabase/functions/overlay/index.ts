@@ -5,6 +5,7 @@ const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Max-Age": "86400",   // 送る前の「聞いてもいいですか」の通信を、毎回しないようにする（2026-12-31）
 };
 const j = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, URL0 = Deno.env.get("SUPABASE_URL")!;
@@ -79,12 +80,23 @@ async function liveCheck(ch: string) {
   });
   if (rows.length) await sb.from("streams").upsert(rows, { onConflict: "id" });
 }
+// 演出画面のURLの鍵：1回のギフトごとに読まないよう、30秒だけ覚えておく
+const OKEY = new Map<string, { at: number; key: string }>();
+async function ovlKey(ch: string) {
+  const c = OKEY.get(ch); if (c && Date.now() - c.at < 30e3) return c.key;
+  const { data: k } = await sb.from("overlay_keys").select("key").eq("channel_id", ch).maybeSingle();
+  if (OKEY.size > 2000) OKEY.clear(); if (k?.key) OKEY.set(ch, { at: Date.now(), key: k.key }); else OKEY.delete(ch);
+  return k?.key || "";
+}
 async function notify(ch: string, event: string, payload: Record<string, unknown>) {
   try {
-    const { data: k } = await sb.from("overlay_keys").select("key").eq("channel_id", ch).maybeSingle();
-    if (!k?.key) return;
+    const key = await ovlKey(ch); if (!key) return;
+    // 視聴画面には「新しいのが来たよ」の合図だけ送る（中身は feed で受け取る。合図を偽物が送っても、読みに来るだけで何も出ない）
+    const last = event === "items" ? Math.max(0, ...((payload.items as any[]) || []).map((x) => Number(x?.id) || 0)) : 0;
+    const messages: any[] = [{ topic: `ovl:${key}`, event, payload, private: false }];
+    if (last) messages.push({ topic: `vvfeed:${ch}`, event: "new", payload: { id: last }, private: false });
     const r = await fetch(`${URL0}/realtime/v1/api/broadcast`, { method: "POST", headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: [{ topic: `ovl:${k.key}`, event, payload, private: false }] }) });
+      body: JSON.stringify({ messages }) });
     if (!r.ok) console.log("notify", r.status, await r.text());
   } catch (e) { console.log("notify", String(e)); }
 }
@@ -133,9 +145,15 @@ Deno.serve(async (req) => {
       const patch: Record<string, unknown> = { channel_id: k.channel_id, last_seen: new Date().toISOString(), updated_at: new Date().toISOString() };
       if (typeof body.onecomme === "boolean") patch.onecomme = body.onecomme;
       if (Number.isInteger(body.ack)) patch.last_test_ack = body.ack;
-      const { data: prevSt } = await sb.from("overlay_status").select("live_checked_at").eq("channel_id", k.channel_id).maybeSingle();
+      // 2026-12-31：1回の連絡でデータベースを順番に5回読んでいたのを、同時に3つにまとめた
+      const after = Number.isInteger(body.after) ? body.after : 0;
+      const [{ data: prevSt }, lr, { data: items }] = await Promise.all([
+        sb.from("overlay_status").upsert(patch).select("live_checked_at").maybeSingle(),   // 「つながっている」の記録（live_checked_at は変えずに、今の値を受け取る）
+        liveRow(k.channel_id),
+        after ? sb.from("vbui_comments").select(COLS).eq("channel_id", k.channel_id).eq("hidden", false).gt("id", after).gte("created_at", new Date(Date.now() - 10 * 60e3).toISOString()).order("id", { ascending: true }).limit(50)
+              : sb.from("vbui_comments").select("id").eq("channel_id", k.channel_id).order("id", { ascending: false }).limit(1),
+      ]);
       // OBSで配信を始めてから5分間は、10秒ごとに確かめる（Vぶいのホームに早く出すため。2026-12-21）
-      const lr = await liveRow(k.channel_id);
       // 配信中なのに「埋め込み不可」のままの枠は、ライバーさんが埋め込みをオンにしたらすぐ分かるように20秒ごとに確かめ直す（2026-12-21）
       const noEmb = !!lr && lr.embeddable === false;
       const ss = Number(body.streaming_since) || 0, fresh = ss > 0 && Date.now() - ss < 5 * 60e3 && !lr;
@@ -144,13 +162,9 @@ Deno.serve(async (req) => {
       const noEmbNew = noEmb && Date.now() - Date.parse(lr.actual_start_at || "") < 20 * 60e3;   // 始まって20分までは20秒ごと、そのあとは2分ごと（YouTubeの利用枠の節約）
       const gap = fresh ? 10 : noEmb ? (noEmbNew ? 20 : 120) : idle ? 300 : LIVE_CHECK_SEC;
       const needCheck = !prevSt?.live_checked_at || Date.parse(prevSt.live_checked_at) < Date.now() - gap * 1000;
-      if (needCheck) patch.live_checked_at = new Date().toISOString();
-      await sb.from("overlay_status").upsert(patch);
-      if (needCheck) { try { if (!lr || noEmb) await liveCheck(k.channel_id); } catch (e) { console.log("liveCheck", String(e)); } }
+      if (needCheck && (!lr || noEmb)) { try { await sb.from("overlay_status").update({ live_checked_at: new Date().toISOString() }).eq("channel_id", k.channel_id); await liveCheck(k.channel_id); } catch (e) { console.log("liveCheck", String(e)); } }
       const settings = cleanSettings(k.settings), settings_at = k.settings_at || null;
-      const after = Number.isInteger(body.after) ? body.after : 0;
-      if (!after) { const { data: mx } = await sb.from("vbui_comments").select("id").eq("channel_id", k.channel_id).order("id", { ascending: false }).limit(1); return j({ ok: true, channel_id: k.channel_id, last: mx?.[0]?.id || 0, items: [], settings, settings_at }); }
-      const { data: items } = await sb.from("vbui_comments").select(COLS).eq("channel_id", k.channel_id).eq("hidden", false).gt("id", after).gte("created_at", new Date(Date.now() - 10 * 60e3).toISOString()).order("id", { ascending: true }).limit(50);
+      if (!after) return j({ ok: true, channel_id: k.channel_id, last: (items as any)?.[0]?.id || 0, items: [], settings, settings_at });
       const last = items?.length ? items[items.length - 1].id : after;
       return j({ ok: true, channel_id: k.channel_id, last, items: items || [], settings, settings_at });
     }
@@ -278,15 +292,19 @@ Deno.serve(async (req) => {
 
     if (body.action === "comment") {
       const text = clean(body.body, 100); if (!text) return j({ error: "empty" }, 400);
-      const { data: p } = await sb.from("profiles").select("nickname,avatar_url").eq("user_id", user.id).maybeSingle();
-      if (!p) return j({ error: "no_profile" }, 400);
-      if (!(await connected(body.channel_id))) return j({ error: "not_connected" }, 400);
-      const sid = await liveStream(body.channel_id); if (!sid) return j({ error: "not_live" }, 400);
-      const { data: recent } = await sb.from("vbui_comments").select("id").eq("user_id", user.id).eq("kind", "comment").gte("created_at", new Date(Date.now() - 4000).toISOString()).limit(1);
-      if (recent?.length) return j({ error: "too_fast" }, 429);
+      // 送る前の確かめは、順番待ちにせず同時に聞く（2026-12-31 早く届けるため）
       const ip = await ipHash(req), dev = devOf(body.device);
-      if ((await bannedChannels(user.id, dev, ip, body.channel_id)).length) return j({ error: "banned" }, 403);
-      const ng = await ngHit(body.channel_id, text);
+      const [{ data: p }, conn, sid, { data: recent }, banned, ng] = await Promise.all([
+        sb.from("profiles").select("nickname,avatar_url").eq("user_id", user.id).maybeSingle(),
+        connected(body.channel_id), liveStream(body.channel_id),
+        sb.from("vbui_comments").select("id").eq("user_id", user.id).eq("kind", "comment").gte("created_at", new Date(Date.now() - 4000).toISOString()).limit(1),
+        bannedChannels(user.id, dev, ip, body.channel_id), ngHit(body.channel_id, text),
+      ]);
+      if (!p) return j({ error: "no_profile" }, 400);
+      if (!conn) return j({ error: "not_connected" }, 400);
+      if (!sid) return j({ error: "not_live" }, 400);
+      if (recent?.length) return j({ error: "too_fast" }, 429);
+      if (banned.length) return j({ error: "banned" }, 403);
       const { data: row, error } = await sb.from("vbui_comments").insert({ channel_id: body.channel_id, stream_id: sid, user_id: user.id, nickname: clean(p.nickname, 20) || "リスナー", avatar_url: p.avatar_url, body: text, ip_hash: ip, device_id: dev, hidden: !!ng, hide_reason: ng ? "ng" : null }).select(COLS).single();
       if (error) return j({ error: "db", detail: error.message }, 500);
       // NGワード入りは、送った本人には「送れた」と見せるが、配信画面には出さない
