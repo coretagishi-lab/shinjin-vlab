@@ -29,6 +29,7 @@
 - **ライバーさんには、コインの円の値段やカードの手数料を伝えない**（還元率とVコインの数だけ）。
 - 運営画面に出るメールアドレスは運営だけのもの。外に出さない。
 - 運営・テスト用アカウント（統計から外す）：sinjin.vtuber.lab（Vブイ【公式】）／core.tagishi（ふわ）／haziwoodjapan／drivers.collection.jp／garana.mame（田岸さん本人）。いずれも @gmail.com。足すときは `hq_report` と vv-hq の TESTERS の両方に足す。
+- **運営レポートの「OBSを追加した人」**（2026-12-31）：OBSから実際に合図が来た人だけを数える（`overlay_status.first_seen`＝初めてつながった日）。URLを作っただけの人は別の段階。SQLは `supabase/migrations/20261231b_hq_report_obs.sql`。**本番は未実行**（田岸さんが貼り付け待ち）。実行前の画面は「OBS用のURLを作った」と出る。
 
 ### 運営用のページはVぶいのサイトに置かない
 - 運営レポート → 別リポジトリ **coretagishi-lab/vv-hq**（https://coretagishi-lab.github.io/vv-hq/ ）。
