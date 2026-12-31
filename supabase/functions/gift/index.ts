@@ -265,9 +265,11 @@ Deno.serve(async (req) => {
         await sb.from("connect_accounts").update({ details_submitted: !!o.details_submitted, payouts_enabled: !!o.payouts_enabled, updated_at: new Date().toISOString() }).eq("stripe_account_id", o.id);
       }
       // ⑥ 配信者の口座への振込の結果（Connect）
-      if ((ev.type === "payout.paid" || ev.type === "payout.failed") && ev.account) {
-        const paid = ev.type === "payout.paid";
-        await sb.from("creator_payouts").update(paid ? { status: "paid", paid_at: new Date().toISOString() } : { status: "failed", error: o.failure_message || o.failure_code || "振込に失敗" }).eq("stripe_payout_id", o.id);
+      if (["payout.paid", "payout.failed", "payout.canceled"].includes(ev.type) && ev.account) {
+        const v = ev.type === "payout.paid" ? { status: "paid", paid_at: new Date().toISOString(), error: null } : { status: "failed", error: o.failure_message || o.failure_code || "振込に失敗しました" };
+        const { data: hit } = await sb.from("creator_payouts").update(v).eq("stripe_payout_id", o.id).select("id");
+        // 番号を保存する前に知らせが先に着いたときは、振込に付けた印で探す
+        if (!hit?.length && Number(o.metadata?.payout_id) > 0) await sb.from("creator_payouts").update({ ...v, stripe_payout_id: o.id }).eq("id", Number(o.metadata.payout_id)).is("stripe_payout_id", null);
       }
       await sb.from("stripe_events").upsert({ id: ev.id, type: ev.type, note: note.slice(0, 500) });
       return j({ received: true });
