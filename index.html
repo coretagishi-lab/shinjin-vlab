@@ -693,6 +693,7 @@ html.wopen .view{overflow:hidden}
 
 /* my */
 .nbadge{position:absolute;top:0;left:calc(50% + 6px);min-width:17px;height:17px;border-radius:9px;background:var(--live);color:#fff;font-size:10.5px;font-weight:700;line-height:17px;padding:0 4px;text-align:center}
+.er-vd{padding:8px 0;border-bottom:1px dashed var(--line);font-size:13px;line-height:1.7}.er-vd b{display:block}.er-vd span{color:var(--muted)}
 .pnud{border-color:var(--accent);margin:12px 0}.pnud span{font-size:13px;line-height:1.7}
 .okc{color:var(--ok);font-weight:700;font-size:13px}.ngc{color:var(--muted);font-weight:700;font-size:13px}
 .obsteps{margin:0;padding-left:1.3em;font-size:13px;line-height:1.7}
@@ -3819,7 +3820,10 @@ function earnRender() {
   // 明細は「日時・ギフト名・リスナー名・Vコイン」の4つだけ（2026-12-21 田岸さん）
   const items = (r.items || []).map((x) => `<div class="er-it"><span class="er-d">${new Date(x.at).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
     <span class="er-g">${giftIc(x.icon, "eri")} ${esc(x.gift)}${x.qty > 1 ? ` ×${x.qty}` : ""}${x.void ? `<small>（支払いの取り消し分を除く）</small>` : ""}</span><span class="er-f">${x.from ? `<b${x.k ? ` class="vnm" data-dmk="${esc(x.k)}" data-dmn="${esc(x.from)}"` : ""}>${esc(x.from)}</b>` : "—"}</span><span class="er-y">${coinFmt(x.coins)}<small>Vコイン</small></span></div>`).join("");
-  const pays = (r.payouts || []).map((p) => `<div class="er-row"><span class="er-d">${String(p.period_month).slice(0, 7).replace("-", "年")}月分</span><span class="er-g">取り分 ${yen(p.gross)} − 振込手数料 ${yen(p.fee)}</span><b class="er-s">${yen(p.net)}</b><span class="er-p ${p.status === "paid" ? "paid" : ""}">${stTxt[p.status] || p.status}</span></div>`).join("");
+  const pays = (r.payouts || []).map((p) => `<div class="er-row"><span class="er-d">${String(p.period_month).slice(0, 7).replace("-", "年")}月分</span><span class="er-g">取り分 ${yen(p.gross)}${Number(p.deduct) ? ` − なくなった取引 ${yen(p.deduct)}` : ""} − 振込手数料 ${yen(p.fee)}</span><b class="er-s">${yen(p.net)}</b><span class="er-p ${p.status === "paid" ? "paid" : ""}">${stTxt[p.status] || p.status}</span></div>`).join("");
+  // なくなった取引（2027-01-01 田岸さん：理由をはっきり説明する）。だれの支払いかは出さない
+  const md = (d) => new Date(d).toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" });
+  const voids = (r.voids || []).map((v) => `<div class="er-vd"><b>${v.gift_at ? md(v.gift_at) + "に届いた" : ""}ギフト ${coinFmt(v.coins)}コイン分（報酬 ${yen(v.yen)}）</b><span>${v.card ? "購入に使われたカードの支払いを、カード会社が取り消しました。" : "コインの購入の支払いが取り消されました。"}そのため、この取引はなくなりました。${v.state === "before" ? "振り込む前だったので、残高から除いています。" : v.state === "done" ? "すでに振り込んでいたので、そのあとの報酬から差し引きました。" : "すでに振り込んでいたので、次の報酬から差し引きます。"}</span></div>`).join("");
   overlay("earn", `<div class="jn earn"><button class="jx" data-ex aria-label="閉じる">×</button>
     <div class="jh"><span class="jk">💰 収益・払い出し</span><b>${esc(r.channel?.title || "")}</b></div>
     <div class="er-sum"><div><small>今月のコイン</small><b>${coinFmt(r.month_coins || 0)}<small>コイン</small></b></div><div><small>未払いの残高</small><b>${yen(r.unpaid)}</b></div><div><small>${rf.bonus ? "今月の還元率（暫定）" : "還元率"}</small><b>${rf.pct_now != null ? rf.pct_now + "%" : pct(rewardPct(rf.rate_now))}</b></div></div>
@@ -3828,6 +3832,7 @@ function earnRender() {
     <section class="sbox"><h4>獲得コイン（日ごと・今月）</h4>${days || `<p class="note2">今月はまだギフトが届いていません</p>`}</section>
     <section class="sbox"><h4>🏦 受け取り口座</h4>${acct}</section>
     <section class="sbox"><h4>📤 払い出しの履歴</h4>${pays || `<p class="note2">まだありません</p>`}</section>
+    ${voids ? `<section class="sbox"><h4>なくなった取引</h4>${voids}<p class="note2">あなたが何かをする必要はありません。</p></section>` : ""}
     <section class="sbox"><h4>🎁 獲得ギフト一覧</h4><div class="er-ith"><span>日時</span><span>ギフト</span><span>リスナー</span><span>Vコイン</span></div>${items || `<p class="note2">まだギフトは届いていません</p>`}</section></div>`);
 }
 document.addEventListener("click", async (e) => {
