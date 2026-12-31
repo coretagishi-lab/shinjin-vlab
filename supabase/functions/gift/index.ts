@@ -5,6 +5,7 @@ const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, stripe-signature",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Max-Age": "86400",   // 送る前の「聞いてもいいですか」の通信を、毎回しないようにする（2026-12-31）
 };
 const j = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, URL0 = Deno.env.get("SUPABASE_URL")!;
@@ -49,7 +50,10 @@ const randomResult = (gid: string): any => (gid === "roulette" ? { seg: rnd(8) }
 // 演出画面に渡す形（コメントの本文に入れる）：ルーレット「r3」、チンチロ「254~hazure」「555~z5」「111~pin」
 const resultCode = (gid: string, r: any) => (gid === "roulette" ? `r${r.seg}` : `${r.rolls.join("_")}~${r.yaku}`);
 
-async function settings() {
+// ギフトの設定はめったに変わらないので、1分だけ覚えておく（前は、コメントの受け取り1回ごとに読んでいた）
+let SET: { at: number; v: any } | null = null;
+async function settings() { if (SET && Date.now() - SET.at < 60e3) return SET.v; const v = await settingsRead(); SET = { at: Date.now(), v }; return v; }
+async function settingsRead() {
   const { data } = await sb.from("app_config").select("value").eq("key", "gift_settings").maybeSingle();
   const s = data?.value ? JSON.parse(data.value) : {};
   return { coin: s.coin || "Vコイン", yen_per_coin: Number(s.yen_per_coin || 1), packs: (s.packs || [500, 1000, 3000]).map(Number), pack_coins: (s.pack_coins || {}) as Record<string, number>,
@@ -106,12 +110,49 @@ async function endCheck(sid: string) {
     if (!it || ld?.actualEndTime) await sb.from("streams").update({ status: it ? "ended" : "none", actual_end_at: ld?.actualEndTime ?? null, updated_at: new Date().toISOString() }).eq("id", sid).eq("status", "live");
   } catch (e) { console.log("endCheck", String(e)); }
 }
+// 演出画面のURLの鍵：1回のギフトごとに読まないよう、30秒だけ覚えておく
+const OKEY = new Map<string, { at: number; key: string }>();
+async function ovlKey(ch: string) {
+  const c = OKEY.get(ch); if (c && Date.now() - c.at < 30e3) return c.key;
+  const { data: k } = await sb.from("overlay_keys").select("key").eq("channel_id", ch).maybeSingle();
+  if (OKEY.size > 2000) OKEY.clear(); if (k?.key) OKEY.set(ch, { at: Date.now(), key: k.key }); else OKEY.delete(ch);
+  return k?.key || "";
+}
 async function notify(ch: string, event: string, payload: Record<string, unknown>) {
   try {
-    const { data: k } = await sb.from("overlay_keys").select("key").eq("channel_id", ch).maybeSingle(); if (!k?.key) return;
+    const key = await ovlKey(ch); if (!key) return;
+    // 視聴画面には「新しいのが来たよ」の合図だけ送る（中身は feed で受け取る。合図を偽物が送っても、読みに来るだけで何も出ない）
+    const last = event === "items" ? Math.max(0, ...((payload.items as any[]) || []).map((x) => Number(x?.id) || 0)) : 0;
+    const messages: any[] = [{ topic: `ovl:${key}`, event, payload, private: false }];
+    if (last) messages.push({ topic: `vvfeed:${ch}`, event: "new", payload: { id: last }, private: false });
     await fetch(`${URL0}/realtime/v1/api/broadcast`, { method: "POST", headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: [{ topic: `ovl:${k.key}`, event, payload, private: false }] }) });
+      body: JSON.stringify({ messages }) });
   } catch (e) { console.log("notify", String(e)); }
+}
+// ---- 視聴画面のコメントの受け取り（feed）を軽くする（2026-12-31） ----
+//   同じ配信を100人が見ていても、データベースを読むのは1回で済むように、チャンネルごとに少しの間だけ覚えておく
+//   live＝配信中か（8秒）、items＝直近10分のコメント（1.5秒。合図で「○番まで来ている」と分かったときは、すぐ読み直す）
+type Feed = { liveAt: number; sid: string | null; liveP?: Promise<void>; at: number; items: any[]; max: number; itP?: Promise<void> };
+const FEED = new Map<string, Feed>();
+function feedOf(ch: string) { let f = FEED.get(ch); if (!f) { if (FEED.size > 1000) FEED.clear(); f = { liveAt: 0, sid: null, at: 0, items: [], max: 0 }; FEED.set(ch, f); } return f; }
+async function feedLive(ch: string) {
+  const f = feedOf(ch);
+  if (Date.now() - f.liveAt > 8e3) await (f.liveP ||= (async () => {
+    try { let sid = await liveStream(ch); if (sid && Date.now() - (END_AT.get(sid) || 0) >= 30e3) { await endCheck(sid); sid = await liveStream(ch); } if (sid !== f.sid) { f.at = 0; f.items = []; } f.sid = sid; f.liveAt = Date.now(); } finally { f.liveP = undefined; }
+  })());
+  return f;
+}
+async function feedItems(ch: string, f: Feed, want: number) {
+  const old = Date.now() - f.at;
+  if (old > 1500 || (want > f.max && old > 250)) await (f.itP ||= (async () => {
+    try {
+      const { data, error } = await sb.from("vbui_comments").select(COLS + ",stream_id,hidden").eq("channel_id", ch).gte("created_at", new Date(Date.now() - 10 * 60e3).toISOString()).order("id", { ascending: false }).limit(200);
+      if (error) throw new Error(error.message);
+      f.items = (data || []).filter((r: any) => r.stream_id === f.sid && !r.hidden && ["comment", "gift", "rescue"].includes(r.kind)).map(({ stream_id: _s, hidden: _h, ...r }: any) => r).reverse();
+      f.max = Number((data as any)?.[0]?.id) || f.max; f.at = Date.now();
+    } finally { f.itP = undefined; }
+  })());
+  return f.items;
 }
 // 着せ替え：装着中のアイテム（位置・大きさ・動画つき）
 async function dressState(ch: string) {
@@ -242,6 +283,11 @@ Deno.serve(async (req) => {
       const shown = ids(body.shown), dropped = ids(body.dropped);
       let n = 0, refunded = 0;
       if (shown.length) { const { data } = await sb.rpc("gift_shown", { p_channel: k.channel_id, p_comments: shown }); n = data || 0; }
+      // 上の帯に出る大きいギフト（30,000コイン以上）が確定したら、見ている人みんなに合図する（中身は gift_ticker から読む）
+      if (n) {
+        const { data: tk } = await sb.from("gift_ticker").select("id").eq("channel_id", k.channel_id).gte("unit_price", 30000).gte("created_at", new Date(Date.now() - 60e3).toISOString()).order("id", { ascending: false }).limit(1);
+        if (tk?.length) await fetch(`${URL0}/realtime/v1/api/broadcast`, { method: "POST", headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ topic: "vvticker", event: "new", payload: { id: tk[0].id }, private: false }] }) }).then((r) => r.body?.cancel(), () => {});
+      }
       if (dropped.length) {
         const { data: rows } = await sb.from("gift_sends").select("id").eq("channel_id", k.channel_id).eq("status", "sent").in("comment_id", dropped);
         for (const r of rows || []) { const { data } = await sb.rpc("gift_refund", { p_send: r.id, p_reason: String(body.reason || "演出画面で出せなかった").slice(0, 60) }); if (data) refunded++; }
@@ -279,6 +325,16 @@ Deno.serve(async (req) => {
       return j({ ok: true, items: data || [], settings: await dressSettings(), counts });
     }
 
+    // だれでも：視聴画面に重ねる「Vぶいから送られたコメント」。ついでに配信が終わっていないかYouTubeで確かめる（1配信30秒に1回まで）
+    if (body.action === "feed") {
+      const ch = String(body.channel_id || ""); if (!ch) return j({ error: "bad_channel" }, 400);
+      const f = await feedLive(ch), after = Number.isInteger(body.after) ? body.after : 0;
+      if (!f.sid) return j({ ok: true, live: false, last: after, items: [] });
+      if (!after) { const { data: mx } = await sb.from("vbui_comments").select("id").eq("channel_id", ch).order("id", { ascending: false }).limit(1); return j({ ok: true, live: true, last: mx?.[0]?.id || 0, items: [] }); }
+      const items = (await feedItems(ch, f, Number.isInteger(body.want) ? body.want : 0)).filter((r: any) => r.id > after).slice(0, 30);
+      return j({ ok: true, live: true, last: items.length ? items[items.length - 1].id : after, items });
+    }
+
     const st = await settings();
 
     // だれでも：ギフト一覧と設定（決済できるかは、見ている人ごと。テスト役はテスト決済）
@@ -297,19 +353,6 @@ Deno.serve(async (req) => {
       const sid = String(body.stream_id || "") || (await liveStream(ch)) || "";
       const { data } = await sb.rpc("gift_ranking", { p_channel: ch, p_stream: sid, p_days: 30 });
       return j({ ok: true, ...(data || { stream: [], days: [] }) });
-    }
-
-    // だれでも：視聴画面に重ねる「Vぶいから送られたコメント」。ついでに配信が終わっていないかYouTubeで確かめる（1配信30秒に1回まで）
-    if (body.action === "feed") {
-      const ch = String(body.channel_id || ""); if (!ch) return j({ error: "bad_channel" }, 400);
-      const sid = await liveStream(ch);
-      if (sid) await endCheck(sid);
-      const live = !!(sid && (await liveStream(ch)));
-      const after = Number.isInteger(body.after) ? body.after : 0;
-      if (!live) return j({ ok: true, live: false, last: after, items: [] });
-      if (!after) { const { data: mx } = await sb.from("vbui_comments").select("id").eq("channel_id", ch).order("id", { ascending: false }).limit(1); return j({ ok: true, live, last: mx?.[0]?.id || 0, items: [] }); }
-      const { data: items } = await sb.from("vbui_comments").select(COLS).eq("channel_id", ch).eq("stream_id", sid).eq("hidden", false).in("kind", ["comment", "gift", "rescue"]).gt("id", after).gte("created_at", new Date(Date.now() - 10 * 60e3).toISOString()).order("id", { ascending: true }).limit(30);
-      return j({ ok: true, live, last: items?.length ? items[items.length - 1].id : after, items: items || [] });
     }
 
     const user = await userOf(req);
@@ -431,15 +474,19 @@ Deno.serve(async (req) => {
     if (body.action === "send") {
       const ch = String(body.channel_id || ""), gid = String(body.gift_id || "");
       if (testerLock(user, ch)) return j({ error: "test_only_official" }, 403);
-      if (!(await connected(ch))) return j({ error: "not_connected" }, 400);   // 演出が出ないときは送れない
-      const sid = await liveStream(ch); if (!sid) return j({ error: "not_live" }, 400);
-      const { data: ban } = await sb.from("channel_bans").select("id").eq("channel_id", ch).eq("user_id", user.id).limit(1);
+      // 送る前の確かめは、順番待ちにせず同時に聞く（2026-12-31 早く届けるため）
+      const [conn, sid, { data: ban }, { data: p }, { count: recent }] = await Promise.all([
+        connected(ch), liveStream(ch),
+        sb.from("channel_bans").select("id").eq("channel_id", ch).eq("user_id", user.id).limit(1),
+        sb.from("profiles").select("nickname,avatar_url").eq("user_id", user.id).maybeSingle(),
+        sb.from("gift_sends").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", new Date(Date.now() - 10e3).toISOString()),
+      ]);
+      if (!conn) return j({ error: "not_connected" }, 400);   // 演出が出ないときは送れない
+      if (!sid) return j({ error: "not_live" }, 400);
       if (ban?.length) return j({ error: "banned" }, 403);
-      const { data: p } = await sb.from("profiles").select("nickname,avatar_url").eq("user_id", user.id).maybeSingle();
       if (!p) return j({ error: "no_profile" }, 400);
       const nick = String(p.nickname || "リスナー").slice(0, 20);
       // 連打は画面側で数件ずつまとめて送ってくる。まとめ送りが10秒に60回を超えたら少し待ってもらう（残高は減らさない）
-      const { count: recent } = await sb.from("gift_sends").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", new Date(Date.now() - 10e3).toISOString());
       if ((recent || 0) >= 60) return j({ error: "too_fast" }, 429);
       const qty = Math.min(500, Math.max(1, Math.floor(Number(body.qty) || 1)));
       const random = RANDOM_GIFTS.has(gid);

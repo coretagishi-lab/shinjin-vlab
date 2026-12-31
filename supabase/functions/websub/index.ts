@@ -1,10 +1,11 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-// WebSub（プッシュ通知）で配信中を見つける仕組み（2026-12-03 着手・今のしくみと並行稼働。表示にはまだ使わない）
+// WebSub（プッシュ通知）で配信中を見つける仕組み（2026-12-03 着手）
 //  GET  ：ハブからの確認（自分が申請したトピックか確かめて hub.challenge を返す）
 //  POST ：ハブからの通知（hub.secret の署名を確かめ、動画とチャンネルを待ち行列に入れて即200）
 //  POST {action:"subscribe"} ：購読の申請・更新（cron）
 //  POST {action:"process"}   ：たまった通知を videos.list でまとめて確認（cron）
+//  2026-12-05 切り替え：確認した配信中・予約・終了を表示用の streams にも入れる（今のしくみと両方で見つける）
 const URL0 = Deno.env.get("SUPABASE_URL")!;
 const sb = createClient(URL0, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const KEY = Deno.env.get("YOUTUBE_API_KEY") ?? "";
@@ -13,7 +14,7 @@ const CALLBACK = `${URL0}/functions/v1/websub`;
 const TOPIC = (id: string) => `https://www.youtube.com/xml/feeds/videos.xml?channel_id=${id}`;
 const topicId = (t: string) => { try { const u = new URL(t); return u.origin + u.pathname === "https://www.youtube.com/xml/feeds/videos.xml" ? u.searchParams.get("channel_id") : null; } catch { return null; } };
 
-let UNITS = 0;
+let UNITS = 0, SECRET = "";
 async function logUse() {
   if (!UNITS) return; const n = UNITS; UNITS = 0;
   const hh = new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 13);
@@ -70,7 +71,7 @@ async function subscribe() {
 
 async function yt(ids: string[]) {
   const u = new URL("https://www.googleapis.com/youtube/v3/videos");
-  u.searchParams.set("part", "snippet,liveStreamingDetails"); u.searchParams.set("id", ids.join(",")); u.searchParams.set("key", KEY);
+  u.searchParams.set("part", "snippet,liveStreamingDetails,status,player"); u.searchParams.set("maxWidth", "360"); u.searchParams.set("id", ids.join(",")); u.searchParams.set("key", KEY);
   const r = await fetch(u); UNITS += 1; const j = await r.json();
   if (!r.ok) throw new Error(`videos ${r.status} ${j?.error?.message ?? ""}`);
   return j.items ?? [];
@@ -93,7 +94,7 @@ async function processQueue() {
   const ids = [...new Set([...firstPush.keys(), ...(track ?? []).map((t: any) => t.video_id)])];
   const prev = new Map<string, any>();
   for (let i = 0; i < ids.length; i += 300) { const { data } = await sb.from("websub_detect").select("*").in("video_id", ids.slice(i, i + 300)); for (const r of data ?? []) prev.set(r.video_id, r); }
-  const rows: any[] = []; let live = 0, upcoming = 0;
+  const rows: any[] = [], streamRows: any[] = []; let live = 0, upcoming = 0;
   for (let i = 0; i < ids.length; i += 50) {
     const items = await yt(ids.slice(i, i + 50)); const got = new Set<string>();
     for (const it of items) {
@@ -115,12 +116,37 @@ async function processQueue() {
         live_found_at: p?.live_found_at ?? (status === "live" ? iso : null),
         ended_found_at: p?.ended_found_at ?? (status === "ended" ? iso : null),
         next_check_at: next, checks: (p?.checks ?? 0) + 1, updated_at: iso });
+      if (ld && status !== "none") {
+        const viewers = ld.concurrentViewers != null ? Number(ld.concurrentViewers) : null;
+        const ew = Number(it.player?.embedWidth ?? 0), eh = Number(it.player?.embedHeight ?? 0);
+        streamRows.push({ id: it.id, channel_id: it.snippet?.channelId ?? null, title: it.snippet?.title ?? "", thumbnail_url: it.snippet?.thumbnails?.high?.url ?? it.snippet?.thumbnails?.default?.url ?? null,
+          status, scheduled_start_at: ld.scheduledStartTime ?? null, actual_start_at: ld.actualStartTime ?? null, actual_end_at: ld.actualEndTime ?? null,
+          last_viewers: viewers, peak_viewers: viewers, embeddable: it.status?.embeddable !== false, is_vertical: ew > 0 && eh > ew,
+          chat_enabled: status === "live" || status === "upcoming" ? !!ld.activeLiveChatId : true, updated_at: iso });
+      }
     }
     for (const id of ids.slice(i, i + 50)) if (!got.has(id) && prev.has(id)) rows.push({ ...prev.get(id), status: "none", next_check_at: null, checks: (prev.get(id).checks ?? 0) + 1, updated_at: iso });
   }
   if (rows.length) { const { error } = await sb.from("websub_detect").upsert(rows, { onConflict: "video_id" }); if (error) throw error; }
+  // 2026-12-05 切り替え（本人了承）：見つけた配信中・予約・終了を、表示に使う streams にも反映する（名鑑の子だけ）
+  const st2 = streamRows.filter((r) => r.channel_id);
+  let toStreams = 0;
+  if (st2.length) {
+    const chs = [...new Set(st2.map((r) => r.channel_id))];
+    const { data: okc } = await sb.from("channels").select("id").in("id", chs).in("status", ["active", "graduated"]);
+    const ok = new Set((okc ?? []).map((c: any) => c.id));
+    const keep = st2.filter((r) => ok.has(r.channel_id));
+    if (keep.length) {
+      const { data: pv } = await sb.from("streams").select("id,peak_viewers").in("id", keep.map((r) => r.id));
+      const peak = new Map((pv ?? []).map((x: any) => [x.id, x.peak_viewers ?? 0]));
+      for (const r of keep) r.peak_viewers = Math.max(Number(peak.get(r.id) ?? 0), Number(r.last_viewers ?? 0)) || null;
+      const { error } = await sb.from("streams").upsert(keep, { onConflict: "id" }); if (error) throw error;
+      toStreams = keep.length;
+      if (keep.some((r) => r.status === "live" || r.status === "ended")) await sb.rpc("refresh_first_streams");
+    }
+  }
   if (pushed.length) for (let i = 0; i < pushed.length; i += 500) await sb.from("websub_queue").update({ processed_at: iso }).in("id", pushed.slice(i, i + 500).map((q) => q.id));
-  return { ok: true, pushes: pushed.length, videos_checked: ids.length, saved: rows.length, live, upcoming };
+  return { ok: true, pushes: pushed.length, videos_checked: ids.length, saved: rows.length, to_streams: toStreams, live, upcoming };
 }
 
 Deno.serve(async (req) => {
@@ -157,7 +183,7 @@ Deno.serve(async (req) => {
       } catch (e) { await logUse(); return Response.json({ ok: false, error: String(e) }, { status: 500 }); }
     }
     // ---- ハブからの通知（署名を確かめる。合わなければ中身は捨てるが、ハブには200を返す） ----
-    const secret = (await cfg("websub_secret")) || "";
+    const secret = SECRET ||= (await cfg("websub_secret")) || "";   // 通知のたびに読まない（2026-12-31）
     const [alg, hex] = sig.split("=");
     const want = alg === "sha1" ? await hmacHex("SHA-1", secret, raw) : alg === "sha256" ? await hmacHex("SHA-256", secret, raw) : "";
     if (!secret || !hex || want !== hex.toLowerCase()) { console.log("websub bad signature"); return txt("ok"); }
