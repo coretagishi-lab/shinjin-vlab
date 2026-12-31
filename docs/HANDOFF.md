@@ -17,8 +17,9 @@
 
 ### データベース（Supabase）
 - 本番：`sgmzyhvhwbqyudayboes`／テスト用：`mlsgbbgbrwseqswtypzr`
+- **SQLも含めて、こちらでできることは全部こちらでやる。田岸さんがSQLを触るのは最終手段**（2026-12-31 田岸さん）。最初から貼り付けを頼まない。データを消す・お金が動く・公開範囲が変わるものは、実行の前に内容を伝えて確認する。
 - **書き込み系のSupabaseツールは時間切れになることがある。** 田岸さんの了解をとって一度試し、時間切れなら回り道しないで下の手順にする（12/31は `apply_migration` で成功した）。読むだけ（select、ログ）は使える。
-- テーブルや関数を変えるときは `supabase/migrations/日付_名前.sql` に書いてマージ → 田岸さんの了解をもらって apply_migration で実行する（田岸さんがアプリを見ているときだけ通る。時間切れになったら、別の方法は試さず貼り付け手順を渡す）。
+- テーブルや関数を変えるときは `supabase/migrations/日付_名前.sql` に書いてマージ → こちらで apply_migration で実行する（田岸さんがアプリを見ているときだけ通る。時間切れになったら、別の方法は試さず貼り付け手順を渡す）。
   - 作業用ページ：https://supabase.com/dashboard/project/sgmzyhvhwbqyudayboes/sql/new
   - 中身のリンク：`https://raw.githubusercontent.com/coretagishi-lab/shinjin-vlab/main/<ファイルのパス>`
   - 田岸さんへの説明は「①ページを開く ②リンクの文字を全部コピー ③貼って Run」の3手で。
