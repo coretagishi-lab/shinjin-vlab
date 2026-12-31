@@ -460,11 +460,12 @@ footer a{color:#fff;margin:0 6px;white-space:nowrap;display:inline-block}
   // Vぶい本体へのリンクに「LPから来た」印を付ける（どのボタンから来たかも）。本体の訪問の記録で utm_source=lp_vtuber として数えられる
   document.querySelectorAll("a[data-lp]").forEach((a) => { try { const u = new URL(a.getAttribute("href"), location.href); if (u.pathname.startsWith("/vtuber")) return; u.searchParams.set("utm_source", "lp_vtuber"); u.searchParams.set("utm_medium", a.dataset.lp); a.href = u.pathname + u.search; } catch {} });
   // アクセスの記録（運営レポート用）。Vぶい本体と同じ端末のIDを使う。vvbuibui.com のときだけ
-  if (location.hostname !== "vvbuibui.com") return;
+  if (location.hostname !== "vvbuibui.com" || new URLSearchParams(location.search).has("heat")) return;   // ?heat=1 は運営レポートのヒートマップの下敷き（記録しない）
   const URL_ = "https://sgmzyhvhwbqyudayboes.supabase.co/rest/v1/events", KEY = "sb_publishable_igtK18JrLPQCoKbF0U03Gg_o8fKrApc";
   let sid = null; try { sid = JSON.parse(localStorage.getItem("sid") || "null"); if (!sid) { sid = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2); localStorage.setItem("sid", JSON.stringify(sid)); } } catch {}
   const v = Date.now().toString(36) + Math.random().toString(36).slice(2, 7), q = new URLSearchParams(location.search);
   const log = (kind, meta) => { try { fetch(URL_, { method: "POST", keepalive: true, headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify({ kind, session_id: sid, meta: { ...meta, v } }) }).catch(() => {}); } catch {} };
+  window.LPH = { log, p: "lp_vtuber" };   // ヒートマップ（../js/lp-heat.js）が使う
   let rh = "direct"; try { if (document.referrer) rh = new URL(document.referrer).hostname || "direct"; } catch {}
   log("visit", { land: "lp_vtuber", ref: rh, src: q.get("utm_source") || undefined, med: q.get("utm_medium") || undefined, dev: /iPhone|Android.+Mobile|Mobile/i.test(navigator.userAgent) ? "phone" : /iPad|Android/i.test(navigator.userAgent) ? "tablet" : "pc" });
   document.addEventListener("click", (e) => { const a = e.target.closest("[data-lp]"); if (a) log("lp_click", { k: a.dataset.lp }); });
@@ -472,5 +473,6 @@ footer a{color:#fff;margin:0 6px;white-space:nowrap;display:inline-block}
   addEventListener("pagehide", () => log("leave", { t: "lp_vtuber", sec: Math.round(performance.now() / 1000), scroll: maxS }));
 })();
 </script>
+<script src="../js/lp-heat.js?v=1" defer></script>
 </body>
 </html>
