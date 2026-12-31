@@ -1259,10 +1259,10 @@ async function streamsSince(wm) {
 // 控え（2026-12-31）：名鑑と配信一覧を10分ごとに1つのファイルにしたもの（supabase/functions/snap）。
 //   開いた人は、データベースから丸ごと読む代わりにこれを読み、控えのあとで変わった配信だけを聞く。読めない・古すぎるときは前と同じくデータベースから読む
 async function snapGet() {
-  if (IS_TEST) return null;
+  if (IS_TEST || !window.DecompressionStream) return null;   // 圧縮をほどけない古い端末は、前と同じ読み方
   try {
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), 12e3);
-    const r = await fetch(`${SB_URL}/storage/v1/object/public/snap/list.json?m=${Math.floor(Date.now() / 120e3)}`, { signal: ac.signal }); const d = r.ok ? await r.json() : null; clearTimeout(to);
+    const r = await fetch(`${SB_URL}/storage/v1/object/public/snap/list.gz?m=${Math.floor(Date.now() / 120e3)}`, { signal: ac.signal }); const d = r.ok ? await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).json() : null; clearTimeout(to);
     const age = d ? Date.now() - d.t : Infinity;
     if (age > 10 * 60e3) setTimeout(() => fetch(`${SB_URL}/functions/v1/snap`).catch(() => {}), Math.random() * 3000);   // 古くなっていたら、作り直しを頼む（何人が頼んでも9分に1回だけ）
     return d?.wm && d.CH?.length && age < 6 * 3600e3 ? d : null;
