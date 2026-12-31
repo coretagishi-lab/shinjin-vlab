@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 // 配信開始のお知らせ（2026-12-31 田岸さん）：VぶいをOBSにつないだライバーが配信を始めたら、ここに1件増える
 //   ふわが1分おきに見に来て、新しい「配信ID」があれば田岸さんにリンクつきで知らせる
 //   元データは vv_streams（配信中に、演出画面がOBSでつながっていた配信。1配信1行・開始から30秒〜1分で入る）
-//   サイトに出ている公開の情報だけを返す（掲載していないチャンネルは出さない）
+//   サイトに出ている公開の情報だけを返す（掲載していないチャンネルは出さない。登録者1,000人超の graduated は掲載中なので出す）
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const HOURS = 24;
 const jst = (t: string | null) => (t ? new Date(Date.parse(t) + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ") : "不明");
@@ -22,7 +22,7 @@ Deno.serve(async (req) => {
     const S = new Map((st.data || []).map((s) => [s.id, s])), C = new Map((ch.data || []).map((c) => [c.id, c]));
     const items = (vs || []).flatMap((v) => {
       const s = S.get(v.stream_id), c = C.get(v.channel_id);
-      if (!s || !c || c.status !== "active") return [];
+      if (!s || !c || !["active", "graduated"].includes(c.status)) return [];
       return [{ id: v.stream_id, live: s.status === "live", name: one(c.custom_title || c.title, 60), title: one(s.title, 100), start: jst(s.actual_start_at || v.first_seen),
         vbui: `https://vvbuibui.com/?w=${encodeURIComponent(v.stream_id)}`, youtube: `https://www.youtube.com/watch?v=${encodeURIComponent(v.stream_id)}` }];
     });
