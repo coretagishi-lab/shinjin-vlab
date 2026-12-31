@@ -693,6 +693,7 @@ html.wopen .view{overflow:hidden}
 
 /* my */
 .nbadge{position:absolute;top:0;left:calc(50% + 6px);min-width:17px;height:17px;border-radius:9px;background:var(--live);color:#fff;font-size:10.5px;font-weight:700;line-height:17px;padding:0 4px;text-align:center}
+.pnud{border-color:var(--accent);margin:12px 0}.pnud span{font-size:13px;line-height:1.7}
 .okc{color:var(--ok);font-weight:700;font-size:13px}.ngc{color:var(--muted);font-weight:700;font-size:13px}
 .obsteps{margin:0;padding-left:1.3em;font-size:13px;line-height:1.7}
 .cbtn2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.cbtn2 .gbtn{flex:1;min-width:180px}
@@ -2458,7 +2459,7 @@ async function saveNick() {
 let LOGOUT_P = null;
 function logout(quiet) {
   const ps = pushSub, tok = SESSION?.access_token; pushSub = null;
-  SESSION = null; PROFILE = null; MINE = []; COLLAB = { incoming: [], outgoing: [] }; collabPending = 0; ownMsg = ""; PREVIEW = "me";
+  SESSION = null; PROFILE = null; PNUD = null; pnudAt = 0; MINE = []; COLLAB = { incoming: [], outgoing: [] }; collabPending = 0; ownMsg = ""; PREVIEW = "me";
   oshiApply([]); navBadge(); renderMy(); if (!quiet) toast("ログアウトしました");
   LOGOUT_P = (async () => {
     try { if (ps) { await pushApi({ action: "unsubscribe", subscription: ps.toJSON() }, tok); await ps.unsubscribe(); } } catch {}
@@ -3786,6 +3787,13 @@ document.addEventListener("click", async (e) => {
 function earnBlock(m) {
   return `<section class="sbox"><h4>💰 収益・払い出し</h4><small class="note2">ギフトの明細、未払いの残高、払い出しの口座を確認できます。</small><div><button class="sbtn" data-earn="${esc(m.id)}">収益を見る</button></div></section>`;
 }
+// 受け取り口座のおすすめ（2027-01-01）：報酬がたまっているのに口座の登録がまだの人にだけ、マイページのVTuber側に出す。聞くのは1時間に1回まで
+let PNUD = null, pnudAt = 0;
+const pnudBox = () => (PNUD?.list || []).map((x) => `<section class="sbox pnud"><b>報酬が${yen(x.unpaid)}たまっています</b><span>受け取り口座を登録すると、${x.unpaid >= PNUD.min_yen ? `次の振込日（毎月${PNUD.pay_day}日）に振り込みます` : `${yen(PNUD.min_yen)}になったら口座に振り込みます`}。登録がまだでも、報酬はなくなりません。</span><div><button class="sbtn" data-earn="${esc(x.id)}">${x.started ? "口座登録の続きをする" : "受け取り口座を登録する"}</button></div></section>`).join("");
+async function pnudLoad() {
+  if (!SESSION || !MINE.length || Date.now() - pnudAt < 3600e3) return; pnudAt = Date.now();
+  const r = await earnApi({ action: "pay_nudge" }).catch(() => null); if (r?.ok) { PNUD = r; const el = $("#pnud"); if (el) el.innerHTML = pnudBox(); }
+}
 let EARN = null;
 const yen = (n) => Math.floor(Number(n || 0)).toLocaleString("ja-JP") + "円";
 const pct = (r) => Math.round(Number(r || 0) * 1000) / 10 + "%";
@@ -3810,12 +3818,13 @@ function earnRender() {
   const link = rf.code ? `${r.referral.link}${rf.code}` : "";
   // 明細は「日時・ギフト名・リスナー名・Vコイン」の4つだけ（2026-12-21 田岸さん）
   const items = (r.items || []).map((x) => `<div class="er-it"><span class="er-d">${new Date(x.at).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
-    <span class="er-g">${giftIc(x.icon, "eri")} ${esc(x.gift)}${x.qty > 1 ? ` ×${x.qty}` : ""}</span><span class="er-f">${x.from ? `<b${x.k ? ` class="vnm" data-dmk="${esc(x.k)}" data-dmn="${esc(x.from)}"` : ""}>${esc(x.from)}</b>` : "—"}</span><span class="er-y">${coinFmt(x.coins)}<small>Vコイン</small></span></div>`).join("");
+    <span class="er-g">${giftIc(x.icon, "eri")} ${esc(x.gift)}${x.qty > 1 ? ` ×${x.qty}` : ""}${x.void ? `<small>（支払いの取り消し分を除く）</small>` : ""}</span><span class="er-f">${x.from ? `<b${x.k ? ` class="vnm" data-dmk="${esc(x.k)}" data-dmn="${esc(x.from)}"` : ""}>${esc(x.from)}</b>` : "—"}</span><span class="er-y">${coinFmt(x.coins)}<small>Vコイン</small></span></div>`).join("");
   const pays = (r.payouts || []).map((p) => `<div class="er-row"><span class="er-d">${String(p.period_month).slice(0, 7).replace("-", "年")}月分</span><span class="er-g">取り分 ${yen(p.gross)} − 振込手数料 ${yen(p.fee)}</span><b class="er-s">${yen(p.net)}</b><span class="er-p ${p.status === "paid" ? "paid" : ""}">${stTxt[p.status] || p.status}</span></div>`).join("");
   overlay("earn", `<div class="jn earn"><button class="jx" data-ex aria-label="閉じる">×</button>
     <div class="jh"><span class="jk">💰 収益・払い出し</span><b>${esc(r.channel?.title || "")}</b></div>
     <div class="er-sum"><div><small>今月のコイン</small><b>${coinFmt(r.month_coins || 0)}<small>コイン</small></b></div><div><small>未払いの残高</small><b>${yen(r.unpaid)}</b></div><div><small>${rf.bonus ? "今月の還元率（暫定）" : "還元率"}</small><b>${rf.pct_now != null ? rf.pct_now + "%" : pct(rewardPct(rf.rate_now))}</b></div></div>
-    <p class="note2">毎月末に締めて、未払いの残高が${yen(r.min_yen)}以上なら翌月${r.pay_day}日に口座へ振り込みます（振込手数料${yen(r.fee_yen)}＋振込額の0.25%を差し引き）。${yen(r.min_yen)}未満は翌月へ繰り越します。</p>
+    <p class="note2">毎月末に締めて、未払いの残高が${yen(r.min_yen)}以上なら翌月${r.pay_day}日に口座へ振り込みます（振込手数料${yen(r.fee_yen)}を差し引き）。${yen(r.min_yen)}未満は翌月へ繰り越します。</p>
+    ${r.stripe && !a?.payouts_enabled && r.unpaid >= 1 ? `<section class="sbox pnud"><b>受け取り口座を登録しましょう</b><span>報酬が${yen(r.unpaid)}たまっています。登録がまだでも報酬はなくなりません。登録すると、次の振込日にまとめて振り込みます。</span><div><button class="sbtn" data-eacct>${a ? "口座登録の続きをする" : "口座を登録する"}</button></div></section>` : ""}
     <section class="sbox"><h4>獲得コイン（日ごと・今月）</h4>${days || `<p class="note2">今月はまだギフトが届いていません</p>`}</section>
     <section class="sbox"><h4>🏦 受け取り口座</h4>${acct}</section>
     <section class="sbox"><h4>📤 払い出しの履歴</h4>${pays || `<p class="note2">まだありません</p>`}</section>
@@ -4373,9 +4382,9 @@ function renderMy() {
     <div class="sec-h">推しリスト<span>${fav.length}人・★最推し${tops.size}/3</span></div>
     ${fav.length ? `<div class="grid">${fav.map((c) => miniCard(c, false, null, true)).join("")}</div>` : `<div class="empty"><strong>まだ推しがいません</strong>気になったライバーのカードで「推しリスト登録」を押すと、ここに集まります。</div>`}
     `;
-  const vtuberView = `${ownerBox()}${collabBox()}<div class="sec-h">🤝 コラボ相手をさがす</div><div id="myCollab"></div>`;   // コラボはVTuberタブの中だけ（2026-12-14）
+  const vtuberView = `<div id="pnud">${pnudBox()}</div>${ownerBox()}${collabBox()}<div class="sec-h">🤝 コラボ相手をさがす</div><div id="myCollab"></div>`;   // コラボはVTuberタブの中だけ（2026-12-14）
   el.innerHTML = adm + newsBar(MINE.length > 0) + head + seg + badgeBox(role) + (role === "vtuber" ? vtuberView : listenerView);   // 説明リンクは⚙設定の下にある（2026-12-15）
-  if (role === "vtuber") renderCollab();
+  if (role === "vtuber") { renderCollab(); pnudLoad(); }
   navBadge();
 }
 document.addEventListener("click", async (e) => {
