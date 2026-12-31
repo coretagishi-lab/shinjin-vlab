@@ -133,8 +133,8 @@ async function owed() {
   for (const p of await waiting()) if (!p.stripe_transfer_id) a += Number(p.net);
   return Math.ceil(a);
 }
-// 振り込んだあとに取り消された取引の取り分のうち、まだ差し引いていない額
-const debtOf = async (ch: string) => { const { data } = await sb.from("gift_share_voids").select("yen").eq("channel_id", ch).eq("state", "already_paid").is("settled_payout_id", null); return Math.ceil((data || []).reduce((a, r) => a + Number(r.yen || 0), 0)); };
+// 振り込んだあとに取り消された取引の取り分のうち、まだ差し引いていない額。当面は運営が負担するので、deduct_from が入るまでは0（2027-01-01 田岸さん）
+const debtOf = async (ch: string) => { const { deduct_from: df } = await cfg("payout_settings"); if (!df) return 0; const { data } = await sb.from("gift_share_voids").select("yen").eq("channel_id", ch).eq("state", "already_paid").is("settled_payout_id", null).gte("created_at", df); return Math.ceil((data || []).reduce((a, r) => a + Number(r.yen || 0), 0)); };
 const BV = "2025-09-30.clover";
 const payoutPlan = async () => { try { return (await stripe("balance_settings", {}, { method: "GET", version: BV }))?.payments?.payouts || null; } catch (e) { return { error: String((e as any)?.message || e).slice(0, 200) }; } };
 // 運営の売上が自動で引き出されても、配信者に払う分はStripeに残るようにする
@@ -220,7 +220,7 @@ Deno.serve(async (req) => {
       const { data: vr } = await sb.from("gift_share_voids").select("send_id,coins,yen,reason,state,settled_payout_id,created_at").eq("channel_id", c.id).order("id", { ascending: false }).limit(30);
       const vs = [...new Set((vr || []).map((v) => v.send_id))];
       const { data: vg } = vs.length ? await sb.from("gift_sends").select("id,created_at").in("id", vs) : { data: [] as any[] }; const vat = new Map((vg || []).map((g: any) => [g.id, g.created_at]));
-      const voids = (vr || []).map((v) => ({ at: v.created_at, gift_at: vat.get(v.send_id) || null, coins: v.coins, yen: Number(v.yen), card: v.reason === "チャージバック", state: v.state === "removed" ? "before" : v.settled_payout_id ? "done" : "next" }));
+      const voids = (vr || []).filter((v) => v.state === "removed" || v.settled_payout_id || (ps.deduct_from && v.created_at >= ps.deduct_from)).map((v) => ({ at: v.created_at, gift_at: vat.get(v.send_id) || null, coins: v.coins, yen: Number(v.yen), card: v.reason === "チャージバック", state: v.state === "removed" ? "before" : v.settled_payout_id ? "done" : "next" }));
       // 今月の獲得コイン（日ごと）：円ではなくコインの数で見せる
       const { data: mrows } = await sb.from("gift_sends").select("created_at,price,void_coins").eq("channel_id", c.id).neq("status", "refunded").gte("created_at", jstMonthStart()).limit(20000);
       const dm = new Map<string, { coins: number; n: number }>(); let month_coins = 0;
@@ -315,7 +315,14 @@ Deno.serve(async (req) => {
       // 口座がまだの人の残高
       const pool = new Map<string, number>();
       for (let i = 0; i < 100; i++) { const { data } = await sb.from("gift_sends").select("channel_id,creator_share").neq("status", "refunded").is("payout_id", null).order("id").range(i * 1000, i * 1000 + 999); for (const r of data || []) pool.set(r.channel_id, (pool.get(r.channel_id) || 0) + Number(r.creator_share || 0)); if ((data || []).length < 1000) break; }
-      const { data: de } = await sb.from("gift_share_voids").select("channel_id,yen").eq("state", "already_paid").is("settled_payout_id", null).limit(1000); for (const r of de || []) pool.set(r.channel_id, (pool.get(r.channel_id) || 0) - Number(r.yen));
+      // 支払いの取り消し（運営に知らせる）と、振り込んだあとだったので運営が負担した額
+      const { data: cb } = await sb.from("wallet_clawbacks").select("reason,payment_intent,coins_due,created_at").order("id", { ascending: false }).limit(20);
+      const pis = [...new Set((cb || []).map((c) => c.payment_intent).filter(Boolean))];
+      const { data: cl } = pis.length ? await sb.from("wallet_lots").select("payment_intent,yen,amount").in("payment_intent", pis).eq("bonus", false) : { data: [] as any[] }; const lm = new Map((cl || []).map((l: any) => [l.payment_intent, l]));
+      const cancels = (cb || []).map((c) => { const l: any = lm.get(c.payment_intent); return { at: c.created_at, card: c.reason === "チャージバック", yen: l ? Math.round(l.yen * c.coins_due / Math.max(1, l.amount)) : null }; });
+      const { data: bd } = await sb.from("gift_share_voids").select("yen").eq("state", "already_paid").is("settled_payout_id", null).limit(5000);
+      const burden = Math.ceil((bd || []).reduce((a, r) => a + Number(r.yen || 0), 0));
+      const { data: de } = !s.deduct_from ? { data: [] as any[] } : await sb.from("gift_share_voids").select("channel_id,yen").eq("state", "already_paid").is("settled_payout_id", null).gte("created_at", s.deduct_from).limit(1000); for (const r of de || []) pool.set(r.channel_id, (pool.get(r.channel_id) || 0) - Number(r.yen));
       const { data: vo } = await sb.from("gift_share_voids").select("channel_id,coins,yen,reason,state,settled_payout_id,created_at").order("id", { ascending: false }).limit(50);
       const ids = [...new Set([...(rows || []).map((r) => r.channel_id), ...pool.keys(), ...(vo || []).map((v) => v.channel_id)])], nm = new Map<string, string>(), reg = new Set<string>();
       for (let i = 0; i < ids.length; i += 100) { const { data } = await sb.from("channels").select("id,title,registered").in("id", ids.slice(i, i + 100)); for (const c of data || []) { nm.set(c.id, c.title); if (c.registered) reg.add(c.id); } }
@@ -324,7 +331,7 @@ Deno.serve(async (req) => {
       const ready = list.filter((r) => ["pending", "transferred"].includes(r.status) && !r.sent && r.account), sum = (a: any[]) => a.reduce((x, r) => x + Math.floor(r.net), 0);
       const have = await available().catch(() => null), last = await cfg("payout_last");
       return j({ ok: true, list, ready: { n: ready.length, total: sum(ready), need: sum(ready.filter((r) => !r.moved)) }, have, owed: await owed(), plan: await payoutPlan(), keep: !!s.keep,
-        auto: await autoOn(s), auto_stop: !!s.auto_stop, first_done: list.some((r) => r.status === "paid"), min_yen: s.min_yen ?? 1000, pay_day: s.pay_day ?? 5, last,
+        auto: await autoOn(s), auto_stop: !!s.auto_stop, cancels, burden, deduct_from: s.deduct_from || null, first_done: list.some((r) => r.status === "paid"), min_yen: s.min_yen ?? 1000, pay_day: s.pay_day ?? 5, last,
         pool: [...pool].filter(([, y]) => Math.floor(y) > 0).map(([id, y]) => ({ title: T(id), yen: Math.floor(y), registered: reg.has(id), account: live(id) ? "ok" : am.get(id)?.details_submitted ? "sub" : am.has(id) ? "start" : null })).sort((a, b) => b.yen - a.yen).slice(0, 200),
         voids: (vo || []).map((v) => ({ ...v, title: T(v.channel_id), channel_id: undefined })) });
     }
