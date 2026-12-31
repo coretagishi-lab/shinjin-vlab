@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-// サイトを開いた人の読み込み用の「控え」（2026-12-31）：名鑑と配信一覧を1つのファイル（snap/list.json）にして置いておく
+// サイトを開いた人の読み込み用の「控え」（2026-12-31）：名鑑と配信一覧を1つのファイル（snap/list.gz。2.7MBあるので圧縮して置く）にして置いておく
 //   前は、開いた人全員がデータベースから名鑑を丸ごと読んでいた。いまは控えを読み、控えのあとで変わった配信だけデータベースに聞く
 //   画面が「控えが10分より古い」と気づいたときに呼ぶ。だれが何回呼んでも、作り直すのは9分に1回まで
 //   入れるのは、もともとだれでも見られる公開の項目だけ。列は index.html の CH_COLS・ST_COLS とそろえる
@@ -19,7 +19,7 @@ async function page(q: () => any, max: number) {
 }
 async function make() {
   const t = Date.now();
-  const { data: ls } = await sb.storage.from("snap").list("", { search: "list.json", limit: 1 });
+  const { data: ls } = await sb.storage.from("snap").list("", { search: "list.gz", limit: 1 });
   const at = Date.parse((ls?.[0] as any)?.updated_at || "") || 0;
   if (t - at < EVERY) { made = at; return { ok: true, fresh: true }; }
   const CH = await page(() => sb.from("channel_list").select(CH_COLS).order("listed_at", { ascending: true }).order("id", { ascending: true }), 20);
@@ -28,13 +28,14 @@ async function make() {
   if (CH.length < 100 || !rest.length) throw new Error("few rows " + CH.length + "/" + rest.length);   // 読めていないのに空の控えを置かない
   const m = new Map(rest.map((x: any) => [x.id, x])); for (const x of live) m.set(x.id, x);
   let wm = ""; for (const x of rest) if (x.updated_at > wm) wm = x.updated_at;
-  const file = new Blob([JSON.stringify({ t, wm, CH, ST: [...m.values()] })], { type: "application/json" });
-  const put = () => sb.storage.from("snap").upload("list.json", file, { contentType: "application/json", cacheControl: "60", upsert: true });
+  const raw = new Blob([JSON.stringify({ t, wm, CH, ST: [...m.values()] })]);
+  const file = new Blob([await new Response(raw.stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()], { type: "application/octet-stream" });
+  const put = () => sb.storage.from("snap").upload("list.gz", file, { contentType: "application/octet-stream", cacheControl: "60", upsert: true });
   let { error } = await put();
   if (error) { await sb.storage.createBucket("snap", { public: true }); ({ error } = await put()); }
   if (error) throw new Error(error.message);
   made = t;
-  return { ok: true, ch: CH.length, st: m.size, kb: Math.round(file.size / 1024), ms: Date.now() - t };
+  return { ok: true, ch: CH.length, st: m.size, kb: Math.round(file.size / 1024), raw_kb: Math.round(raw.size / 1024), ms: Date.now() - t };
 }
 
 Deno.serve(async (req) => {
