@@ -1180,7 +1180,7 @@ setTimeout(() => { try {
 const favs = new Set(), tops = new Set(); // ログインすると推しリストが入る
 const seen = new Set(store.get("seen", []));
 
-let CH = [], ST = [], DAILY = [], GAIN = new Map(), HIST = new Map(), byId = new Map(), live = false;
+let CH = [], ST = [], DAILY = [], HIST = new Map(), byId = new Map(), live = false;
 // 荒らし対策：この端末の目印（出入り禁止の判定に使う）と、出入り禁止になっているチャンネル
 const DEVICE = (() => { let d = store.get("dev"); if (!d || !/^[A-Za-z0-9_-]{16,64}$/.test(d)) { const a = new Uint8Array(16); crypto.getRandomValues(a); d = [...a].map((b) => b.toString(16).padStart(2, "0")).join(""); store.set("dev", d); } return d; })();
 let BANNED = new Set(store.get("bannedCh", []));
@@ -1257,33 +1257,31 @@ async function streamsSince(wm) {
   return rest(`streams?select=${ST_COLS}&updated_at=gt.${encodeURIComponent(since)}&order=updated_at.desc&limit=1000`);
 }
 let cacheT = null;
-const cacheSave = () => { clearTimeout(cacheT); cacheT = setTimeout(() => idb.set(IS_TEST ? "data1-test" : "data1", { t: Date.now(), chT: load.chT || Date.now(), CH: load.rawCH || [], ST: ST_RAW, wm: ST_WM, G: load.rawG || [] }), 3000); };
+const cacheSave = () => { clearTimeout(cacheT); cacheT = setTimeout(() => idb.set(IS_TEST ? "data1-test" : "data1", { t: Date.now(), chT: load.chT || Date.now(), CH: load.rawCH || [], ST: ST_RAW, wm: ST_WM }), 3000); };
 async function load(refresh = false) {
   try {
     const cache = refresh ? null : await idb.get(IS_TEST ? "data1-test" : "data1");
     const age = cache ? Date.now() - cache.t : Infinity, chAge = cache ? Date.now() - (cache.chT || cache.t) : Infinity;
-    let c, s, g, chT = Date.now();
+    let c, s, chT = Date.now();
     if (cache && age < 6 * 3600e3 && cache.wm && cache.CH?.length) {
       const fresh = chAge < 3600e3;
-      const [c1, d, g1] = await Promise.all([
+      const [c1, d] = await Promise.all([
         fresh ? cache.CH : restAll(`channel_list?select=${CH_COLS}&order=listed_at.asc,id.asc`),
         streamsSince(cache.wm),
-        fresh ? cache.G : restAll("channel_gain30?select=channel_id,gain,days"),
       ]);
       if (d.length >= 1000) throw new Error("too_many_changes");   // 変わった数が多すぎる時は全部取り直す（下へ）
-      c = c1; g = g1; if (fresh) chT = cache.chT || cache.t;
+      c = c1; if (fresh) chT = cache.chT || cache.t;
       s = mergeStreams(cache.ST || [], d); ST_WM = wmOf(d, cache.wm);
     }
     if (!s) {
-      [c, s, g] = await Promise.all([
+      [c, s] = await Promise.all([   // 2026-12-31：登録者の伸び（channel_gain30）はいちばん重く、混むと全体が読めなくなっていたので、名鑑のランキングで選んだ人だけが読む（loadGain）
         restAll(`channel_list?select=${CH_COLS}&order=listed_at.asc,id.asc`),
         restAll(`streams?select=${ST_COLS}&status=neq.none&order=updated_at.desc`, 3),
-        restAll("channel_gain30?select=channel_id,gain,days"),
       ]);
       ST_WM = wmOf(s);
     }
-    load.rawCH = c; load.rawG = g; load.chT = chT; ST_RAW = s;
-    CH = c.map((x) => ({ ...x })); ST = s; DAILY = []; GAIN = new Map(g.filter((x) => x.days >= 2).map((x) => [x.channel_id, Number(x.gain)])); live = true;
+    load.rawCH = c; load.chT = chT; ST_RAW = s;
+    CH = c.map((x) => ({ ...x })); ST = s; DAILY = []; live = true;
     cacheSave();
     const pR = loadRescue(); loadOverlayStatus().then(() => { if (typeof tab !== "undefined" && tab === "home") renderHome(); return pR; }).then(() => heroCheck(), () => {});
   } catch (e) {
@@ -1293,7 +1291,7 @@ async function load(refresh = false) {
     //  この端末に保存した前回の一覧があればそれを出し、なければ同梱の控えを出す。裏で自動でやり直し、読めたら画面を差し替える
     const cache = await idb.get(IS_TEST ? "data1-test" : "data1");
     if (!live && cache?.CH?.length && cache.ST) {
-      CH = cache.CH.map((x) => ({ ...x })); ST = cache.ST; DAILY = []; GAIN = new Map((cache.G || []).filter((x) => x.days >= 2).map((x) => [x.channel_id, Number(x.gain)]));
+      CH = cache.CH.map((x) => ({ ...x })); ST = cache.ST; DAILY = [];
     } else if (!live) {
       const snap = JSON.parse($("#snap").textContent);
       CH = snap.channels || []; ST = snap.streams || []; DAILY = snap.daily || [];
@@ -1316,7 +1314,7 @@ function loadRetry() {
     if (!live) return;
     try { await loadOverlayStatus(); } catch {}
     if (typeof refreshCurrent === "function" && !curId && !watchVid) refreshCurrent();
-  }, Math.min(5000 * 2 ** n, 60000));
+  }, Math.min(5000 * 2 ** n, 60000) * (0.7 + Math.random() * 0.6));   // 混んだときに全員が同時にやり直さないように、少しばらつかせる
 }
 
 async function loadBanned() {
@@ -2142,12 +2140,6 @@ const OFFICIAL_X = "vv__buibui"; // 公式Xができたらハンドルを入れ�
 let dirSeg = "list", rkCohort = null, rkMetric = "sec";
 const cohortOf = (c) => (c.first_stream_at ? jst(c.first_stream_at, { year: "numeric", month: "2-digit" }).replace(/\D+/g, "-").replace(/-$/, "") : null);
 const cohortLabel = (k) => { const [y, m] = k.split("-"); return `${y}年${Number(m)}月デビュー`; };
-function subGain(c) {
-  if (live) return GAIN.has(c.id) ? GAIN.get(c.id) : null;
-  const ds = DAILY.filter((d) => d.channel_id === c.id && d.subscriber_count != null).sort((a, b) => (a.day < b.day ? -1 : 1));
-  const last30 = ds.filter((d) => Date.parse(d.day) >= now() - 30 * 864e5);
-  return last30.length >= 2 ? Number(last30.at(-1).subscriber_count) - Number(last30[0].subscriber_count) : null;
-}
 function setDirSeg(k) {
   if (dirSeg !== k) logEvent("seg", null, { k });
   dirSeg = k;
@@ -2155,6 +2147,15 @@ function setDirSeg(k) {
   $("#dirList").hidden = k !== "list"; $("#dirRank").hidden = k !== "rank"; $("#dirSched").hidden = k !== "sched";
   if (k === "list") renderDir(); else if (k === "rank") renderRank(); else renderSched();   // 予定は名鑑の中へ引っ越し（2026-12-14）
 }
+// 登録者の伸び(30日)：重いので、ランキングでこの項目を選んだときだけ読む（1回読んだら6時間は使い回す）
+let GAIN = null, gainAt = 0, gainBusy = false;
+async function loadGain() {
+  if (gainBusy || (GAIN && Date.now() - gainAt < 6 * 3600e3)) return; gainBusy = true;
+  try { const g = await restAll("channel_gain30?select=channel_id,gain,days"); GAIN = new Map(g.filter((x) => x.days >= 2).map((x) => [x.channel_id, Number(x.gain)])); gainAt = Date.now(); }
+  catch { if (!GAIN) GAIN = false; } finally { gainBusy = false; }
+  if (tab === "dir" && dirSeg === "rank" && rkMetric === "gain") renderRank();
+}
+const subGain = (c) => (GAIN && GAIN.has(c.id) ? GAIN.get(c.id) : null);
 function renderRank() {
   const groups = new Map();
   CH.forEach((c) => { const k = cohortOf(c); if (!k) return; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); });
@@ -2169,6 +2170,7 @@ function renderRank() {
     gain: ["登録者の伸び(30日)", subGain, (v) => `${v > 0 ? "+" : ""}${v.toLocaleString("ja-JP")}<small>人</small>`],
     gift: ["今月のギフト", (c) => (GIFTM?.get(c.id) > 0 ? GIFTM.get(c.id) : null), (v) => `${coinFmt(v)}<small>コイン</small>`] };
   if (rkMetric === "gift" && (!GIFTM || Date.now() - giftmAt >= 60000)) loadGiftMonth().then(() => { if (dirSeg === "rank" && rkMetric === "gift") renderRank(); });
+  if (rkMetric === "gain" && !GAIN && GAIN !== false) loadGain();
   const [, get, fmt] = M[rkMetric];
   const list = groups.get(rkCohort).map((c) => ({ c, v: get(c) })).filter((x) => x.v != null).sort((a, b) => b.v - a.v);
   const inRank = groups.get("all").length, noDebut = CH.length - inRank;
@@ -2183,13 +2185,14 @@ function renderRank() {
       <span class="av">${img(c.thumbnail_url, c)}</span><span class="bd"><div class="nm">${esc(c.title)}${c.registered ? `<span class="tag reg">本人登録</span>` : ""}</div>
       <div class="sm">${c.stream_count}回・${hours(c.total_stream_sec)}h・登録 ${fmtSubs(c)}</div></span><span class="val">${fmt(v)}</span></button>`).join("")
       : rkMetric === "gift" ? `<div class="empty"><strong>${GIFTM ? "今月はまだギフトが届いていません" : "読み込み中…"}</strong>${GIFTM ? "ギフトが届くと、多い順にここに並びます。" : ""}</div>`
+      : rkMetric === "gain" && !GAIN ? `<div class="empty"><strong>${GAIN === false ? "いま読み込めませんでした" : "読み込み中…"}</strong>${GAIN === false ? "少し待ってから、もう一度この項目を押してください。" : ""}</div>`
       : `<div class="empty"><strong>この項目のデータがまだありません</strong>毎日のデータがたまると表示されます。</div>`}
     `;
 }
 document.addEventListener("click", (e) => {
   const s = e.target.closest("[data-dseg]"); if (s) return setDirSeg(s.dataset.dseg);
   const c = e.target.closest("[data-rkc]"); if (c) { rkCohort = c.dataset.rkc; return renderRank(); }
-  const m = e.target.closest("[data-rkm]"); if (m) { rkMetric = m.dataset.rkm; return renderRank(); }
+  const m = e.target.closest("[data-rkm]"); if (m) { rkMetric = m.dataset.rkm; if (rkMetric === "gain" && GAIN === false) GAIN = null; return renderRank(); }
 });
 
 /* ---------- SCHEDULE ---------- */
@@ -3384,7 +3387,7 @@ document.addEventListener("submit", async (e) => {
 
 /* ---------- ギフト（残高から送る。配信画面の演出がつながっている時だけ） ---------- */
 // 押したらすぐ送る。3秒以内に続けて押すとコンボ（×N）。連打は数件ずつまとめてサーバーへ（100回押しても通信は数回）
-let GCAT = null, GWAL = null, gCh = null, gSid = null, gWait = false, gView = "list", gPay = null, gLocal = 0, gWhere = "sheet", gTab = "gift", DCAT = null, DCNT = {}, DGOLD = 100;
+let GCAT = null, GWAL = null, gCh = null, gSid = null, gWait = false, gView = "list", gPay = null, gLocal = 0, gBalOK = false, gWhere = "sheet", gTab = "gift", DCAT = null, DCNT = {}, DGOLD = 100;
 // お試しモード：core.tagishi でログインした時だけ。お金もサーバーも動かさず、この端末の中だけで残高と演出を試す
 const gAdminDemo = () => !!(SESSION && SESSION.user?.email === "core.tagishi@gmail.com") && !(TEST_RUN && isTester());   // 通しテスト中は出さない
 // お試しモード（運営だけ）。本物の決済を試すときは切れる（この端末だけ・あとで戻せる）
@@ -3444,8 +3447,8 @@ function localFx(cb) {
 // ---- 画面 ----
 function giftHTML() {
   const cat = GCAT; if (!cat) return `<p class="gp-load">読み込み中…</p>`;
-  const demo = !!cat.demo, bal = gLocal;
-  const head = `<div class="gp-head"><div class="gp-bal"><b data-gbal>${demo ? "使い放題" : coinFmt(bal)}</b><small>${demo ? "お試し" : esc(cat.coin)}</small>
+  const demo = !!cat.demo;
+  const head = `<div class="gp-head"><div class="gp-bal"><b data-gbal>${gBalTxt()}</b><small>${demo ? "お試し" : esc(cat.coin)}</small>
     <button class="gp-plus" data-gcharge aria-label="チャージ">＋</button></div>${gAdminDemo() ? `<button class="gp-demo${demo ? " on" : ""}" data-gtry aria-pressed="${demo}">🧪 ${demo ? "お試し中" : "お試し"}</button>` : ""}<button class="gp-x" data-gx aria-label="閉じる">×</button></div>`;
   const wait = gWait && gTab === "gift" ? `<div class="gwait"><span class="z">💤</span><b>VTuberの設定待ち</b><span>推しがVぶいの設定をすると、<br>ギフトを送れるようになるよ</span></div>` : "";
   if (gView === "charge") {
@@ -3478,7 +3481,9 @@ const wbrName = (t) => { t = String(t || ""); if (!WSEG) return esc(t); return [
 // いま開いているギフト画面（全画面中は右のパネル、ふだんは下から出る画面）
 const gHosts = () => [$("#gp:not([hidden]) .gp-in"), WP?.fs ? WP.el.querySelector(".pl-panel[data-mode='gift'] .pp-body") : null].filter(Boolean);
 const giftRender = () => gHosts().forEach((h) => (h.innerHTML = giftHTML()));
-const gPaintBal = () => document.querySelectorAll("[data-gbal]").forEach((e) => (e.textContent = GCAT?.demo ? "使い放題" : coinFmt(gLocal)));
+// 残高がまだ読めていないときは「0」ではなく「…」を出す（0だと、コインが無くなったように見える・2026-12-31）
+const gBalTxt = () => (GCAT?.demo ? "使い放題" : SESSION && !gBalOK ? "…" : coinFmt(gLocal));
+const gPaintBal = () => document.querySelectorAll("[data-gbal]").forEach((e) => (e.textContent = gBalTxt()));
 
 // 最後に読んだギフト一覧を覚えておく（読み込み中に、古い見本の一覧が一瞬出ないように・2026-12-21）
 const GCAT_KEY = "vbui_gcat" + (IS_TEST ? "_t" : "");
@@ -3494,8 +3499,11 @@ async function gLoad(cid) {
   if (gDemo()) { if (GCAT_LAST) G_DEMO_CAT.gifts = GCAT_LAST.gifts; GCAT = G_DEMO_CAT; gLocal = GD.balance; GWAL = null;
     giftApi({ action: "catalog" }).then((r) => { gCatSave(r); if (r.ok && r.gifts?.length && gDemo()) { G_DEMO_CAT.gifts = r.gifts; GCAT = G_DEMO_CAT; giftRender(); } }).catch(() => {}); return; }
   if (!GCAT || GCAT.demo) GCAT = gCatTemp();
-  if (gWait) { gLocal = 0; if (SESSION) giftApi({ action: "wallet" }).then((w) => { if (w.ok) { GWAL = w; gLocal = w.balance; gPaintBal(); } }).catch(() => {}); giftApi({ action: "catalog" }).then((r) => { gCatSave(r); if (r.ok) { GCAT = r; giftRender(); } }).catch(() => {}); return; }
-  try { const [cat, w] = await Promise.all([giftApi({ action: "catalog" }), giftApi({ action: "wallet" })]); if (cat.ok) { GCAT = cat; gCatSave(cat); } if (w.ok) { GWAL = w; gLocal = w.balance - gPendCost(); } } catch {}
+  if (gWait) { gLocal = 0; if (SESSION) giftApi({ action: "wallet" }).then((w) => { if (w.ok) { GWAL = w; gLocal = w.balance; gBalOK = true; gPaintBal(); } }).catch(() => {}); giftApi({ action: "catalog" }).then((r) => { gCatSave(r); if (r.ok) { GCAT = r; giftRender(); } }).catch(() => {}); return; }
+  // 一覧と残高は別々に読む（片方が遅くても、読めたほうから出す）。残高が読めなければ、少し待ってもう2回まで
+  const wal = async (n) => { const w = await giftApi({ action: "wallet" }).catch(() => null); if (gCh !== cid) return; if (w?.ok) { GWAL = w; gLocal = w.balance - gPendCost(); gBalOK = true; gPaintBal(); return; } if (n > 0 && SESSION && !gBalOK && w?.error !== "not_logged_in") { await new Promise((ok) => setTimeout(ok, 2500)); if (gCh === cid) return wal(n - 1); } };
+  const cat = async () => { const r = await giftApi({ action: "catalog" }).catch(() => null); if (r?.ok) { GCAT = r; gCatSave(r); if (gCh === cid) giftRender(); } };
+  await Promise.all([cat(), wal(2)]);
 }
 // 下から出るギフト画面：名前と「〇人が視聴中」の下までの高さで開く
 async function openGift(cid) {
@@ -3507,8 +3515,10 @@ async function openGift(cid) {
   el.classList.toggle("side", !!side);
   if (side) { const r = lo.getBoundingClientRect(); el.style.top = Math.max(0, r.top) + "px"; el.style.left = r.left + "px"; el.style.width = r.width + "px"; }
   else { el.style.left = ""; el.style.width = ""; el.style.top = who ? Math.max(0, who.getBoundingClientRect().bottom + 6) + "px" : "40%"; }
-  await gLoad(cid);
-  el.hidden = false; requestAnimationFrame(() => el.classList.add("on")); giftRender();
+  // 2026-12-31：通信を待たずに、覚えている一覧ですぐ開く（混んでいると、視聴画面を閉じたあとに遅れて開いていた）
+  const p = gLoad(cid);
+  el.hidden = false; requestAnimationFrame(() => { if (!el.hidden) el.classList.add("on"); }); giftRender();
+  await p; if (!el.hidden && gCh === cid && gView === "list") giftRender();
 }
 function closeGift() { const el = $("#gp"); if (!el || el.hidden) return; el.classList.remove("on"); setTimeout(() => (el.hidden = true), 220); }
 // ギフト・チャージの画面の外を触ったら閉じる（×以外でも。2026-12-21 田岸さん）。開くボタン（🎁・札の列）を押したときは閉じない
@@ -3531,6 +3541,7 @@ function gTap(gid, btn) {
   if (gWait) return;
   const g = GCAT?.gifts.find((x) => x.id === gid); if (!g) return;
   // 残高が足りない時は送らない（勢いで押しても、持っている分しか送れない）
+  if (!GCAT.demo && SESSION && !gBalOK) return toast("コインの残高を確認しています。少し待ってください");
   if (!GCAT.demo && gLocal < g.price) { toast(`${GCAT.coin}が足りません。＋からチャージしてね`); document.querySelectorAll(".gp-plus").forEach((p) => { p.classList.remove("pulse"); void p.offsetWidth; p.classList.add("pulse"); }); return; }
   const now = Date.now(); TAP.n = TAP.id === gid && now - TAP.at <= 3000 ? TAP.n + 1 : 1; TAP.id = gid; TAP.at = now;
   if (!GCAT.demo) gLocal -= g.price; gPaintBal(); gTapFx(btn, g, TAP.n);   // お試し中はコインを減らさない（押し放題）
@@ -3858,7 +3869,7 @@ async function fsPanel(mode) {
   }
   body.innerHTML = `<p class="gp-load">読み込み中…</p>`;
   if (!gDemo() && vbuiOK(cid) && !SESSION) { body.innerHTML = `<p class="gp-load">ギフトを送るにはログインしてね</p>`; return; }
-  await gLoad(cid); giftRender();
+  const p0 = gLoad(cid); giftRender(); await p0; giftRender();
 }
 
 /* ---------- ギフトランキング（チャット欄のタブ） ---------- */
@@ -4936,8 +4947,36 @@ function setupPTR(view, refresh) {
     toast(ok ? "最新の情報にしました" : "通信できませんでした。少し待ってからお試しください");
   }, { passive: true });
 }
+let deltaBusy = false;
+// 「最近変わった配信」だけを取って一覧に混ぜる。通信できなければエラーを返す
+async function deltaPull() {
+  const s = await streamsSince(ST_WM);
+  if (s.length >= 1000) { await load(true); return true; }
+  if (!s.length) return false;
+  ST_WM = wmOf(s, ST_WM); ST_RAW = mergeStreams(ST_RAW, s); cacheSave();
+  // 名鑑にまだいないチャンネルの配信中・予約が来たら、そのチャンネルだけ取って足す
+  const miss = [...new Set(s.filter((x) => (x.status === "live" || x.status === "upcoming") && !byId.has(x.channel_id)).map((x) => x.channel_id))].slice(0, 30);
+  if (miss.length) try {
+    const add = await rest(`channel_list?select=${CH_COLS}&id=in.(${miss.map(encodeURIComponent).join(",")})`);
+    for (const c of add) { if (byId.has(c.id)) continue; c.no = CH.length + 1; c.subscriber_count = c.subscriber_count == null ? null : Number(c.subscriber_count); c.stream_count = Number(c.stream_count || 0); c.total_stream_sec = Number(c.total_stream_sec || 0); c.viewers_month = Number(c.viewers_month || 0); CH.push(c); byId.set(c.id, c); load.rawCH?.push(c); }
+  } catch {}
+  const m = new Map(ST.map((x) => [x.id, x])); let liveChanged = false;
+  for (const x of s) {
+    const was = m.get(x.id)?.status === "live", now = x.status === "live";
+    if (was !== now) liveChanged = true;
+    if (x.status === "none" || !byId.has(x.channel_id) || BANNED.has(x.channel_id) || x.embeddable === false) m.delete(x.id); else m.set(x.id, x);
+  }
+  ST = [...m.values()];
+  return liveChanged;
+}
+async function streamsDelta() {
+  if (!live || document.hidden || deltaBusy || !ST_WM) return;
+  deltaBusy = true;
+  try { if (await deltaPull()) { await loadOverlayStatus(); if (tab === "home" && !curId && !watchVid) renderHome(); } } catch {} finally { deltaBusy = false; }
+}
 async function ptrRefresh() {
-  await load(true);
+  // 2026-12-31：全部を取り直すと重いので、ふだんは変わった分だけ。名鑑が1時間より古いときだけ全部取り直す
+  if (live && ST_WM && Date.now() - (load.chT || 0) < 3600e3) await deltaPull(); else await load(true);
   await loadOverlayStatus();
   discOrder = null;
   if (tab === "home" && !curId) renderHome(); else if (tab === "dir") setDirSeg(dirSeg);
@@ -4965,31 +5004,6 @@ load().then(() => {
   setInterval(() => { if (tab === "home" && !curId && !HP?.target) renderHome(); }, 60000);
   // 1分ごとに「最近変わった配信」だけ取りに行く（配信が始まったら1〜2分でホームに出す）。
   //  全部の取り直しはしない（2026-12-02 送信量対策）。画面を裏に回している間は止め、戻ってきたらすぐ追いつく
-  let deltaBusy = false;
-  async function streamsDelta() {
-    if (!live || document.hidden || deltaBusy || !ST_WM) return;
-    deltaBusy = true;
-    try {
-      const s = await streamsSince(ST_WM);
-      if (s.length >= 1000) { await load(true); if (typeof refreshCurrent === "function") refreshCurrent(); return; }
-      if (!s.length) return;
-      ST_WM = wmOf(s, ST_WM); ST_RAW = mergeStreams(ST_RAW, s); cacheSave();
-      // 名鑑にまだいないチャンネルの配信中・予約が来たら、そのチャンネルだけ取って足す
-      const miss = [...new Set(s.filter((x) => (x.status === "live" || x.status === "upcoming") && !byId.has(x.channel_id)).map((x) => x.channel_id))].slice(0, 30);
-      if (miss.length) try {
-        const add = await rest(`channel_list?select=${CH_COLS}&id=in.(${miss.map(encodeURIComponent).join(",")})`);
-        for (const c of add) { c.no = CH.length + 1; c.subscriber_count = c.subscriber_count == null ? null : Number(c.subscriber_count); c.stream_count = Number(c.stream_count || 0); c.total_stream_sec = Number(c.total_stream_sec || 0); c.viewers_month = Number(c.viewers_month || 0); CH.push(c); byId.set(c.id, c); load.rawCH?.push(c); }
-      } catch {}
-      const m = new Map(ST.map((x) => [x.id, x])); let liveChanged = false;
-      for (const x of s) {
-        const was = m.get(x.id)?.status === "live", now = x.status === "live";
-        if (was !== now) liveChanged = true;
-        if (x.status === "none" || !byId.has(x.channel_id) || BANNED.has(x.channel_id) || x.embeddable === false) m.delete(x.id); else m.set(x.id, x);
-      }
-      ST = [...m.values()];
-      if (liveChanged) { await loadOverlayStatus(); if (tab === "home" && !curId && !watchVid) renderHome(); }
-    } catch {} finally { deltaBusy = false; }
-  }
   setInterval(streamsDelta, 30000);   // 配信が始まったら早めにホームに出す（2026-12-21）
   document.addEventListener("visibilitychange", () => { if (!document.hidden) streamsDelta(); });
 });
