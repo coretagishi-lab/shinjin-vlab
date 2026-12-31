@@ -31,6 +31,7 @@ const testerLock = (_user: any, _ch: string) => false;
 // Webhookの署名シークレット：Vぶい自身のイベント用と、連結アカウント（Connect）のイベント用（テスト用・本番用とも同じURLで受ける）
 const STRIPE_WHS = [Deno.env.get("STRIPE_WEBHOOK_SECRET"), Deno.env.get("STRIPE_CONNECT_WEBHOOK_SECRET"), Deno.env.get("STRIPE_LIVE_WEBHOOK_SECRET"), Deno.env.get("STRIPE_LIVE_CONNECT_WEBHOOK_SECRET")].filter((x): x is string => !!x);
 const SITE = "https://vvbuibui.com/";
+const ID_CHECK_YEN = 500000;   // 1か月の合計がこれを超えたら、購入のたびに本人確認
 const ADMINS = ["sinjin.vtuber.lab@gmail.com", "core.tagishi@gmail.com"];
 const LIVE_SEC = 90;
 const COLS = "id,nickname,avatar_url,body,kind,created_at,badges,streak,plain_nick";   // badges・streak・plain_nick は 20261212_comment_badge_images.sql のあとで使える
@@ -363,6 +364,15 @@ Deno.serve(async (req) => {
 
     if (body.action === "wallet") return j({ ok: true, ...(await balanceOf(user.id)), refunds: await refundsOf(user.id), coin: st.coin, first_bonus_ok: !(await bonusUsed(user.id)) });
 
+    // 1アカウントの今月（日本時間）の課金の合計が50万円を超えていたら、そのあとの購入のたびにカード会社の本人確認を求める（2027-01-01 田岸さん決定）
+    //   合計はカードをまたいで数える。超える瞬間の購入（48万円のときの5万円など）は求めない
+    const overLimit = async () => {
+      const n = new Date(Date.now() + 9 * 3600e3), from = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), 1) - 9 * 3600e3).toISOString();
+      const { data, error } = await sb.from("wallet_lots").select("yen").eq("user_id", user.id).eq("bonus", false).gte("created_at", from).limit(5000);
+      if (error) { console.log("overLimit", error.message); return false; }
+      return (data || []).reduce((a, r) => a + Number(r.yen || 0), 0) > ID_CHECK_YEN;
+    };
+
     // チャージ：Stripeの支払いページを作る（終わったら／やめたら、見ていた配信に戻る）
     if (body.action === "checkout") {
       const yen = Number(body.yen);
@@ -376,6 +386,10 @@ Deno.serve(async (req) => {
         "payment_intent_data[metadata][user_id]": user.id, locale: "ja",
         "custom_text[submit][message]": "購入後のキャンセル・払い戻しはできません。",
       });
+      if (await overLimit()) {
+        f.set("payment_method_options[card][request_three_d_secure]", "challenge");
+        f.set("custom_text[submit][message]", "今月のお支払いが50万円を超えているため、カード会社の本人確認があります。購入後のキャンセル・払い戻しはできません。");
+      }
       // 次回からワンタップにするため、お客さまに紐づけてカードを保存する（カード番号はStripeだけが持つ）
       try { f.set("customer", await customerOf(user, KEY)); f.set("payment_intent_data[setup_future_usage]", "on_session"); }
       catch (e) { console.log("customer", String(e)); if (user.email) f.set("customer_email", user.email); }
@@ -400,13 +414,13 @@ Deno.serve(async (req) => {
       if (!KEY) return j({ error: "stripe_not_ready" }, 400);
       const cus = await customerOf(user, KEY), pm = await savedCard(cus, KEY);
       if (!pm) return j({ error: "no_card" }, 400);
-      const coins = coinsFor(st, yen), bo = bonusFor(st, yen) && !(await bonusUsed(user.id)) ? bonusFor(st, yen) : 0, bk = bulkFor(st, yen);
+      const coins = coinsFor(st, yen), bo = bonusFor(st, yen) && !(await bonusUsed(user.id)) ? bonusFor(st, yen) : 0, bk = bulkFor(st, yen), check = await overLimit();
       try {
         const pi = await stripe("payment_intents", { amount: String(yen), currency: "jpy", customer: cus, payment_method: pm.id, confirm: "true",
-          use_stripe_sdk: "false", return_url: `${SITE}?charged=1${backQ(body)}`, "metadata[user_id]": user.id, "metadata[coins]": String(coins), "metadata[bonus]": String(bo), "metadata[bulk]": String(bk), "metadata[kind]": "quick",
+          use_stripe_sdk: "false", return_url: `${SITE}?charged=1${backQ(body)}`, "metadata[user_id]": user.id, "metadata[coins]": String(coins), "metadata[bonus]": String(bo), "metadata[bulk]": String(bk), "metadata[kind]": "quick", ...(check ? { "payment_method_options[card][request_three_d_secure]": "challenge" } : {}),
           description: `${st.coin} ${coins}` }, { idem: `quick-${user.id}-${String(body.nonce || "").slice(0, 40) || crypto.randomUUID()}`, key: KEY });
         if (pi.status === "succeeded" || pi.status === "processing") return j({ ok: true, status: pi.status });
-        if (pi.status === "requires_action" && pi.next_action?.redirect_to_url?.url) return j({ ok: true, status: "redirect", url: pi.next_action.redirect_to_url.url });   // カード会社の本人確認（3Dセキュア）
+        if (pi.status === "requires_action" && pi.next_action?.redirect_to_url?.url) return j({ ok: true, status: "redirect", check, url: pi.next_action.redirect_to_url.url });   // カード会社の本人確認（3Dセキュア）
         return j({ error: "need_checkout", status: pi.status }, 400);
       } catch (e) { console.log("quick", String(e)); return j({ error: "card_declined", detail: String(e).slice(0, 120) }, 400); }
     }

@@ -3666,7 +3666,7 @@ document.addEventListener("click", async (e) => {
   if ("gquick" in t.dataset && gPay) {
     t.disabled = true; const yenAmt = gPay;
     const r = await giftApi({ action: "quick_charge", yen: yenAmt, back: watchVid || "", nonce: `${yenAmt}-${Date.now()}` }).catch(() => ({}));
-    if (r.status === "redirect" && r.url) { location.href = r.url; return; }       // カード会社の本人確認へ
+    if (r.status === "redirect" && r.url) { if (r.check) { toast("今月のお支払いが50万円を超えたため、カード会社の本人確認に進みます"); await new Promise((ok) => setTimeout(ok, 1800)); } location.href = r.url; return; }       // カード会社の本人確認へ
     if (r.ok) {
       gPay = null; gView = "list"; giftRender(); toast("支払いました！ コインの反映まで数秒かかります");
       for (let i = 0; i < 6; i++) { await new Promise((ok) => setTimeout(ok, 2500)); const w = await giftApi({ action: "wallet" }).catch(() => ({})); if (w.ok && w.balance !== gLocal) { gLocal = w.balance; gPaintBal?.(); break; } }
