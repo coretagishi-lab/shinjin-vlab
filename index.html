@@ -2860,7 +2860,7 @@ function collabBox() {
 function partnersBox() {
   const mineIds = new Set(MINE.map((m) => m.id));
   const st = new Map(COLLAB.outgoing.map((r) => [r.to_channel, r.status]));
-  const list = CH.filter((c) => !mineIds.has(c.id) && c.status === "active" && (c.registered || c.x_handle))
+  const list = CH.filter((c) => !mineIds.has(c.id) && c.status !== "removed" && (c.registered || c.x_handle))
     .sort((a, b) => (b.registered && b.collab_open ? 1 : 0) - (a.registered && a.collab_open ? 1 : 0) || Date.parse(b.first_stream_at || 0) - Date.parse(a.first_stream_at || 0));
   return `<div class="sec-h">コラボ相手をさがす<span>募集中 ${list.filter((c) => c.registered && c.collab_open).length}人</span></div>
     <p class="note" style="margin-top:0">本人登録してコラボ募集中のライバーに申請できます。OKをもらえると、お互いのXが見えるようになります。</p>
@@ -3936,7 +3936,7 @@ async function renderCollab() {
   // すでにやりとりしているライバー・返事待ちのライバーにも申請できる（定型文がメッセージで届く）2026-12-15
   const mineIds = new Set(MINE.map((m) => m.id)), me = MINE[0] || null;
   const st = new Map((COLLAB.outgoing || []).map((r) => [r.to_channel, r.status]));
-  const list = CH.filter((c) => c.status === "active" && c.registered && c.collab_open && !mineIds.has(c.id) && (meta.get(c.id)?.contact_accept || "all") !== "none")
+  const list = CH.filter((c) => c.status !== "removed" && c.registered && c.collab_open && !mineIds.has(c.id) && (meta.get(c.id)?.contact_accept || "all") !== "none")
     .map((c) => ({ c, m: meta.get(c.id), ...collabScore(c, me, meta.get(c.id)) })).sort((a, b) => b.sc - a.sc);
   const top = me ? new Set(list.slice(0, 3).filter((x) => x.why.length).map((x) => x.c.id)) : new Set();
   box.innerHTML = `<p class="note" style="margin-top:0">あなたと<b>登録者の規模・配信の時間帯・ジャンル</b>が近いライバーほど上に出ます。申請すると、定型文の1通が相手のメッセージに届きます。</p>
