@@ -2316,6 +2316,7 @@ async function collabLoad() { if (SESSION && MINE.length) { const r = await owne
 /* Xなどのアプリの中のブラウザでは、Googleのログインができない（Googleが止めている）。登録・ログインを押したら、Safari・Chromeで開き直す（2027-01-01 田岸さん）
    iPhone＝x-safari-https（iOS17以降）・Android＝intent・LINE＝openExternalBrowser。開けなかったときのために、手で開く案内も出しておく */
 let inAppStay = false;
+const INAPP_ON = false;   // 「Safariで開く」の案内は、いったん出さない（2027-01-01 田岸さん）。true に戻すと出る
 const X_IOS = APPB === "x" && /iPhone|iPad|iPod/.test(navigator.userAgent);   // iPhoneのXは、外のブラウザを開く動きを止めている（2027-01-01 実機で確認）。Xのメニューから開いてもらう。下のXのバーに隠れないよう余白も足す
 const LINE_TRIED = /openExternalBrowser=1/.test(location.search);   // LINEで開き直しても外に出られなかったとき、くり返さない
 const IN_APP_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent), IN_APP_BR = IN_APP_IOS ? "Safari" : "Chrome";
@@ -2330,7 +2331,7 @@ function inAppHref(u) {
 }
 function inAppWatch(go) { const f = () => { if (document.visibilityState === "hidden") { document.removeEventListener("visibilitychange", f); logEvent("inapp", null, { a: "left", r: go, app: APPB }); } }; document.addEventListener("visibilitychange", f); setTimeout(() => document.removeEventListener("visibilitychange", f), 60000); }
 function inApp(go) {
-  if (!APPB || SESSION || inAppStay) return false;
+  if (!INAPP_ON || !APPB || SESSION || inAppStay) return false;
   const u = inAppUrl(go), app = { x: "X", line: "LINE", insta: "Instagram", fb: "Facebook" }[APPB] || "アプリ";
   closeOv("join"); closeOv("vtAgree");
   overlay("inApp", `<div class="jn"><button class="jx" data-inapp="close" aria-label="閉じる">×</button>
