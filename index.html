@@ -2026,6 +2026,22 @@ document.addEventListener("click", async (e) => {
   const cid = p.dataset.cid, gid = p.dataset.gid; if (!cid) return;
   openGift(cid);                                                   // 札を押すと、ギフトの画面を開く（連打はなし。2026-12-21 田岸さん）
 });
+// 画面が新しくなったら、アプリに戻ってきたときに自動で読み込み直す（ホーム画面のアプリは開いたままだと古い画面が動き続けるため・2027-01-01 田岸さんの指摘）
+//   配信を見ている・何か開いている・文字を打っているときはしない。確かめるのは5分に1回まで（見出しだけ取るので軽い）
+{
+  const mine = Date.parse(document.lastModified) || 0; let at = Date.now();
+  const busy = () => watchVid || document.querySelector(".ov.on") || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || "") || location.search;
+  const chk = async () => {
+    if (document.hidden || !mine || Date.now() - at < 5 * 60e3 || busy()) return; at = Date.now();
+    try {
+      const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store" }), t = Date.parse(r.headers.get("last-modified") || "") || 0;
+      if (!r.ok || t <= mine + 1000) return;
+      await fetch(location.pathname, { cache: "reload" }).then((x) => x.text());   // 端末に残っている古い画面を入れ替えてから読み込み直す
+      if (!busy() && !document.hidden) location.reload();
+    } catch {}
+  };
+  document.addEventListener("visibilitychange", chk); addEventListener("pageshow", chk);
+}
 const VV_SEEN = new Set();
 // Vぶいのコメント欄。全画面で📣を開いている間は、同じ欄を右のパネルに移して使う（2027-01-01）
 function vvBox() { return $("#wLower .w-vv") || $(".pl-panel .w-vv"); }
