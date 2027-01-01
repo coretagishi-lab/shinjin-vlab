@@ -719,7 +719,7 @@ html.wopen .view{overflow:hidden}
 .ck li>div{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px;align-items:flex-start}
 .ck li b{font-size:14px;line-height:1.5}.ck li span{font-size:12.5px;line-height:1.65;color:var(--muted)}.ck li span b{font-size:inherit;color:var(--ink)}
 .ck li.ck-wait>div>b,.ck li.ck-no>div>b{color:var(--muted);font-weight:500}.ck li .sbtn{margin-top:4px}
-.ck-sum{margin:0;font-weight:700;font-size:14px}.ck-sum.ng{color:#b76500}.ck-sum.ok{color:#1f9d61}
+.ck-sum{margin:0 0 8px;font-weight:700;font-size:14px}.ck-sum.ng{color:#b76500}.ck-sum.ok{color:#1f9d61}
 .opart{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--surface)}
 .opart h5{margin:0;font-size:14px;display:flex;align-items:center;gap:8px}
 .opart h5 i{font-style:normal;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:12px;flex:none}
@@ -3184,7 +3184,7 @@ function chkHtml(ch) {
 const chkBox = (ch) => !CHECK_ON ? "" : `<div class="opart ckbox" data-ckbox="${esc(ch)}"><h5>配信チェック</h5><div class="ck-in">${chkHtml(ch)}</div></div>`;
 async function chkLoad(ch, o) {
   const r = await overlayApi(chkBody(ch, o)).catch(() => null); if (!r?.ok) return null;
-  CHK.set(ch, r); document.querySelectorAll(`[data-ckbox="${CSS.escape(ch)}"] .ck-in`).forEach((x) => { x.innerHTML = chkHtml(ch); });
+  CHK.set(ch, r); document.querySelectorAll(`[data-ckbox="${CSS.escape(ch)}"] .ck-in`).forEach((x) => { const h = chkHtml(ch); if (x._h === h && !o) return; x._h = h; x.innerHTML = h; });   // 同じ中身なら作り直さない（押そうとしたボタンが入れ替わらないように）
   return r;
 }
 if (CHECK_ON) {
