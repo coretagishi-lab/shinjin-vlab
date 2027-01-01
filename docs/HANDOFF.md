@@ -32,7 +32,7 @@
 - 運営・テスト用アカウント（統計から外す）：sinjin.vtuber.lab（Vブイ【公式】）／core.tagishi（ふわ）／haziwoodjapan／drivers.collection.jp／garana.mame（田岸さん本人）。いずれも @gmail.com。足すときは `hq_report` と vv-hq の TESTERS の両方に足す。
 - **運営レポートの「Xのどのリンクから来たか」**（2027-01-01）：SQLは `hq_links`（`20270101f_hq_links.sql`）。visit に `ad:"x"`（Xの広告＝アドレスに twclid がある）と `rp`（t.co の番号。ブラウザが渡したときだけ）を足した。本体は、記録したあとアドレスから utm と twclid を消す（コピーされて別の投稿に貼られるのを防ぐ）。
 - **運営レポートの「登録までの流れ」**（2027-01-01）：SQLは `hq_neck`（`20270101e_hq_neck.sql`）。初めて来た端末を6段階で追う。記録は `auth_go`（Googleへ進んだ）・`auth_back`（戻ってきた ok=1/0）・`claim_ng`（本人登録のエラー）・visit の `app`（x/line/insta/fb/app＝アプリの中のブラウザ）。
-- **アプリの中のブラウザ→Safari・Chrome**（2027-01-01・`inApp()`）：X・LINE・Instagramなどの中で登録／ログインを押すと、自動で外のブラウザを開き、手で開く案内も出す。`?go=`（続き）・`?ref=`（招待コード）・`?s=`（端末の番号。開いたらすぐ消す）で引き継ぐ。記録は `inapp`（a＝show/left/open/copy/stay/auto）。`?ext=1` はリンクを踏んだ瞬間に開くためし用。
+- **アプリの中のブラウザ→Safari・Chrome**（2027-01-01・`inApp()`）：X・LINE・Instagramなどの中で登録／ログインを押すと、自動で外のブラウザを開き、手で開く案内も出す。`?go=`（続き）・`?ref=`（招待コード）・`?s=`（端末の番号。開いたらすぐ消す）で引き継ぐ。記録は `inapp`（a＝show/left/open/copy/stay/auto）。`?ext=1` はリンクを踏んだ瞬間に開くためし用。**iPhoneのXは x-safari を止める（田岸さんの実機で確認）**ので、Xの ⋮ メニューから開く案内にした（`X_IOS`）。`open-test.html` は開き方のテスト用（使い終わったら消す）。
 - **Xアプリの中のブラウザではGoogleログインができない**（Google側の決まり）。2026-12-31〜2027-01-01の24時間で、進んだ57回・ログイン完了0回。
 - **OBSの自動追加は、Vぶいを必ずソースの一番上に動かす**（2027-01-01・`obsAdd` の `toTop`。入っている全部のシーンで動かす。いま映しているシーンになければ足す）。
 - **運営レポートの「本サイトに来た人」**（2027-01-01）：SQLは `hq_flow`（`20270101d_hq_flow.sql`）。主役は本サイトに来た端末。LPからの人数は「同じ端末が24時間以内にLPを見ていたか」で数える（`utm_source=lp_vtuber` のリンクがXに直接貼られていて、印だけで数えると大きくずれるため）。

@@ -609,6 +609,7 @@ html.wopen .view{overflow:hidden}
 .slide.vert .dchat iframe{opacity:.72}
 /* 縦型配信：幅を「auto」だけにすると中身が無いので幅0になり、動画が消えていた（2026-12-14）→ 高さを決めて幅は縦横比から出す */
 .vtag-ref{display:flex;flex-direction:column;gap:4px;margin:0 2px 12px;font-size:12.5px;color:var(--muted)}.vtag-from{margin:0 2px 8px;font-size:12.5px;color:#1a8f4c;font-weight:700}.vtag-msg{min-height:0;font-size:12px;color:#d33;line-height:1.5}.vtag-msg:empty{display:none}.vtag-msg.ok{color:#1a8f4c}.vtag-ref input{font-size:16px;padding:8px 10px;border:1px solid var(--line,#ccc);border-radius:8px;letter-spacing:.08em}
+.ia-st{margin:0;padding-left:1.5em;font-size:14.5px;line-height:1.9}.ia-dot{display:inline-block;min-width:26px;text-align:center;border:1.5px solid var(--line);border-radius:999px;line-height:24px}
 .vtag-lk{display:block;text-align:center;margin-top:10px}.vtag-lk a{text-decoration:underline;color:inherit}.vtag-ck{display:flex;gap:8px;align-items:flex-start;margin:12px 2px;font-size:13px;line-height:1.5;cursor:pointer}.vtag-ck input{width:18px;height:18px;margin-top:2px;flex:none}
 [data-vtag="go"][disabled]{opacity:.45;cursor:not-allowed}
 /* 縦型の動画が画面の6割を使うと、下のコメント欄が見えなくなっていた（2026-12-15）→ コメント欄に約200px残る高さにする */
@@ -2315,6 +2316,7 @@ async function collabLoad() { if (SESSION && MINE.length) { const r = await owne
 /* Xなどのアプリの中のブラウザでは、Googleのログインができない（Googleが止めている）。登録・ログインを押したら、Safari・Chromeで開き直す（2027-01-01 田岸さん）
    iPhone＝x-safari-https（iOS17以降）・Android＝intent・LINE＝openExternalBrowser。開けなかったときのために、手で開く案内も出しておく */
 let inAppStay = false;
+const X_IOS = APPB === "x" && /iPhone|iPad|iPod/.test(navigator.userAgent);   // iPhoneのXは、外のブラウザを開く動きを止めている（2027-01-01 実機で確認）。Xのメニューから開いてもらう。下のXのバーに隠れないよう余白も足す
 const LINE_TRIED = /openExternalBrowser=1/.test(location.search);   // LINEで開き直しても外に出られなかったとき、くり返さない
 const IN_APP_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent), IN_APP_BR = IN_APP_IOS ? "Safari" : "Chrome";
 function inAppUrl(go) {
@@ -2333,14 +2335,16 @@ function inApp(go) {
   closeOv("join"); closeOv("vtAgree");
   overlay("inApp", `<div class="jn"><button class="jx" data-inapp="close" aria-label="閉じる">×</button>
     <div class="jh"><span class="jk">${IN_APP_BR}で開いて${go === "login" ? "ログイン" : "登録"}</span><b>${app}の中では${go === "login" ? "ログイン" : "登録"}できません</b><span class="jf">Googleのログインが、${app}の中では使えないためです。${IN_APP_BR}で開くと、続きから進めます。</span></div>
-    <a class="gbtn" style="text-decoration:none" data-inapp="open" href="${esc(inAppHref(u))}">${IN_APP_BR}で開く</a>
+    ${X_IOS ? `<ol class="ia-st"><li>画面の下の <b>vvbuibui.com</b> の右にある <b class="ia-dot" aria-label="点が3つのマーク">⋮</b> を押す</li><li>「<b>ブラウザで開く</b>」（または「Safariで開く」）を選ぶ</li></ol>
+    <div class="js"><b>見つからないとき</b>：リンクをコピーして、Safariのアドレス欄に貼ってください。</div>
+    <button class="gbtn" data-inapp="copy">リンクをコピー</button>` : `<a class="gbtn" style="text-decoration:none" data-inapp="open" href="${esc(inAppHref(u))}">${IN_APP_BR}で開く</a>
     <div class="js"><b>開かないとき</b><br>下のボタンでリンクをコピーして、${IN_APP_BR}のアドレス欄に貼ってください。</div>
-    <button class="sbtn" data-inapp="copy">リンクをコピー</button>
-    <small class="js" style="text-align:center"><button data-inapp="stay" style="text-decoration:underline;color:inherit;font:inherit">このまま進む（ログインできないことがあります）</button></small></div>`);
+    <button class="sbtn" data-inapp="copy">リンクをコピー</button>`}
+    <small class="js" style="text-align:center${APPB === "x" ? ";padding-bottom:88px" : ""}"><button data-inapp="stay" style="text-decoration:underline;color:inherit;font:inherit">このまま進む（ログインできないことがあります）</button></small></div>`);
   const el = document.getElementById("inApp"); el.dataset.go = go; el.dataset.u = u.href;
   try { history.replaceState(history.state, "", u.pathname + u.search); } catch {}   // アプリのメニューから「ブラウザで開く」を選んだ人も、登録の続きから始まるように
   logEvent("inapp", null, { a: "show", r: go, app: APPB }); inAppWatch(go);
-  if (!LINE_TRIED) setTimeout(() => { location.href = inAppHref(u); }, 60);   // 自動で開く
+  if (!LINE_TRIED && !X_IOS) setTimeout(() => { location.href = inAppHref(u); }, 60);   // 自動で開く
   return true;
 }
 document.addEventListener("click", async (e) => {
