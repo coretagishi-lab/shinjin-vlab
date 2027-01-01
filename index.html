@@ -1284,7 +1284,8 @@ async function snapGet() {
   } catch { return null; }
 }
 let cacheT = null;
-const cacheSave = () => { clearTimeout(cacheT); cacheT = setTimeout(() => idb.set(IS_TEST ? "data1-test" : "data1", { t: Date.now(), chT: load.chT || Date.now(), CH: load.rawCH || [], ST: ST_RAW, wm: ST_WM }), 3000); };
+let cacheAt = 0;   // 一覧の保存は重いので、5分に1回まで（あいだの変わった分は、次に開いたときに聞けば足りる）
+const cacheSave = () => { clearTimeout(cacheT); cacheT = setTimeout(() => { cacheAt = Date.now(); idb.set(IS_TEST ? "data1-test" : "data1", { t: Date.now(), chT: load.chT || Date.now(), CH: load.rawCH || [], ST: ST_RAW, wm: ST_WM }); }, Math.max(12000, cacheAt + 5 * 60e3 - Date.now())); };
 async function load(refresh = false) {
   try {
     const cache = refresh ? null : await idb.get(IS_TEST ? "data1-test" : "data1");
@@ -1488,7 +1489,8 @@ document.addEventListener("click", (e) => {
 
 /* ---------- helpers ---------- */
 const now = () => Date.now();
-const jst = (iso, o) => new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", ...o }).format(new Date(iso));
+const JF = new Map();   // 日付の書式は作るのが重いので、同じ形は使い回す
+const jst = (iso, o) => { const k = JSON.stringify(o); let f = JF.get(k); if (!f) JF.set(k, f = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", ...o })); return f.format(new Date(iso)); };
 const dayKey = (iso) => jst(iso, { year: "numeric", month: "2-digit", day: "2-digit" });
 const hm = (iso) => jst(iso, { hour: "2-digit", minute: "2-digit" });
 const md = (iso) => jst(iso, { month: "numeric", day: "numeric", weekday: "short" });
@@ -1519,13 +1521,24 @@ const pickMain = (a) => a.slice().sort((x, y) => ((y.embeddable !== false) - (x.
 //   YouTubeの枠切れなどで確かめられない間に、終わった配信が「配信中」のまま残るのを防ぐ（2026-12-02）
 const LIVE_FRESH_MS = 30 * 60e3;
 const isLiveNow = (s) => s.status === "live" && (!s.updated_at || Date.now() - Date.parse(s.updated_at) < LIVE_FRESH_MS);
-const liveAll = (id) => ST.filter((s) => s.channel_id === id && isLiveNow(s));
-const liveNow = () => { const m = new Map(); for (const s of ST) if (isLiveNow(s)) (m.get(s.channel_id) || m.set(s.channel_id, []).get(s.channel_id)).push(s); return [...m.values()].map(pickMain); };
+// 配信一覧（ST・2万件以上）の索引（2027-01-01）：人ごとの配信と、まだ終わっていない配信を先にまとめておく。
+//   ここを通さずに ST.filter を人の数だけ回すと、スマホが何秒も固まる。STは必ず作り直して入れ替えるので、入れ替わったときだけ作り直す
+let STI = { ref: null };
+function stIdx() {
+  if (STI.ref === ST) return STI;
+  const by = new Map(), act = [];
+  for (const x of ST) { const a = by.get(x.channel_id); if (a) a.push(x); else by.set(x.channel_id, [x]); if (x.status !== "ended") act.push(x); }
+  return (STI = { ref: ST, n: ST.length, by, act });
+}
+const NO_ST = [];
+const stBy = (id) => stIdx().by.get(id) || NO_ST, stAct = () => stIdx().act;
+const liveAll = (id) => stBy(id).filter(isLiveNow);
+const liveNow = () => { const m = new Map(); for (const s of stAct()) if (isLiveNow(s)) (m.get(s.channel_id) || m.set(s.channel_id, []).get(s.channel_id)).push(s); return [...m.values()].map(pickMain); };
 const liveOf = (id) => { const a = liveAll(id); return a.length ? pickMain(a) : undefined; };
 // 同じ配信者が同時にしている、ほかの配信（埋め込みできるものだけ）
-const liveAlts = (s) => ST.filter((x) => isLiveNow(x) && x.channel_id === s.channel_id && x.id !== s.id && x.embeddable !== false);
+const liveAlts = (s) => stBy(s.channel_id).filter((x) => isLiveNow(x) && x.id !== s.id && x.embeddable !== false);
 const altLabel = (s, a) => (isVert(a) && !isVert(s) ? "📱 画角を変える" : isVert(s) && !isVert(a) ? "🖥 画角を変える" : "↔ 画角を変える");
-const nextOf = (id) => ST.filter((s) => s.channel_id === id && isUpcomingSoon(s)).sort((a, b) => Date.parse(a.scheduled_start_at) - Date.parse(b.scheduled_start_at))[0];
+const nextOf = (id) => stBy(id).filter(isUpcomingSoon).sort((a, b) => Date.parse(a.scheduled_start_at) - Date.parse(b.scheduled_start_at))[0];
 const isFirstUpcoming = (s) => { const c = byId.get(s.channel_id); return !c.first_stream_at || s.is_first_stream; };
 const ytWatch = (id) => `https://www.youtube.com/watch?v=${id}`;
 const ytChan = (id) => `https://www.youtube.com/channel/${id}`;
@@ -1536,12 +1549,11 @@ let homeMode = null;
 function homeSets() {
   const reg = (s) => (vbuiOK(s.channel_id) ? 2 : 0) + (byId.get(s.channel_id)?.registered ? 1 : 0);
   const L = liveNow().sort((a, b) => reg(b) - reg(a) || Date.parse(b.actual_start_at || 0) - Date.parse(a.actual_start_at || 0));
-  const U = ST.filter(isUpcomingSoon).sort((a, b) => Date.parse(a.scheduled_start_at) - Date.parse(b.scheduled_start_at));
+  const U = stAct().filter(isUpcomingSoon).sort((a, b) => Date.parse(a.scheduled_start_at) - Date.parse(b.scheduled_start_at));
   const F = U.filter(isFirstUpcoming);
-  const R = ST.filter((s) => s.status === "ended" && s.actual_start_at).sort((a, b) => Date.parse(b.actual_start_at) - Date.parse(a.actual_start_at)).slice(0, 40);
   // YouTubeでしか再生できない設定（埋め込みオフ）の配信は載せない
   const ok = (s) => s.embeddable !== false;
-  return { live: L.filter(ok), up: U.filter(ok), first: F.filter(ok), recent: R.filter(ok) };
+  return { live: L.filter(ok), up: U.filter(ok), first: F.filter(ok) };
 }
 let SOS_SEEN_T = 0;
 function renderHome() {
@@ -1558,7 +1570,10 @@ function renderHome() {
     const msg = { live: ["いま配信中の新人はいません", "配信が始まると、ここに一番上から並びます。予約タブで次の配信をチェックできます。"], up: ["予約中の配信はまだありません", "新人の配信予約が見つかると自動で追加されます。"], first: ["初配信の予定はまだありません", "デビュー前の新人が見つかると、ここに並びます。"], recent: ["まだ配信の記録がありません", ""] }[homeMode];
     $("#feed").innerHTML = `<div class="empty"><strong>${msg[0]}</strong>${msg[1]}</div>`; return;
   }
-  $("#feed").innerHTML = list.map(vidCard).join("");
+  // 中身が前と同じなら作り直さない（再生中の動画も途切れない・2027-01-01）
+  const html = list.map(vidCard).join(""), fd = $("#feed");
+  if (renderHome.h === html && fd.querySelector(".vid") && HP?.target?.isConnected) return;
+  renderHome.h = html; fd.innerHTML = html;
   watchHome();
 }
 function vidCard(s) {
@@ -2279,7 +2294,7 @@ document.addEventListener("click", (e) => {
 
 /* ---------- SCHEDULE ---------- */
 function renderSched() {
-  const U = ST.filter(isUpcomingSoon).sort((a, b) => Date.parse(a.scheduled_start_at) - Date.parse(b.scheduled_start_at));
+  const U = stAct().filter(isUpcomingSoon).sort((a, b) => Date.parse(a.scheduled_start_at) - Date.parse(b.scheduled_start_at));
   if (!U.length) { $("#sched").innerHTML = `<div class="empty"><strong>予定はまだありません</strong>新人の配信予約が見つかると、日付ごとに並びます。</div>`; return; }
   const groups = new Map();
   U.forEach((s) => { const k = dayKey(s.scheduled_start_at); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); });
@@ -4611,7 +4626,7 @@ function renderDiscover() {
   let list = $("#discList"); if (!list) { list = document.createElement("div"); list.id = "discList"; v.prepend(list); }
   if (!discOrder.length) {
     io?.disconnect();
-    const up = ST.filter((s) => s.status === "upcoming" && isUpcomingSoon(s) && byId.has(s.channel_id)).sort((a, b) => Date.parse(a.scheduled_start_at) - Date.parse(b.scheduled_start_at)).slice(0, 12);
+    const up = stAct().filter((s) => s.status === "upcoming" && isUpcomingSoon(s) && byId.has(s.channel_id)).sort((a, b) => Date.parse(a.scheduled_start_at) - Date.parse(b.scheduled_start_at)).slice(0, 12);
     v.classList.add("noslides"); DP?.stop(); list.innerHTML = `<div class="disc-empty"><h2>いま配信中の新人はいません</h2><p>新人さんの配信は夜に集中します。始まるとここに映像付きで流れます。</p>${up.map((s) => { const c = byId.get(s.channel_id); return `<div class="nx" data-open="${esc(c.id)}"><div class="tb">${img(s.thumbnail_url, c)}</div><div class="tx"><b>${esc(s.title)}</b>${esc(c.title)}<br><span>${md(s.scheduled_start_at)} ${hm(s.scheduled_start_at)}（${rel(s.scheduled_start_at)}）</span></div></div>`; }).join("") || `<p>配信予定もまだありません。</p>`}</div>`;
     return;
   }
@@ -4784,7 +4799,7 @@ function closeProfile(fromPop) {
   if (!fromPop) try { history.pushState({}, "", watchVid ? `?w=${encodeURIComponent(watchVid)}` : location.pathname); } catch {}
   refreshCurrent();
 }
-function streamsOf(id) { return ST.filter((s) => s.channel_id === id); }
+function streamsOf(id) { return stBy(id).slice(); }
 // そのライバーの登録者の記録と配信の記録を、プロフィールを開いたときに取りに行く（全件）
 async function loadHist(id) {
   if (!live || HIST.has(id)) return;
