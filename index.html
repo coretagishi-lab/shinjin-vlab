@@ -1170,6 +1170,8 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
+// アプリの中のブラウザ（Xなど）で開いているか。Googleはアプリの中のブラウザでのログインを止めているので、分けて数える（2027-01-01）
+const APPB = (() => { const u = navigator.userAgent; if (/Twitter/i.test(u)) return "x"; if (/\bLine\//i.test(u)) return "line"; if (/Instagram/i.test(u)) return "insta"; if (/FBAN|FBAV/.test(u)) return "fb"; if (/; wv\)/.test(u)) return "app"; if (/iPhone|iPad/.test(u) && !/Safari\//.test(u) && !navigator.standalone) return "app"; return undefined; })();
 let SID = store.get("sid", null);
 const FIRST_VISIT = !SID;
 if (!SID) { SID = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)); store.set("sid", SID); }
@@ -1177,7 +1179,7 @@ if (!SID) { SID = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random(
 setTimeout(() => { try {
   const q = new URLSearchParams(location.search), rh = (() => { try { const h = new URL(document.referrer).hostname; return h && h !== location.hostname ? h.replace(/^www\./, "").slice(0, 60) : ""; } catch { return ""; } })();
   const land = q.get("w") ? "watch" : q.get("c") ? "card" : q.get("ref") ? "ref" : q.get("charged") ? "charge_back" : "home";
-  logEvent("visit", q.get("c") || null, { ref: rh || "direct", src: (q.get("utm_source") || "").slice(0, 40) || undefined, med: (q.get("utm_medium") || "").slice(0, 40) || undefined, cmp: (q.get("utm_campaign") || "").slice(0, 40) || undefined, cnt: (q.get("utm_content") || "").slice(0, 40) || undefined, land, dev: /iPhone|Android.+Mobile|Mobile/i.test(navigator.userAgent) ? "phone" : /iPad|Android/i.test(navigator.userAgent) ? "tablet" : "pc", pwa: matchMedia("(display-mode: standalone)").matches || undefined, first: FIRST_VISIT || undefined });
+  logEvent("visit", q.get("c") || null, { ref: rh || "direct", app: APPB, src: (q.get("utm_source") || "").slice(0, 40) || undefined, med: (q.get("utm_medium") || "").slice(0, 40) || undefined, cmp: (q.get("utm_campaign") || "").slice(0, 40) || undefined, cnt: (q.get("utm_content") || "").slice(0, 40) || undefined, land, dev: /iPhone|Android.+Mobile|Mobile/i.test(navigator.userAgent) ? "phone" : /iPad|Android/i.test(navigator.userAgent) ? "tablet" : "pc", pwa: matchMedia("(display-mode: standalone)").matches || undefined, first: FIRST_VISIT || undefined });
 } catch {} }, 0);
 const favs = new Set(), tops = new Set(); // ログインすると推しリストが入る
 const seen = new Set(store.get("seen", []));
@@ -1203,7 +1205,7 @@ async function restAll(path, maxPages = 20) {
   return out;
 }
 // アクセス・動きの記録（2026-12-14）：ACT のものはデータを読み込む前でも記録する。meta はおまけの情報（個人を特定しないものだけ）
-const ACT = new Set(["vt_reg", "visit", "tab", "login", "signup", "gift", "charge", "comment", "oshi_add", "watch_open", "watch_close", "leave", "ov", "err", "seg", "mode", "sort", "search", "dm_req", "dm_send", "push_on", "push_off", "share_card"]);
+const ACT = new Set(["auth_go", "auth_back", "claim_ng", "vt_reg", "visit", "tab", "login", "signup", "gift", "charge", "comment", "oshi_add", "watch_open", "watch_close", "leave", "ov", "err", "seg", "mode", "sort", "search", "dm_req", "dm_send", "push_on", "push_off", "share_card"]);
 // 1回の訪問ごとの番号（30分以上はなれてから戻ったら新しい訪問）と、運営・テストアカウントの端末の目印（集計から外すため）
 let VID = String(Date.now().toString(36)) + Math.random().toString(36).slice(2, 7), VSTART = Date.now();
 const staffDev = () => { try { if (typeof SESSION !== "undefined" && SESSION && TESTERS.includes(String(SESSION.user?.email || "").toLowerCase())) store.set("staff", 1); } catch {} return !!store.get("staff", 0); };
@@ -1228,7 +1230,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) { hiddenAt = Date.now(); logLeave(); return; }
   if (hiddenAt && Date.now() - hiddenAt > 30 * 60e3) {   // 30分以上たって戻ってきたら、新しい訪問として数える
     VID = String(Date.now().toString(36)) + Math.random().toString(36).slice(2, 7); VSTART = Date.now(); tabAt = Date.now(); for (const k in SD) delete SD[k];
-    logEvent("visit", null, { land: "return", t: typeof tab !== "undefined" ? tab : undefined, dev: /iPhone|Android.+Mobile|Mobile/i.test(navigator.userAgent) ? "phone" : /iPad|Android/i.test(navigator.userAgent) ? "tablet" : "pc", pwa: matchMedia("(display-mode: standalone)").matches || navigator.standalone ? 1 : undefined });
+    logEvent("visit", null, { land: "return", app: APPB, t: typeof tab !== "undefined" ? tab : undefined, dev: /iPhone|Android.+Mobile|Mobile/i.test(navigator.userAgent) ? "phone" : /iPad|Android/i.test(navigator.userAgent) ? "tablet" : "pc", pwa: matchMedia("(display-mode: standalone)").matches || navigator.standalone ? 1 : undefined });
   }
   hiddenAt = 0;
 });
@@ -2469,7 +2471,7 @@ function logout(quiet) {
   return LOGOUT_P;
 }
 // Googleのログイン画面へ（ログアウトの処理中なら、終わってから）
-async function oauthGo(opt) { if (LOGOUT_P) await LOGOUT_P; return AUTH.auth.signInWithOAuth(opt); }
+async function oauthGo(opt) { const ru = String(opt?.options?.redirectTo || ""); logEvent("auth_go", null, { r: /claim=1/.test(ru) ? "vtuber" : /reg=1/.test(ru) ? "listener" : "login", app: APPB }); if (LOGOUT_P) await LOGOUT_P; return AUTH.auth.signInWithOAuth(opt); }
 
 async function authInit() {
   if (!AUTH) { authReady = true; return; }
@@ -2478,6 +2480,7 @@ async function authInit() {
   const go = q.get("go");
   if (go) try { history.replaceState({}, "", location.pathname); } catch {}
   const { data } = await AUTH.auth.getSession(); SESSION = data.session;
+  if (q.get("code") || q.get("error") || ((claim || reg || login) && SESSION)) logEvent("auth_back", null, { ok: SESSION ? 1 : 0, r: claim ? "vtuber" : reg ? "listener" : "login", e: SESSION ? undefined : String(q.get("error") || "no_session").slice(0, 40), app: APPB });
   if (!SESSION && (q.get("code") || q.get("error"))) setTimeout(() => toast("ログインがうまくいきませんでした。お手数ですが、もう一度ログインしてください"), 900);   // Googleから戻ったのにログインできていない
   // 端末に残っているログインが、もう消えたアカウント（テストのリセットなど）のものなら、ログアウトして最初から（2026-12-14 ニックネーム画面で固まった件）
   if (SESSION) { try { const { data: u, error: ue } = await AUTH.auth.getUser(); if (ue || !u?.user) { await AUTH.auth.signOut({ scope: "local" }).catch(() => {}); SESSION = null; } } catch {} }
@@ -2504,6 +2507,7 @@ async function authInit() {
       if (!SESSION.provider_token) ownMsg = "Googleからの確認情報が届きませんでした。いったんログアウトして、もう一度お試しください。";
       else {
         const r = await ownerApi({ action: "claim", provider_token: SESSION.provider_token });
+        if (r.error) logEvent("claim_ng", null, { e: String(r.error).slice(0, 40) });
         if (r.error === "no_channel") ownMsg = "このGoogleアカウントにはYouTubeチャンネルがありませんでした。配信しているチャンネルのアカウントでログインしてください。";
         else if (r.error === "no_scope") ownMsg = "YouTubeの表示を許可してもらえなかったため、確認できませんでした。もう一度押して、Googleの画面で「YouTube アカウントの表示」にチェックを入れたまま進んでください。";
         else if (r.error) ownMsg = "うまく確認できませんでした。もう一度お試しください。（" + (r.detail || r.error) + "）";
@@ -3210,7 +3214,7 @@ function obsBlock(m) {
     ${body.includes("data-toolwin") ? "" : toolsBanner(m.id)}
     ${oc && !OC_ASK.has(m.id) ? `<p class="note2">🛡 OBSに追加されるのは<b>透明な1枚のシート</b>だけです。いまの立ち絵や枠の位置・大きさは動かしません。うっかり動かさないように、カギもかけておきます。</p>
     <details class="obsman"><summary>自分で追加する場合（くわしい人向け）</summary>
-      <p>OBSの「ソース」の＋ →「ブラウザ」を追加して、URLに下を貼り付け、幅と高さをOBSの画面サイズ（ふつうは1920と1080）にしてください。</p>
+      <p>OBSの「ソース」の＋ →「ブラウザ」を追加して、URLに下を貼り付け、幅と高さをOBSの画面サイズ（ふつうは1920と1080）にしてください。追加したら、「ソース」の一覧で<b>一番上</b>にドラッグしてください（下にあると、立ち絵などの裏に隠れます）。</p>
       <div class="srow3"><input type="text" readonly value="${k ? esc(overlayUrl(k)) : "読み込み中…"}" data-f="ourl"><button class="sbtn" data-set="ocopy" data-ch="${esc(m.id)}">コピー</button></div>
       <p class="note2">このURLは人に教えないでください。漏れたときは <button class="lnk2" data-set="okeyreset" data-ch="${esc(m.id)}">URLを作り直す</button></p>
     </details>` : ""}
@@ -3261,7 +3265,7 @@ async function loadKeys() {
 function obsAdd(url, password) {
   return new Promise((resolve, reject) => {
     let ws; try { ws = new WebSocket("ws://127.0.0.1:4455"); } catch (e) { return reject(new Error("connect")); }
-    const timer = setTimeout(() => { try { ws.close(); } catch {} reject(new Error("timeout")); }, 8000);
+    const timer = setTimeout(() => { try { ws.close(); } catch {} reject(new Error("timeout")); }, 15000);
     const pend = new Map(); let rid = 0;
     const req = (requestType, requestData = {}) => new Promise((res) => { const id = "v" + (++rid); pend.set(id, res); ws.send(JSON.stringify({ op: 6, d: { requestType, requestId: id, requestData } })); });
     const sha = async (s) => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))));
@@ -3286,14 +3290,27 @@ function obsAdd(url, password) {
           let updated = false;
           if (!r.requestStatus?.result) { const r2 = await req("SetInputSettings", { inputName: name, inputSettings: settings, overlay: true }); if (!r2.requestStatus?.result) throw new Error(r.requestStatus?.comment || "create"); updated = true; }
           // いちばん上に置いて、うっかり動かさないようにロック（ほかのソースの位置や大きさは一切さわらない）
+          //   2027-01-01 田岸さん：必ず「ソース」の一番上へ動かす（下にあると、立ち絵やゲーム画面の裏に隠れて演出が見えない）。Vぶいが入っている全部のシーンで動かす
+          const toTop = async (sn) => {
+            const sid = (await req("GetSceneItemId", { sceneName: sn, sourceName: name, searchOffset: -1 })).responseData?.sceneItemId; if (!Number.isInteger(sid)) return null;
+            const list = async () => (await req("GetSceneItemList", { sceneName: sn })).responseData?.sceneItems || [];
+            const isTop = (l) => { const me = l.find((x) => x.sceneItemId === sid); return !!me && l.every((x) => x.sceneItemIndex <= me.sceneItemIndex); };   // 0が一番下、いちばん大きい番号が一番上
+            await req("SetSceneItemEnabled", { sceneName: sn, sceneItemId: sid, sceneItemEnabled: true });
+            let l = await list();
+            if (!isTop(l)) { await req("SetSceneItemIndex", { sceneName: sn, sceneItemId: sid, sceneItemIndex: Math.max(...l.map((x) => x.sceneItemIndex)) }); l = await list(); }
+            await req("SetSceneItemLocked", { sceneName: sn, sceneItemId: sid, sceneItemLocked: true });
+            return isTop(l);
+          };
+          let top = null;
           try {
-            const idr = r.responseData?.sceneItemId ? r : await req("GetSceneItemId", { sceneName, sourceName: name });
-            const sid = idr.responseData?.sceneItemId;
-            if (sid) { await req("SetSceneItemLocked", { sceneName, sceneItemId: sid, sceneItemLocked: true }); await req("SetSceneItemEnabled", { sceneName, sceneItemId: sid, sceneItemEnabled: true }); }
+            top = await toTop(sceneName);
+            if (top === null) { await req("CreateSceneItem", { sceneName, sourceName: name }); top = await toTop(sceneName); }   // 別のシーンにだけ入っていたとき：いま映しているシーンにも同じものを足す
+            const all = (await req("GetSceneList")).responseData?.scenes || [];
+            for (const x of all) if (x.sceneName !== sceneName) await toTop(x.sceneName);
           } catch {}
           // 「現在のページのキャッシュを更新」を自動で押す（いつも新しい演出画面を読み込む。2026-12-21 田岸さん）
           try { await req("PressInputPropertiesButton", { inputName: name, propertyName: "refreshnocache" }); } catch {}
-          clearTimeout(timer); ws.close(); resolve({ sceneName, updated });
+          clearTimeout(timer); ws.close(); resolve({ sceneName, updated, top });
         } catch (e) { clearTimeout(timer); ws.close(); reject(e); }
       } else if (m.op === 7) { const f = pend.get(m.d.requestId); if (f) { pend.delete(m.d.requestId); f(m.d); } }
     };
@@ -3370,7 +3387,7 @@ document.addEventListener("click", async (e) => {
         }
       }
       store.set(obsFlag(ch), true);
-      out.innerHTML = `✅ OBSに${r.updated ? "Vぶいを入れ直しました" : "Vぶいを追加しました"}！ 続けて<b>「設定確認」</b>を押してください。`;
+      out.innerHTML = `✅ OBSに${r.updated ? "Vぶいを入れ直しました" : "Vぶいを追加しました"}！${r.top ? "（ソースの一番上に置きました）" : ""} 続けて<b>「設定確認」</b>を押してください。${r.top ? "" : `<br>⚠️ OBSの「ソース」の一覧で、<b>「Vぶい（コメント・演出）」を一番上</b>にドラッグしてください。下にあると、立ち絵などの裏に隠れます。`}<br><small>あとから新しいソースを足すと、Vぶいの上に重なります。そのときは、このボタンをもう一度押すと一番上に戻ります。</small>`;
     } catch (err) {
       const m = err.message;
       out.innerHTML = m === "need_pw" ? "🔑 OBSにパスワードが設定されています。上の欄に、OBSの「WebSocketサーバー設定」の「サーバーパスワード」を入れて、もう一度押してください。"
