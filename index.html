@@ -1177,9 +1177,12 @@ const FIRST_VISIT = !SID;
 if (!SID) { SID = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)); store.set("sid", SID); }
 // 開いたときに1回：どこから来たか（参照元はドメインだけ）・入口・端末の種類・初めての端末か
 setTimeout(() => { try {
+  const refPost = () => { try { const u = new URL(document.referrer); return u.hostname === "t.co" && u.pathname.length > 1 ? u.pathname.slice(1, 20) : undefined; } catch {} };   // Xの短縮アドレスの番号（ブラウザが渡してくれたときだけ）
   const q = new URLSearchParams(location.search), rh = (() => { try { const h = new URL(document.referrer).hostname; return h && h !== location.hostname ? h.replace(/^www\./, "").slice(0, 60) : ""; } catch { return ""; } })();
   const land = q.get("w") ? "watch" : q.get("c") ? "card" : q.get("ref") ? "ref" : q.get("charged") ? "charge_back" : "home";
-  logEvent("visit", q.get("c") || null, { ref: rh || "direct", app: APPB, src: (q.get("utm_source") || "").slice(0, 40) || undefined, med: (q.get("utm_medium") || "").slice(0, 40) || undefined, cmp: (q.get("utm_campaign") || "").slice(0, 40) || undefined, cnt: (q.get("utm_content") || "").slice(0, 40) || undefined, land, dev: /iPhone|Android.+Mobile|Mobile/i.test(navigator.userAgent) ? "phone" : /iPad|Android/i.test(navigator.userAgent) ? "tablet" : "pc", pwa: matchMedia("(display-mode: standalone)").matches || undefined, first: FIRST_VISIT || undefined });
+  logEvent("visit", q.get("c") || null, { ref: rh || "direct", rp: refPost(), ad: q.has("twclid") ? "x" : undefined, app: APPB, src: (q.get("utm_source") || "").slice(0, 40) || undefined, med: (q.get("utm_medium") || "").slice(0, 40) || undefined, cmp: (q.get("utm_campaign") || "").slice(0, 40) || undefined, cnt: (q.get("utm_content") || "").slice(0, 40) || undefined, land, dev: /iPhone|Android.+Mobile|Mobile/i.test(navigator.userAgent) ? "phone" : /iPad|Android/i.test(navigator.userAgent) ? "tablet" : "pc", pwa: matchMedia("(display-mode: standalone)").matches || undefined, first: FIRST_VISIT || undefined });
+  // 記録したら、アドレスから印（utm・広告の番号）を消す。画面のアドレスをコピーして貼られたとき、別の人の来た元とまざらないようにする（2027-01-01）
+  if (/[?&](utm_|twclid)/.test(location.search)) { const u = new URL(location.href); [...u.searchParams.keys()].forEach((k) => { if (/^utm_|^twclid$/.test(k)) u.searchParams.delete(k); }); history.replaceState(history.state, "", u.pathname + u.search + u.hash); }
 } catch {} }, 0);
 const favs = new Set(), tops = new Set(); // ログインすると推しリストが入る
 const seen = new Set(store.get("seen", []));
