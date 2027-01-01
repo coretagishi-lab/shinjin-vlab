@@ -402,6 +402,7 @@ html.wopen .view{overflow:hidden}
   .pl.fs.fs-rot:not(.fs-locked) .gdemo{left:env(safe-area-inset-top,0px);right:env(safe-area-inset-bottom,0px)}
   .pl.fs.fs-rot:not(.fs-locked)[data-gok="1"] .pl-side{right:max(14px,env(safe-area-inset-bottom,0px))}
   .pl.fs.fs-rot:not(.fs-locked) .pl-panel{right:env(safe-area-inset-bottom,0px)!important}
+  .pl.fs.fs-rot:not(.fs-locked) .pp-bot{padding-bottom:8px!important}
   .pl.fs.fs-rot:not(.fs-locked)[data-gok="1"]:has(.pl-panel:not([hidden])) .pl-side{right:calc(min(400px,44%) + 14px + env(safe-area-inset-bottom,0px))}
 }
 .pl .pl-panel{display:none}
@@ -416,6 +417,10 @@ html.wopen .view{overflow:hidden}
 .pp-none{flex:1;display:grid;place-items:center;color:#7a7190;font-size:13px}
 .pp-bot{flex:none;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:#14121c}
 .pp-bot .vbc{margin:0}
+.pp-tabs{flex:none;display:flex;gap:6px;padding:6px 10px;background:#14121c}
+.pp-tabs button{flex:1;border:0;border-radius:10px;padding:7px 6px;font:inherit;font-size:13px;font-weight:700;background:#221f2e;color:#b9b2c9;cursor:pointer}
+.pp-tabs button[aria-pressed="true"]{background:#fff;color:#14121c}
+.pl-panel .pp-chat.w-chat{border-top:0}.pl-panel .w-vv{pointer-events:auto;touch-action:pan-x pan-y}
 .pp-bot .w-wait{padding:10px;justify-content:center;font-size:13px}
 .gp-tabs{flex:none;display:flex;gap:6px;padding:8px 12px 0}
 .gp-tabs button{flex:1;border:0;border-radius:10px;padding:8px;font:inherit;font-size:13px;font-weight:700;background:#f1ecf5;color:#7a7190;cursor:pointer}
@@ -1644,6 +1649,7 @@ class Player {
   exitFs() {
     if (!this.fs) return; this.fs = false; this.fsByRotate = false;
     this.el.classList.remove("fs", "fs-rot", "fs-locked");
+    if (this.el.querySelector(".pl-panel[data-mode='chat']:not([hidden])")) fsPanel(null);   // コメント欄を下に戻す
     try { screen.orientation?.unlock?.(); } catch {}
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     this.place(); this.paint();
@@ -1930,7 +1936,7 @@ function vbfStart(cid) {
   const tick = async () => {
     if (!watchVid || VBF.cid !== cid || VBF.busy || document.hidden) return; VBF.busy = true; last = Date.now();   // 画面を見ていない間は取りに行かない（2026-12-15）
     try {
-      if (!VBF.after && $("#wLower .w-vv")) {   // はじめに、この配信でこれまでに届いた分をさかのぼって出す
+      if (!VBF.after && vvBox()) {   // はじめに、この配信でこれまでに届いた分をさかのぼって出す
         const h = await fetch(`${SB_URL}/functions/v1/vfeed`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ channel_id: cid }) }).then((x) => x.json()).catch(() => ({}));
         if (VBF.cid !== cid) { VBF.busy = false; return; }
         vvReset(); (h.items || []).forEach((c) => vvAdd(c));
@@ -1996,7 +2002,7 @@ function gplAdd(o) {
 function gplDrop(key) { const it = GPL.get(key); if (!it) return; GPL.delete(key); clearTimeout(it.t); it.el.classList.add("out"); setTimeout(() => it.el.remove(), 300); }
 // コメント欄：自分が贈ったギフトの行を、押した瞬間に出す（連打は同じ行の「×N」を増やす）
 function vvGiftMine(g, n) {
-  const b = $("#wLower .w-vv"); if (!b || !watchVid || gCh !== VBF.cid) return;
+  const b = vvBox(); if (!b || !watchVid || gCh !== VBF.cid) return;
   const me = [...b.querySelectorAll(".vr[data-mg]")].reverse().find((x) => x.dataset.mg === g.id && Date.now() - Number(x.dataset.mt) < 15000);
   if (me && n > 1) { me.dataset.mt = Date.now(); me.dataset.mn = Math.max(Number(me.dataset.mn) || 1, n); const gx = me.querySelector(".gx"); if (gx) gx.textContent = "×" + Number(me.dataset.mn).toLocaleString("ja-JP"); if (b.scrollHeight - b.scrollTop - b.clientHeight < 120) b.scrollTop = b.scrollHeight; return; }
   const md = SESSION?.user?.user_metadata || {};
@@ -2021,8 +2027,15 @@ document.addEventListener("click", async (e) => {
   openGift(cid);                                                   // 札を押すと、ギフトの画面を開く（連打はなし。2026-12-21 田岸さん）
 });
 const VV_SEEN = new Set();
-function vvReset() { VV_SEEN.clear(); const b = $("#wLower .w-vv"); if (b) b.innerHTML = ""; }
-function vvEmpty() { const b = $("#wLower .w-vv"); if (b && !b.querySelector(".vr")) b.innerHTML = `<p class="vv0">まだVぶいからのコメントはありません。<br>下の欄からコメントすると、配信画面に映ります。</p>`; }
+// Vぶいのコメント欄。全画面で📣を開いている間は、同じ欄を右のパネルに移して使う（2027-01-01）
+function vvBox() { return $("#wLower .w-vv") || $(".pl-panel .w-vv"); }
+function vvHome() {   // パネルに移した欄を、下のコメント欄に戻す
+  const v = $(".pl-panel .w-vv"); if (!v) return;
+  const ch = $("#wLower .w-chat"); if (!ch || ch.querySelector(".w-vv")) return v.remove();
+  ch.prepend(v); v.hidden = $("#wLower [data-wtab='vv']")?.getAttribute("aria-pressed") !== "true"; v.scrollTop = v.scrollHeight;
+}
+function vvReset() { VV_SEEN.clear(); const b = vvBox(); if (b) b.innerHTML = ""; }
+function vvEmpty() { const b = vvBox(); if (b && !b.querySelector(".vr")) b.innerHTML = `<p class="vv0">まだVぶいからのコメントはありません。<br>下の欄からコメントすると、配信画面に映ります。</p>`; }
 // コメント欄のアイコン（2026-12-25 田岸さん「アイコンが出たり出なかったりする」）：
 //   Googleのアイコンは参照元つきだと読めないことがあるので no-referrer。読めなかったら頭文字に差し替える
 function avHtml(url, name) {
@@ -2037,7 +2050,7 @@ function vvSetAv(el, c) {
   const t = document.createElement("template"); t.innerHTML = avHtml(url, c.plain_nick || c.nickname); if (cur && (cur.tagName === "IMG" || cur.classList.contains("av0"))) cur.replaceWith(t.content.firstChild);
 }
 function vvAdd(c) {
-  const b = $("#wLower .w-vv"); if (!b || (c.id && VV_SEEN.has(c.id))) return null;
+  const b = vvBox(); if (!b || (c.id && VV_SEEN.has(c.id))) return null;
   // 自分が贈って先に出しておいたギフトの行と同じギフトが届いたら、新しく足さずにその行の数をそろえる
   if (!c._mg && c.kind === "gift" && String(c.plain_nick || c.nickname || "") === myNick()) {
     const gm0 = /^gift:([^:]+):(\d+)/.exec(String(c.body || ""));
@@ -3495,7 +3508,7 @@ function vbuiCommentBar(cid) {
 }
 // コメントを送ったあとは、Vぶいのコメント欄をいちばん下（最新）に戻す（キーボードが閉じて欄の高さが変わったあとも。2026-12-21 田岸さん）
 let VV_STICK = 0;
-function vvBottom() { const b = $("#wLower .w-vv"); if (b) b.scrollTop = b.scrollHeight; }
+function vvBottom() { const b = vvBox(); if (b) b.scrollTop = b.scrollHeight; }
 function vvStick() { VV_STICK = Date.now() + 5000; [0, 400, 900, 1600].forEach((ms) => setTimeout(vvBottom, ms)); }
 // キーボードを確実に閉じる（iPhoneは blur だけだと閉じないことがあるので、いったん読み取り専用にしてから外す）
 function kbClose(inp) {
@@ -4002,12 +4015,19 @@ function fsButtons() {
 }
 async function fsPanel(mode) {
   const p = WP?.el?.querySelector(".pl-panel"); if (!p) return;
+  vvHome();
   if (!mode || p.dataset.mode === mode && !p.hidden) { p.hidden = true; p.dataset.mode = ""; p.querySelector(".pp-body").innerHTML = ""; return; }
   const s = ST.find((x) => x.id === watchVid), cid = s?.channel_id; if (!cid) return;
   p.dataset.mode = mode; p.hidden = false; p.querySelector(".pp-head b").textContent = mode === "gift" ? "🎁 ギフト" : "📣 コメント";
   const body = p.querySelector(".pp-body");
   if (mode === "chat") {
     const ok = vbuiOK(cid) && s.status === "live";
+    const vv = ok && $("#wLower .w-vv");   // OBSとつながっている配信：Vぶいのコメントを先に出す。YouTubeは押したときだけ読み込む（2027-01-01 田岸さん）
+    if (vv) {
+      body.innerHTML = `<div class="pp-tabs"><button data-ppt="vv" aria-pressed="true">💬 Vぶい</button><button data-ppt="yt" aria-pressed="false">YouTube</button></div><div class="pp-chat w-chat"></div><div class="pp-bot">${vbuiCommentBar(cid)}</div>`;
+      vv.hidden = false; body.querySelector(".pp-chat").appendChild(vv); vv.scrollTop = vv.scrollHeight;
+      return;
+    }
     body.innerHTML = `${s.status === "live" && s.chat_enabled !== false ? `<div class="pp-chat"><iframe src="https://www.youtube.com/live_chat?v=${encodeURIComponent(s.id)}&embed_domain=${encodeURIComponent(location.hostname)}" title="チャット"></iframe></div>` : `<div class="pp-none">チャットはありません</div>`}
       <div class="pp-bot">${ok ? vbuiCommentBar(cid) : `<div class="w-wait">コメント欄：VTuberの設定待ち💤</div>`}</div>`;
     return;
@@ -4016,6 +4036,16 @@ async function fsPanel(mode) {
   if (!gDemo() && vbuiOK(cid) && !SESSION) { body.innerHTML = `<p class="gp-load">ギフトを送るにはログインしてね</p>`; return; }
   const p0 = gLoad(cid); giftRender(); await p0; giftRender();
 }
+
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-ppt]"); if (!t) return;
+  const box = t.closest(".pp-body").querySelector(".pp-chat"), yt = t.dataset.ppt === "yt", vv = box.querySelector(".w-vv");
+  t.parentNode.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === t)));
+  if (vv) { vv.hidden = yt; if (!yt) vv.scrollTop = vv.scrollHeight; }
+  const fr = box.querySelector("iframe");
+  if (yt && !fr) box.insertAdjacentHTML("afterbegin", `<iframe src="https://www.youtube.com/live_chat?v=${encodeURIComponent(watchVid)}&embed_domain=${encodeURIComponent(location.hostname)}" title="YouTubeのチャット"></iframe>`);
+  if (!yt) fr?.remove();
+});
 
 /* ---------- ギフトランキング（チャット欄のタブ） ---------- */
 let rkMode = "stream", rkTimer = null;
