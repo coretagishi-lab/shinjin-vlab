@@ -289,6 +289,9 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   if (!DEMO) { let base = null; const sig = (t) => t.length + ":" + t.slice(-400);
     const chk = async () => { try { const t = await (await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" })).text(); if (base === null) base = sig(t); else if (sig(t) !== base) { const idle = () => !fxBusy && !SES.size && !document.querySelector("#fx .banner, .hero"); if (idle()) location.reload(); else setTimeout(chk, 60000); } } catch {} };
     setTimeout(chk, 20000); setInterval(chk, 10 * 60e3); }
+  // Vぶいのソースが、いま映している画面に出ているか（OBSからの合図。配信チェック用。いまはテストサイトだけ）
+  let obsShown = window.obsstudio && !document.hidden ? true : null;
+  addEventListener("obsSourceActiveChanged", (e) => { const v = e.detail?.active; if (typeof v === "boolean" && v !== obsShown) { obsShown = v; try { kick(); } catch {} } });
   let obsLiveAt = null;
   addEventListener("obsStreamingStarted", () => { obsLiveAt = Date.now(); try { kick(); } catch {} });
   addEventListener("obsStreamingStopped", () => { obsLiveAt = null; });
@@ -1232,7 +1235,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     try {
       const r = await fetch(SB + "/functions/v1/overlay", { method: "POST", headers: { apikey: PK, Authorization: "Bearer " + PK, "Content-Type": "application/json" },
         // after: 最初の1回は0（今あるコメントは出さない）。2回目からは、それより新しいものを受け取る（-1 = 最初はコメントが1つもなかった）
-        body: JSON.stringify({ action: "poll", key: KEY, after: started ? (after || -1) : 0, onecomme: onecomme === true, ack, streaming_since: obsLiveAt, obs: !!window.obsstudio }) });
+        body: JSON.stringify({ action: "poll", key: KEY, after: started ? (after || -1) : 0, onecomme: onecomme === true, ack, streaming_since: obsLiveAt, obs: !!window.obsstudio, shown: IS_TEST && obsShown !== null ? obsShown : undefined }) });
       const d = await r.json();
       if (d.error === "bad_key") { err("Vぶい：このURLは使えなくなりました。Vぶいの設定画面から新しいURLをコピーしてください"); timer = setTimeout(poll, 30000); return; }
       if (!r.ok) throw new Error(d.error);

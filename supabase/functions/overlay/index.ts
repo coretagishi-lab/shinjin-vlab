@@ -80,6 +80,27 @@ async function liveCheck(ch: string) {
   });
   if (rows.length) await sb.from("streams").upsert(rows, { onConflict: "id" });
 }
+// 「埋め込みオフ」の配信だけを、その1本だけ確かめ直す（利用枠は1。liveCheck は2）（2027-01-01）
+const SAMPLE = "UC_TEST_SAMPLE_LIVER01";   // テスト用データベースの見本のライバー。YouTubeの代わりに、枠のタイトル（yt:on / yt:off）を見る
+async function embedCheck(ch: string, id: string) {
+  const now = new Date().toISOString();
+  if (ch === SAMPLE) { const { data: s } = await sb.from("streams").select("title").eq("id", id).maybeSingle(); await sb.from("streams").update({ embeddable: s?.title === "yt:on", updated_at: now }).eq("id", id); return; }
+  if (!YT_KEY) return;
+  const v = await yt("videos", { part: "liveStreamingDetails,status", id });
+  sb.rpc("api_use", { p: "overlay", n: 1 }).then(() => {}, () => {});
+  const it = v.items?.[0]; if (!it) return;
+  const end = it.liveStreamingDetails?.actualEndTime ?? null;
+  await sb.from("streams").update({ embeddable: it.status?.embeddable !== false, ...(end ? { status: "ended", actual_end_at: end } : {}), updated_at: now }).eq("id", id);
+}
+// 配信チェック：ライバーの画面に出す ✅ / ⚠️ のもと。データベースを見るだけ（YouTubeには聞かない）
+async function checkState(ch: string) {
+  const [{ data: st }, lr, { data: k }] = await Promise.all([
+    sb.from("overlay_status").select("last_seen,onecomme,shown,top_at,live_checked_at").eq("channel_id", ch).maybeSingle(),
+    liveRow(ch), sb.from("overlay_keys").select("settings").eq("channel_id", ch).maybeSingle(),
+  ]);
+  return { ok: true, connected: !!st?.last_seen && Date.parse(st.last_seen) > Date.now() - LIVE_SEC * 1000, ever: !!st?.last_seen, onecomme: !!st?.onecomme, shown: st?.shown ?? null, top_at: st?.top_at ?? null, checked_at: st?.live_checked_at ?? null,
+    oc: cleanSettings(k?.settings).oc, live: lr ? { id: lr.id, embeddable: lr.embeddable !== false, at: lr.actual_start_at } : null };
+}
 // 演出画面のURLの鍵：1回のギフトごとに読まないよう、30秒だけ覚えておく
 const OKEY = new Map<string, { at: number; key: string }>();
 async function ovlKey(ch: string) {
@@ -145,6 +166,7 @@ Deno.serve(async (req) => {
       const patch: Record<string, unknown> = { channel_id: k.channel_id, last_seen: new Date().toISOString(), updated_at: new Date().toISOString() };
       if (typeof body.onecomme === "boolean") patch.onecomme = body.onecomme;
       if (Number.isInteger(body.ack)) patch.last_test_ack = body.ack;
+      if (typeof body.shown === "boolean") patch.shown = body.shown;   // Vぶいのソースが、いま映している画面に出ているか
       // 2026-12-31：1回の連絡でデータベースを順番に5回読んでいたのを、同時に3つにまとめた
       const after = Number.isInteger(body.after) ? body.after : 0;
       const [{ data: prevSt }, lr, { data: items }] = await Promise.all([
@@ -159,10 +181,11 @@ Deno.serve(async (req) => {
       const ss = Number(body.streaming_since) || 0, fresh = ss > 0 && Date.now() - ss < 5 * 60e3 && !lr;
       // OBSが配信していない間（OBSを開いているだけ）は5分ごと。新しい演出画面（OBSの中）からの連絡のときだけ（YouTubeの利用枠の節約。2026-12-21）
       const idle = body.obs === true && !ss;
-      const noEmbNew = noEmb && Date.now() - Date.parse(lr.actual_start_at || "") < 20 * 60e3;   // 始まって20分までは20秒ごと、そのあとは2分ごと（YouTubeの利用枠の節約）
-      const gap = fresh ? 10 : noEmb ? (noEmbNew ? 20 : 120) : idle ? 300 : LIVE_CHECK_SEC;
+      //   始まって10分までは20秒ごと（実際はOBSからの連絡が30秒ごと）、そのあとは10分ごと。直した人は「直したので確認する」を押すとすぐ確かめる（2027-01-01）
+      const noEmbNew = noEmb && Date.now() - Date.parse(lr.actual_start_at || "") < 10 * 60e3;
+      const gap = fresh ? 10 : noEmb ? (noEmbNew ? 20 : 600) : idle ? 300 : LIVE_CHECK_SEC;
       const needCheck = !prevSt?.live_checked_at || Date.parse(prevSt.live_checked_at) < Date.now() - gap * 1000;
-      if (needCheck && (!lr || noEmb)) { try { await sb.from("overlay_status").update({ live_checked_at: new Date().toISOString() }).eq("channel_id", k.channel_id); await liveCheck(k.channel_id); } catch (e) { console.log("liveCheck", String(e)); } }
+      if (needCheck && (!lr || noEmb)) { try { await sb.from("overlay_status").update({ live_checked_at: new Date().toISOString() }).eq("channel_id", k.channel_id); if (noEmb) await embedCheck(k.channel_id, lr.id); else await liveCheck(k.channel_id); } catch (e) { console.log("liveCheck", String(e)); } }
       const settings = cleanSettings(k.settings), settings_at = k.settings_at || null;
       if (!after) return j({ ok: true, channel_id: k.channel_id, last: (items as any)?.[0]?.id || 0, items: [], settings, settings_at });
       const last = items?.length ? items[items.length - 1].id : after;
@@ -177,6 +200,34 @@ Deno.serve(async (req) => {
     }
 
     const user = await userOf(req);
+
+    // 配信チェック（2027-01-01）：本人、またはOBSのカギを持っている人だけ。recheck＝「直したので確認する」を押したときだけYouTubeに1回聞く（10秒に1回まで）
+    if (body.action === "check") {
+      let ch = "";
+      if (body.key) { const { data: k } = await sb.from("overlay_keys").select("channel_id").eq("key", String(body.key)).maybeSingle(); ch = k?.channel_id || ""; }
+      else if (user) ch = (await ownChannel(user.id, String(body.channel_id || "")))?.id || "";
+      if (!ch) return j({ error: "not_owner" }, 403);
+      if (body.top === true) await sb.from("overlay_status").update({ top_at: new Date().toISOString() }).eq("channel_id", ch);
+      if (ch === SAMPLE && body.sim) {
+        const at = new Date().toISOString(), id = "TESTLIVE001";
+        if (body.sim === "start") await sb.from("streams").upsert({ id, channel_id: ch, title: "yt:off", status: "live", embeddable: false, actual_start_at: at, actual_end_at: null, updated_at: at });
+        else if (body.sim === "yt_on") await sb.from("streams").update({ title: "yt:on" }).eq("id", id);
+        else if (body.sim === "end") await sb.from("streams").update({ status: "ended", actual_end_at: at, updated_at: at }).eq("id", id);
+        else if (body.sim === "obs") await sb.from("overlay_status").upsert({ channel_id: ch, last_seen: at, updated_at: at, shown: true });
+        else if (body.sim === "reset") { await sb.from("streams").delete().eq("id", id); await sb.from("overlay_status").upsert({ channel_id: ch, last_seen: null, shown: null, top_at: null, live_checked_at: null, updated_at: at }); }
+      }
+      let asked = false, wait = false;
+      if (body.recheck === true) {
+        const { data: st } = await sb.from("overlay_status").select("live_checked_at").eq("channel_id", ch).maybeSingle();
+        if (st?.live_checked_at && Date.now() - Date.parse(st.live_checked_at) < 10e3) wait = true;
+        else {
+          await sb.from("overlay_status").upsert({ channel_id: ch, live_checked_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+          const lr = await liveRow(ch); asked = true;
+          try { if (lr) await embedCheck(ch, lr.id); else await liveCheck(ch); } catch (e) { asked = false; console.log("recheck", String(e)); }
+        }
+      }
+      return j({ ...(await checkState(ch)), asked, wait });
+    }
 
     // 誰でも：自分が出入り禁止になっているチャンネル
     if (body.action === "banned") {
