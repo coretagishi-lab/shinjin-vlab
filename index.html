@@ -1173,6 +1173,8 @@ const store = {
 // アプリの中のブラウザ（Xなど）で開いているか。Googleはアプリの中のブラウザでのログインを止めているので、分けて数える（2027-01-01）
 const APPB = (() => { const u = navigator.userAgent; if (/Twitter/i.test(u)) return "x"; if (/\bLine\//i.test(u)) return "line"; if (/Instagram/i.test(u)) return "insta"; if (/FBAN|FBAV/.test(u)) return "fb"; if (/; wv\)/.test(u)) return "app"; if (/iPhone|iPad/.test(u) && !/Safari\//.test(u) && !navigator.standalone) return "app"; return undefined; })();
 let SID = store.get("sid", null);
+// アプリの中のブラウザから Safari・Chrome に移ってきた人（?s=）：同じ人として数えるため、端末の番号を引き継ぐ（はじめて開いたブラウザのときだけ）
+const FROM_APP = (() => { try { const u = new URL(location.href), v = u.searchParams.get("s"); if (!v) return false; if (!APPB) { u.searchParams.delete("s"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); if (!SID && /^[A-Za-z0-9-]{8,40}$/.test(v)) { SID = v; store.set("sid", SID); } } return !APPB; } catch { return false; } })();
 const FIRST_VISIT = !SID;
 if (!SID) { SID = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)); store.set("sid", SID); }
 // 開いたときに1回：どこから来たか（参照元はドメインだけ）・入口・端末の種類・初めての端末か
@@ -1180,7 +1182,7 @@ setTimeout(() => { try {
   const refPost = () => { try { const u = new URL(document.referrer); return u.hostname === "t.co" && u.pathname.length > 1 ? u.pathname.slice(1, 20) : undefined; } catch {} };   // Xの短縮アドレスの番号（ブラウザが渡してくれたときだけ）
   const q = new URLSearchParams(location.search), rh = (() => { try { const h = new URL(document.referrer).hostname; return h && h !== location.hostname ? h.replace(/^www\./, "").slice(0, 60) : ""; } catch { return ""; } })();
   const land = q.get("w") ? "watch" : q.get("c") ? "card" : q.get("ref") ? "ref" : q.get("charged") ? "charge_back" : "home";
-  logEvent("visit", q.get("c") || null, { ref: rh || "direct", rp: refPost(), ad: q.has("twclid") ? "x" : undefined, app: APPB, src: (q.get("utm_source") || "").slice(0, 40) || undefined, med: (q.get("utm_medium") || "").slice(0, 40) || undefined, cmp: (q.get("utm_campaign") || "").slice(0, 40) || undefined, cnt: (q.get("utm_content") || "").slice(0, 40) || undefined, land, dev: /iPhone|Android.+Mobile|Mobile/i.test(navigator.userAgent) ? "phone" : /iPad|Android/i.test(navigator.userAgent) ? "tablet" : "pc", pwa: matchMedia("(display-mode: standalone)").matches || undefined, first: FIRST_VISIT || undefined });
+  logEvent("visit", q.get("c") || null, { ref: rh || "direct", from: FROM_APP ? "inapp" : undefined, rp: refPost(), ad: q.has("twclid") ? "x" : undefined, app: APPB, src: (q.get("utm_source") || "").slice(0, 40) || undefined, med: (q.get("utm_medium") || "").slice(0, 40) || undefined, cmp: (q.get("utm_campaign") || "").slice(0, 40) || undefined, cnt: (q.get("utm_content") || "").slice(0, 40) || undefined, land, dev: /iPhone|Android.+Mobile|Mobile/i.test(navigator.userAgent) ? "phone" : /iPad|Android/i.test(navigator.userAgent) ? "tablet" : "pc", pwa: matchMedia("(display-mode: standalone)").matches || undefined, first: FIRST_VISIT || undefined });
   // 記録したら、アドレスから印（utm・広告の番号）を消す。画面のアドレスをコピーして貼られたとき、別の人の来た元とまざらないようにする（2027-01-01）
   if (/[?&](utm_|twclid)/.test(location.search)) { const u = new URL(location.href); [...u.searchParams.keys()].forEach((k) => { if (/^utm_|^twclid$/.test(k)) u.searchParams.delete(k); }); history.replaceState(history.state, "", u.pathname + u.search + u.hash); }
 } catch {} }, 0);
@@ -1208,7 +1210,7 @@ async function restAll(path, maxPages = 20) {
   return out;
 }
 // アクセス・動きの記録（2026-12-14）：ACT のものはデータを読み込む前でも記録する。meta はおまけの情報（個人を特定しないものだけ）
-const ACT = new Set(["auth_go", "auth_back", "claim_ng", "vt_reg", "visit", "tab", "login", "signup", "gift", "charge", "comment", "oshi_add", "watch_open", "watch_close", "leave", "ov", "err", "seg", "mode", "sort", "search", "dm_req", "dm_send", "push_on", "push_off", "share_card"]);
+const ACT = new Set(["inapp", "auth_go", "auth_back", "claim_ng", "vt_reg", "visit", "tab", "login", "signup", "gift", "charge", "comment", "oshi_add", "watch_open", "watch_close", "leave", "ov", "err", "seg", "mode", "sort", "search", "dm_req", "dm_send", "push_on", "push_off", "share_card"]);
 // 1回の訪問ごとの番号（30分以上はなれてから戻ったら新しい訪問）と、運営・テストアカウントの端末の目印（集計から外すため）
 let VID = String(Date.now().toString(36)) + Math.random().toString(36).slice(2, 7), VSTART = Date.now();
 const staffDev = () => { try { if (typeof SESSION !== "undefined" && SESSION && TESTERS.includes(String(SESSION.user?.email || "").toLowerCase())) store.set("staff", 1); } catch {} return !!store.get("staff", 0); };
@@ -2310,6 +2312,49 @@ async function refreshMine() {
 }
 async function collabLoad() { if (SESSION && MINE.length) { const r = await ownerApi({ action: "collab_list" }); COLLAB = { incoming: r.incoming || [], outgoing: r.outgoing || [] }; } }
 
+/* Xなどのアプリの中のブラウザでは、Googleのログインができない（Googleが止めている）。登録・ログインを押したら、Safari・Chromeで開き直す（2027-01-01 田岸さん）
+   iPhone＝x-safari-https（iOS17以降）・Android＝intent・LINE＝openExternalBrowser。開けなかったときのために、手で開く案内も出しておく */
+let inAppStay = false;
+const LINE_TRIED = /openExternalBrowser=1/.test(location.search);   // LINEで開き直しても外に出られなかったとき、くり返さない
+const IN_APP_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent), IN_APP_BR = IN_APP_IOS ? "Safari" : "Chrome";
+function inAppUrl(go) {
+  const u = new URL(location.origin + location.pathname); if (go) u.searchParams.set("go", go);
+  const rf = store.get("vbuiRef", null); if (rf?.code && Date.now() - (rf.at || 0) < 30 * 864e5) u.searchParams.set("ref", rf.code);
+  u.searchParams.set("s", SID); return u;
+}
+function inAppHref(u) {
+  if (APPB === "line") { const l = new URL(u); l.searchParams.set("openExternalBrowser", "1"); return l.href; }
+  return IN_APP_IOS ? "x-safari-" + u.href : `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end`;
+}
+function inAppWatch(go) { const f = () => { if (document.visibilityState === "hidden") { document.removeEventListener("visibilitychange", f); logEvent("inapp", null, { a: "left", r: go, app: APPB }); } }; document.addEventListener("visibilitychange", f); setTimeout(() => document.removeEventListener("visibilitychange", f), 60000); }
+function inApp(go) {
+  if (!APPB || SESSION || inAppStay) return false;
+  const u = inAppUrl(go), app = { x: "X", line: "LINE", insta: "Instagram", fb: "Facebook" }[APPB] || "アプリ";
+  closeOv("join"); closeOv("vtAgree");
+  overlay("inApp", `<div class="jn"><button class="jx" data-inapp="close" aria-label="閉じる">×</button>
+    <div class="jh"><span class="jk">${IN_APP_BR}で開いて${go === "login" ? "ログイン" : "登録"}</span><b>${app}の中では${go === "login" ? "ログイン" : "登録"}できません</b><span class="jf">Googleのログインが、${app}の中では使えないためです。${IN_APP_BR}で開くと、続きから進めます。</span></div>
+    <a class="gbtn" style="text-decoration:none" data-inapp="open" href="${esc(inAppHref(u))}">${IN_APP_BR}で開く</a>
+    <div class="js"><b>開かないとき</b><br>下のボタンでリンクをコピーして、${IN_APP_BR}のアドレス欄に貼ってください。</div>
+    <button class="sbtn" data-inapp="copy">リンクをコピー</button>
+    <small class="js" style="text-align:center"><button data-inapp="stay" style="text-decoration:underline;color:inherit;font:inherit">このまま進む（ログインできないことがあります）</button></small></div>`);
+  const el = document.getElementById("inApp"); el.dataset.go = go; el.dataset.u = u.href;
+  try { history.replaceState(history.state, "", u.pathname + u.search); } catch {}   // アプリのメニューから「ブラウザで開く」を選んだ人も、登録の続きから始まるように
+  logEvent("inapp", null, { a: "show", r: go, app: APPB }); inAppWatch(go);
+  if (!LINE_TRIED) setTimeout(() => { location.href = inAppHref(u); }, 60);   // 自動で開く
+  return true;
+}
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("[data-inapp]"); if (!t) return;
+  const el = document.getElementById("inApp"), go = el?.dataset.go, a = t.dataset.inapp;
+  if (a !== "close") logEvent("inapp", null, { a, r: go, app: APPB });
+  if (a === "open") return inAppWatch(go);   // リンクとしてそのまま開く
+  if (a === "copy") { try { await navigator.clipboard.writeText(el.dataset.u); toast(`コピーしました。${IN_APP_BR}のアドレス欄に貼ってください`); } catch { toast(el.dataset.u); } return; }
+  closeOv("inApp"); try { history.replaceState(history.state, "", location.pathname); } catch {}
+  if (a === "stay") { inAppStay = true; go === "vtuber" ? vtuberLogin() : go === "listener" ? listenerLogin() : plainLogin(); }
+});
+// ためし用（?ext=1）：アプリの中で開いたら、押さなくてもすぐ Safari・Chrome で開く
+if (APPB && !LINE_TRIED && new URLSearchParams(location.search).get("ext") === "1") setTimeout(() => { logEvent("inapp", null, { a: "auto", app: APPB }); inAppWatch("auto"); location.href = inAppHref(inAppUrl("")); }, 300);
+
 // ログインが必要な機能に触ったとき：登録の案内を出す
 function needLogin(feature) {
   if (loggedIn()) return true;
@@ -2329,6 +2374,7 @@ async function listenApi(body) {
 }
 function listenerLogin(agreed) {
   if (!AUTH) return toast("ログインの準備ができませんでした。通信を確認してください");
+  if (inApp("listener")) return;
   if (agreed !== true && !SESSION) return agreeBox("listener");
   store.set("tabOnce", "my");
   oauthGo({ provider: "google", options: { redirectTo: location.origin + location.pathname + "?reg=1", queryParams: { prompt: "select_account" } } });
@@ -2336,6 +2382,7 @@ function listenerLogin(agreed) {
 // 登録済みの人のログイン（リスナーもVTuberも同じGoogleログイン。VTuberかどうかは自動で判定）
 function plainLogin() {
   if (!AUTH) return toast("ログインの準備ができませんでした。通信を確認してください");
+  if (inApp("login")) return;
   store.set("tabOnce", "my");
   oauthGo({ provider: "google", options: { redirectTo: location.origin + location.pathname + "?login=1", queryParams: { prompt: "select_account" } } });
 }
@@ -2386,6 +2433,7 @@ document.addEventListener("click", async (e) => {
 });
 function vtuberLogin(agreed) {
   if (!AUTH) return toast("ログインの準備ができませんでした。通信を確認してください");
+  if (inApp("vtuber")) return;
   if (agreed !== true && !SESSION) return agreeBox("vtuber");   // まだログインしていない人（新しく登録する人）だけ。ログイン中のリスナーがVTuberになるときは同意済み
   store.set("tabOnce", "my"); store.set("myRole", "vtuber");
   oauthGo({ provider: "google", options: { scopes: "https://www.googleapis.com/auth/youtube.readonly", redirectTo: location.origin + location.pathname + "?claim=1", queryParams: { prompt: "select_account" } } });
@@ -2500,8 +2548,7 @@ async function authInit() {
   if (claim || reg || login || ytl || charged || refc || payoutBack || unregQ) try { history.replaceState({}, "", location.pathname); } catch {}
   // 招待リンク（?ref=）から来た、まだ登録していない人：そのままVTuber登録の画面（招待コード入力済み）を開く（2026-12-16 田岸さん）
   if (!SESSION && refc && !go) { authReady = true; setTab("my"); return vtuberLogin(); }
-  if (!SESSION && go === "listener") return listenerLogin();
-  if (!SESSION && go === "vtuber") return vtuberLogin();
+  if (!SESSION && ["listener", "vtuber", "login"].includes(go)) { authReady = true; return go === "listener" ? listenerLogin() : go === "vtuber" ? vtuberLogin() : plainLogin(); }
   if (SESSION && go === "vtuber") { myRole = "vtuber"; store.set("myRole", "vtuber"); }
   if (!SESSION) { authReady = true; if (tab === "my") renderMy(); if (unregQ) setTimeout(() => toast("本人登録を解除するには、先にログインしてください"), 800); return; }
   authBusy = true; if (tab === "my") renderMy();
