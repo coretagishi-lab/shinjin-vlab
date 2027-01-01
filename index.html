@@ -2220,7 +2220,9 @@ function renderDir() {
   }[sortMode];
   if (sortMode === "live" && !q) list = list.filter((c) => liveOf(c.id)); // 「配信中」は配信中のライバーだけ（名前で探すときは全体から・2026-12-16）
   if (sortMode === "gift") { if (!GIFTM || Date.now() - giftmAt >= 60000) { loadGiftMonth().then(() => { if (sortMode === "gift") renderDir(); }); if (!GIFTM) { $("#dirCount").textContent = ""; $("#dirGrid").innerHTML = `<div class="empty" style="grid-column:1/-1">読み込み中…</div>`; return; } } list = list.filter((c) => GIFTM.get(c.id) > 0); }
-  list = [...list].sort(by);
+  // 並び順（2027-01-01 田岸さん）：①OBS連携して配信中の人 →②本人登録ずみの人 →③そのほか。その中で、選んだ並び順にする。ギフトは順位を出しているので、コインの多い順のまま
+  if (sortMode === "gift") list = [...list].sort(by);
+  else { const tier = new Map(list.map((c) => [c, vbuiOK(c.id) && liveOf(c.id) ? 2 : c.registered ? 1 : 0])); list = [...list].sort((a, b) => tier.get(b) - tier.get(a) || by(a, b)); }
   $("#dirCount").textContent = sortMode === "live" && !q ? `いま配信中 ${list.length}人 / 全${CH.length}人` : `${list.length}人 / 全${CH.length}人`;
   // 名鑑は1,000人を超えるので、最初は60人だけ描いて、下までスクロールしたら続きを足す（2026-12-08 開いた直後のカクつき対策）
   dirList = list; dirShown = 0; dirIO?.disconnect();
