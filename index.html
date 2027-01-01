@@ -1183,7 +1183,7 @@ setTimeout(() => { try {
   const refPost = () => { try { const u = new URL(document.referrer); return u.hostname === "t.co" && u.pathname.length > 1 ? u.pathname.slice(1, 20) : undefined; } catch {} };   // Xの短縮アドレスの番号（ブラウザが渡してくれたときだけ）
   const q = new URLSearchParams(location.search), rh = (() => { try { const h = new URL(document.referrer).hostname; return h && h !== location.hostname ? h.replace(/^www\./, "").slice(0, 60) : ""; } catch { return ""; } })();
   const land = q.get("w") ? "watch" : q.get("c") ? "card" : q.get("ref") ? "ref" : q.get("charged") ? "charge_back" : "home";
-  logEvent("visit", q.get("c") || null, { ref: rh || "direct", from: FROM_APP ? "inapp" : undefined, rp: refPost(), ad: q.has("twclid") ? "x" : undefined, app: APPB, src: (q.get("utm_source") || "").slice(0, 40) || undefined, med: (q.get("utm_medium") || "").slice(0, 40) || undefined, cmp: (q.get("utm_campaign") || "").slice(0, 40) || undefined, cnt: (q.get("utm_content") || "").slice(0, 40) || undefined, land, dev: /iPhone|Android.+Mobile|Mobile/i.test(navigator.userAgent) ? "phone" : /iPad|Android/i.test(navigator.userAgent) ? "tablet" : "pc", pwa: matchMedia("(display-mode: standalone)").matches || undefined, first: FIRST_VISIT || undefined });
+  logEvent("visit", q.get("c") || null, { ref: rh || "direct", from: FROM_APP || q.get("ia") ? "inapp" : undefined, rp: refPost(), ad: q.has("twclid") ? "x" : undefined, app: APPB, src: (q.get("utm_source") || "").slice(0, 40) || undefined, med: (q.get("utm_medium") || "").slice(0, 40) || undefined, cmp: (q.get("utm_campaign") || "").slice(0, 40) || undefined, cnt: (q.get("utm_content") || "").slice(0, 40) || undefined, land, dev: /iPhone|Android.+Mobile|Mobile/i.test(navigator.userAgent) ? "phone" : /iPad|Android/i.test(navigator.userAgent) ? "tablet" : "pc", pwa: matchMedia("(display-mode: standalone)").matches || undefined, first: FIRST_VISIT || undefined });
   // 記録したら、アドレスから印（utm・広告の番号）を消す。画面のアドレスをコピーして貼られたとき、別の人の来た元とまざらないようにする（2027-01-01）
   if (/[?&](utm_|twclid)/.test(location.search)) { const u = new URL(location.href); [...u.searchParams.keys()].forEach((k) => { if (/^utm_|^twclid$/.test(k)) u.searchParams.delete(k); }); history.replaceState(history.state, "", u.pathname + u.search + u.hash); }
 } catch {} }, 0);
@@ -2527,8 +2527,23 @@ function logout(quiet) {
   return LOGOUT_P;
 }
 // Googleのログイン画面へ（ログアウトの処理中なら、終わってから）
-async function oauthGo(opt) { const ru = String(opt?.options?.redirectTo || ""); logEvent("auth_go", null, { r: /claim=1/.test(ru) ? "vtuber" : /reg=1/.test(ru) ? "listener" : "login", app: APPB }); if (LOGOUT_P) await LOGOUT_P; return AUTH.auth.signInWithOAuth(opt); }
+//   Xなどの中で押すと、Googleの画面から先だけ Safari・Chrome に切り替わり、Vぶいに戻ったときに「ログインの続き」の情報がない（端末の中で場所が分かれているため）。
+//   戻ってきた側でもう一度自動でログインを始める（authInit の oauthRetry）。そのために、同意・招待コード・端末の番号を戻り先のアドレスに付けて渡す（2027-01-01）
+async function oauthGo(opt) { const ru = String(opt?.options?.redirectTo || "");
+  if (APPB && ru) { const u = new URL(ru), rf = store.get("vbuiRef", null); u.searchParams.set("ia", APPB); u.searchParams.set("s", SID); if (store.get("termsAgree", 0)) u.searchParams.set("ag", "1"); if (rf?.code && Date.now() - (rf.at || 0) < 30 * 864e5) u.searchParams.set("ref", rf.code); opt.options.redirectTo = u.href; }
+  logEvent("auth_go", null, { r: /claim=1/.test(ru) ? "vtuber" : /reg=1/.test(ru) ? "listener" : "login", app: APPB }); if (LOGOUT_P) await LOGOUT_P; return AUTH.auth.signInWithOAuth(opt); }
 
+function oauthRetry(q) {
+  const k = ["claim", "reg", "login"].find((x) => q.get(x)); if (!k || q.get("rt") || !q.get("code")) return false;
+  const ia = (q.get("ia") || "").replace(/[^a-z]/g, "").slice(0, 6), refc = refNorm(q.get("ref"));
+  if (q.get("ag") === "1" && !store.get("termsAgree", 0)) store.set("termsAgree", Date.now());
+  if (refc) store.set("vbuiRef", { code: refc, at: Date.now() });
+  store.set("tabOnce", "my"); if (k === "claim") store.set("myRole", "vtuber");
+  logEvent("auth_back", null, { a: "retry", r: k === "claim" ? "vtuber" : k === "reg" ? "listener" : "login", app: APPB || ia || undefined });
+  toast("ログインを続けています…");
+  AUTH.auth.signInWithOAuth({ provider: "google", options: { ...(k === "claim" ? { scopes: "https://www.googleapis.com/auth/youtube.readonly" } : {}), redirectTo: `${location.origin}${location.pathname}?${k}=1&rt=1${ia ? "&ia=" + ia : ""}` } });
+  return true;
+}
 async function authInit() {
   if (!AUTH) { authReady = true; return; }
   const q = new URLSearchParams(location.search), claim = q.get("claim"), reg = q.get("reg"), login = q.get("login"), ytl = q.get("ytlink");
@@ -2536,7 +2551,8 @@ async function authInit() {
   const go = q.get("go");
   if (go) try { history.replaceState({}, "", location.pathname); } catch {}
   const { data } = await AUTH.auth.getSession(); SESSION = data.session;
-  if (q.get("code") || q.get("error") || ((claim || reg || login) && SESSION)) logEvent("auth_back", null, { ok: SESSION ? 1 : 0, r: claim ? "vtuber" : reg ? "listener" : "login", e: SESSION ? undefined : String(q.get("error") || "no_session").slice(0, 40), app: APPB });
+  if (!SESSION && oauthRetry(q)) return;
+  if (q.get("code") || q.get("error") || ((claim || reg || login) && SESSION)) logEvent("auth_back", null, { ok: SESSION ? 1 : 0, r: claim ? "vtuber" : reg ? "listener" : "login", e: SESSION ? undefined : String(q.get("error") || "no_session").slice(0, 40), rt: q.get("rt") ? 1 : undefined, app: APPB || (q.get("ia") || "").replace(/[^a-z]/g, "").slice(0, 6) || undefined });
   if (!SESSION && (q.get("code") || q.get("error"))) setTimeout(() => toast("ログインがうまくいきませんでした。お手数ですが、もう一度ログインしてください"), 900);   // Googleから戻ったのにログインできていない
   // 端末に残っているログインが、もう消えたアカウント（テストのリセットなど）のものなら、ログアウトして最初から（2026-12-14 ニックネーム画面で固まった件）
   if (SESSION) { try { const { data: u, error: ue } = await AUTH.auth.getUser(); if (ue || !u?.user) { await AUTH.auth.signOut({ scope: "local" }).catch(() => {}); SESSION = null; } } catch {} }
