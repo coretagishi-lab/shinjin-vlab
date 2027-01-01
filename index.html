@@ -712,6 +712,14 @@ html.wopen .view{overflow:hidden}
 .bdg.vbc b{background:#fff;color:#ff5fa8;border-radius:4px;padding:0 4px;font-weight:900;letter-spacing:-.02em}
 .obsreset{background:#fff4f4;border-radius:10px;padding:10px;margin:6px 0;display:flex;flex-direction:column;gap:6px}
 .obsreset p{margin:0;font-size:12.5px;line-height:1.7}
+.ck{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.ck li{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.ck li>i{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:14px;line-height:1;background:var(--chip);color:var(--muted)}
+.ck li.ck-ok>i{background:#1f9d61;color:#fff}.ck li.ck-ng>i{background:#e0850b;color:#fff}
+.ck li>div{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px;align-items:flex-start}
+.ck li b{font-size:14px;line-height:1.5}.ck li span{font-size:12.5px;line-height:1.65;color:var(--muted)}.ck li span b{font-size:inherit;color:var(--ink)}
+.ck li.ck-wait>div>b,.ck li.ck-no>div>b{color:var(--muted);font-weight:500}.ck li .sbtn{margin-top:4px}
+.ck-sum{margin:0;font-weight:700;font-size:14px}.ck-sum.ng{color:#b76500}.ck-sum.ok{color:#1f9d61}
 .opart{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--surface)}
 .opart h5{margin:0;font-size:14px;display:flex;align-items:center;gap:8px}
 .opart h5 i{font-style:normal;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:12px;flex:none}
@@ -3156,6 +3164,52 @@ const OSET0 = { pos: "bl", size: "m", show: "auto", side: "r", hero: true, peek:
 const overlayUrl = (k) => `${location.origin}/overlay.html?k=${encodeURIComponent(k)}${IS_TEST ? "&env=test" : ""}`;   // テストサイトから入れたOBSは、テスト用データベースにつなぐ（2026-12-31：付いておらず、テストのOBS連携が動かなかった）
 /* ---------- 「機能を追加する」：配信の道具（週間予定表・カウントダウンなど）を小さい別ウィンドウで開く。いまはテストサイトだけ（2026-12-31 田岸さん） ---------- */
 const TOOLS_ON = IS_TEST;
+/* ---------- 配信チェック（2027-01-01 田岸さん）：OBS・埋め込み・わんコメなどの準備ができているかを ✅ / ⚠️ で見せる。いまはテストサイトだけ ----------
+   開いている間だけ15秒ごとに様子を聞く（データベースを見るだけで、YouTubeには聞かない）。YouTubeに聞くのは「直したので確認する」を押したとき */
+const CHECK_ON = IS_TEST, CHK = new Map();   // channel_id -> 結果
+const CHK_SAMPLE = { ch: "UC_TEST_SAMPLE_LIVER01", key: "sample-test-liver" };
+const chkBody = (ch, o = {}) => ({ action: "check", ...(ch === CHK_SAMPLE.ch ? { key: CHK_SAMPLE.key } : { channel_id: ch }), ...o });
+function chkHtml(ch) {
+  const d = CHK.get(ch); if (!d) return `<p class="note2">確認しています…</p>`;
+  const row = (st, name, text, btn = "") => `<li class="ck-${st}"><i aria-label="${{ ok: "できています", ng: "まだです", no: "使っていません", wait: "配信が始まったら確認します" }[st]}">${{ ok: "✓", ng: "!", no: "–", wait: "…" }[st]}</i><div><b>${name}</b><span>${text}</span>${btn}</div></li>`;
+  const L = d.live, rows = [];
+  rows.push(d.connected ? row("ok", "OBSとつながっている", "OBSの準備はできています") : row("ng", "OBSとつながっていない", d.ever ? "OBSを起動すると、自動でつながります" : "下の手順で、OBSにVぶいを追加してください"));
+  rows.push(!d.connected ? row("wait", "配信画面に映っているか", "OBSとつながると確認できます") : d.shown === false ? row("ng", "配信画面に映っていない", "OBSの「ソース」で「Vぶい（コメント・演出）」の👁（目のマーク）を開いてください。いま映しているシーンに入っていないときは、「⚡ OBSに自動で追加」を押すと入ります") : d.shown ? row("ok", "配信画面に映っている", "コメントやギフトが画面に出ます") : row("wait", "配信画面に映っているか", "配信を始めると確認できます"));
+  rows.push(d.top_at ? row("ok", "ソースのいちばん上にある", `${md(d.top_at)}に確認しました。あとからソースを足したときは、もう一度上に動かしてください`) : row("ng", "ソースのいちばん上にあるか", "下にあると、立ち絵などの裏に隠れます。「⚡ OBSに自動で追加」を押すと、いちばん上に動きます", `<button class="sbtn" data-chk="top" data-ch="${esc(ch)}">いちばん上にあるのを見た</button>`));
+  rows.push(d.oc === "yes" ? (d.onecomme ? row("ok", "わんコメとつながっている", "YouTubeのコメントにまざって出ます") : row("ng", "わんコメとつながっていない", "わんコメを起動してください。つながるまでは、Vぶいのコメントは画面のすみに出ます")) : row("no", "わんコメは使わない", "使わなくても、Vぶいのコメントは画面のすみに出ます"));
+  rows.push(!L ? row("wait", "Vぶいのホームに出るか", "配信を始めると、自動で確認します") : L.embeddable ? row("ok", "Vぶいのホームに出ている", "YouTubeの「埋め込みを許可する」がオンになっています") : row("ng", "いまの配信が、Vぶいに出ていません", `YouTubeの「埋め込みを許可する」がオフです。<a href="https://studio.youtube.com/" target="_blank" rel="noopener">YouTube Studio</a>で、いまの配信の「編集」→「詳細」のいちばん下のほうの<b>「埋め込みを許可する」にチェック →「保存」</b>`, `<button class="sbtn" data-chk="re" data-ch="${esc(ch)}">直したので確認する</button>`));
+  const ng = rows.filter((x) => x.startsWith('<li class="ck-ng"')).length;
+  return `<p class="ck-sum ${ng ? "ng" : "ok"}">${ng ? `あと${ng}つ、直すところがあります` : L ? "ぜんぶできています。いってらっしゃい！" : "準備はできています"}</p><ul class="ck">${rows.join("")}</ul>${!L && d.connected ? `<button class="lnk2" data-chk="re" data-ch="${esc(ch)}">もう配信を始めているのに変わらないとき：いま確認する</button>` : ""}`;
+}
+const chkBox = (ch) => !CHECK_ON ? "" : `<div class="opart ckbox" data-ckbox="${esc(ch)}"><h5>配信チェック</h5><div class="ck-in">${chkHtml(ch)}</div></div>`;
+async function chkLoad(ch, o) {
+  const r = await overlayApi(chkBody(ch, o)).catch(() => null); if (!r?.ok) return null;
+  CHK.set(ch, r); document.querySelectorAll(`[data-ckbox="${CSS.escape(ch)}"] .ck-in`).forEach((x) => { x.innerHTML = chkHtml(ch); });
+  return r;
+}
+if (CHECK_ON) {
+  const seen = new Map();
+  setInterval(() => {   // 画面に出ている間だけ、15秒ごと
+    if (document.hidden) return;
+    document.querySelectorAll("[data-ckbox]").forEach((el) => { const ch = el.dataset.ckbox; if (!el.offsetParent || Date.now() - (seen.get(ch) || 0) < 15e3) return; seen.set(ch, Date.now()); chkLoad(ch); });
+  }, 1000);
+  document.addEventListener("click", async (e) => {
+    if (e.target.closest("[data-chktry]")) {
+      const ch = CHK_SAMPLE.ch;
+      return overlay("chkTry", `<div class="jn"><button class="jx" data-chkx aria-label="閉じる">×</button><div class="jh"><b>見本のライバー</b><span class="jf">下の「ためす」で、配信の様子をまねできます</span></div>${chkBox(ch)}
+        <div class="opart"><h5>ためす（テストサイトだけに出ます）</h5><div class="cbtn2">${[["reset", "最初にもどす"], ["obs", "OBSをつないだことにする"], ["start", "埋め込みオフで配信開始"], ["yt_on", "YouTubeで埋め込みをオンにした"], ["end", "配信をおわる"]].map(([k, l]) => `<button class="sbtn" data-chksim="${k}">${l}</button>`).join("")}</div></div></div>`);
+    }
+    if (e.target.closest("[data-chkx]")) return closeOv("chkTry");
+    const sim = e.target.closest("[data-chksim]");
+    if (sim) { sim.disabled = true; await chkLoad(CHK_SAMPLE.ch, { sim: sim.dataset.chksim }); sim.disabled = false; return toast(sim.dataset.chksim === "yt_on" ? "YouTubeだけ変わりました。「直したので確認する」を押してみてください" : "変えました"); }
+    const b = e.target.closest("[data-chk]"); if (!b) return;
+    const re = b.dataset.chk === "re"; b.disabled = true; b.textContent = "確認しています…";
+    const r = await chkLoad(b.dataset.ch, re ? { recheck: true } : { top: true });
+    if (!r) { chkLoad(b.dataset.ch); return toast("通信できませんでした。少し待ってからもう一度お試しください"); }
+    if (re) toast(r.wait ? "いま確認したばかりです。10秒ほど待ってから押してください" : !r.live ? "配信がまだ見つかりません。始めてすぐなら、少し待ってからもう一度押してください" : r.live.embeddable ? "できました！ Vぶいのホームに出ます" : "まだオフのままです。「保存」まで押したか見てください");
+  });
+}
+const chkTryBtn = () => !CHECK_ON ? "" : `<button type="button" class="toolbn" data-chktry="1"><span><b>配信チェック（見本でためす）</b><small>OBS・埋め込みなどの準備ができているかを確認できます</small></span></button>`;
 const toolsBanner = (ch = "") => !TOOLS_ON ? "" : `<button type="button" class="toolbn" data-toolwin="${esc(ch)}"><span><b>機能を追加する</b><small>週間予定表・カウントダウンなどを配信画面に出せます</small></span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>`;
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-toolwin]"); if (!b) return;
@@ -3325,6 +3379,7 @@ function obsBlock(m) {
     ${back ? `<button class="obsback" data-set="ocback" data-v="${back}" data-ch="${esc(m.id)}">‹ 戻る</button>` : ""}
     <h4>📺 OBS連携（Vぶいのコメント・演出を配信画面に出す）</h4>
     ${stat}
+    ${oc && !OC_ASK.has(m.id) ? chkBox(m.id) : ""}
     ${body}
     ${body.includes("data-toolwin") ? "" : toolsBanner(m.id)}
     ${oc && !OC_ASK.has(m.id) ? `<p class="note2">🛡 OBSに追加されるのは<b>透明な1枚のシート</b>だけです。いまの立ち絵や枠の位置・大きさは動かしません。うっかり動かさないように、カギもかけておきます。</p>
@@ -3494,7 +3549,7 @@ document.addEventListener("click", async (e) => {
     try {
       let r, tries = 0;
       while (true) {
-        try { r = await obsAdd(overlayUrl(OKEYS[ch]), pw); break; }
+        try { r = await obsAdd(overlayUrl(OKEYS[ch]), pw); if (CHECK_ON && r.top) chkLoad(ch, { top: true }); break; }
         catch (er) {
           if (!["connect", "timeout"].includes(er.message) || ++tries > 8) throw er;
           out.innerHTML = "⏳ OBSにつないでいます…<br>Chromeの左上に<b>「このデバイス上の他のアプリやサービスにアクセス」</b>と出ていたら、<b>「許可する」</b>を押してください。";
@@ -4524,7 +4579,7 @@ function renderMy() {
   const adm = false ? `<div class="adm"><span>👀 運営用：見え方</span>${[["me", "自分"], ["guest", "未ログイン"], ["listener", "リスナー"], ["vtuber", "VTuber"]].map(([k, l]) => `<button data-preview="${k}" aria-pressed="${PREVIEW === k}">${l}</button>`).join("")}</div>` : "";
   if (authBusy) { el.innerHTML = adm + `<div class="own"><h3>読み込み中…</h3><p>アカウントを確認しています</p></div>`; return; }
   const gear = $("#gear"); if (gear) gear.hidden = !(loggedIn() && v !== "guest");
-  if (v === "guest") { el.innerHTML = adm + `<div class="jwrap">${joinPick(null, true)}</div>${toolsBanner()}` + footLinks; navBadge(); return; }
+  if (v === "guest") { el.innerHTML = adm + `<div class="jwrap">${joinPick(null, true)}</div>${toolsBanner()}${chkTryBtn()}` + footLinks; navBadge(); return; }
   const nick = PROFILE?.nickname || (isAdmin() ? "（プレビュー）" : "");
   const av = myAvatar();
   const vtName = v === "vtuber" && MINE[0] ? (MINE[0].custom_title || MINE[0].title) : null;
