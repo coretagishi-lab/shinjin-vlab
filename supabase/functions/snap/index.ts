@@ -2,14 +2,14 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 // サイトを開いた人の読み込み用の「控え」（2026-12-31）：名鑑と配信一覧を1つのファイル（snap/list.gz。2.7MBあるので圧縮して置く）にして置いておく
 //   前は、開いた人全員がデータベースから名鑑を丸ごと読んでいた。いまは控えを読み、控えのあとで変わった配信だけデータベースに聞く
-//   画面が「控えが10分より古い」と気づいたときに呼ぶ。だれが何回呼んでも、作り直すのは9分に1回まで
+//   画面が「控えが20分より古い」と気づいたときに呼ぶ。だれが何回呼んでも、作り直すのは19分に1回まで
 //   入れるのは、もともとだれでも見られる公開の項目だけ。列は index.html の CH_COLS・ST_COLS とそろえる
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Max-Age": "86400" };
 const j = (b: unknown) => new Response(JSON.stringify(b), { headers: { ...cors, "Content-Type": "application/json" } });
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const CH_COLS = "id,title,handle,thumbnail_url,subscriber_count,subscriber_hidden,channel_created_at,first_stream_at,status,stream_count,total_stream_sec,best_peak_viewers,viewers_month,listed_at,x_handle,registered,collab_open,collab_genres";
 const ST_COLS = "id,channel_id,title,thumbnail_url,status,scheduled_start_at,actual_start_at,actual_end_at,peak_viewers,last_viewers,is_first_stream,embeddable,is_vertical,chat_enabled,updated_at";
-const EVERY = 9 * 60e3;
+const EVERY = 19 * 60e3;   // 2027-01-02：作り直しのときにデータベースが重くなるので、9分→19分（変わった配信は別に聞いているので、見え方は同じ）
 let made = 0, busy: Promise<any> | null = null;
 
 async function page(q: () => any, max: number) {

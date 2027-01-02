@@ -465,6 +465,7 @@ html.wopen .view{overflow:hidden}
 .pl.sosf:not(.fs)::after{border:4px solid #ff2d4a}
 .pl-feed{border-radius:12px}
 .pl-watch{z-index:2}
+.pl-re{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;border:0;border-radius:99px;padding:13px 22px;background:rgba(0,0,0,.78);color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
 .pl.hush{opacity:0}
 .pl.hush *{pointer-events:none!important}
 .pl iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
@@ -1288,13 +1289,13 @@ async function snapGet() {
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), 12e3);
     const r = await fetch(`${SB_URL}/storage/v1/object/public/snap/list.gz?m=${Math.floor(Date.now() / 120e3)}`, { signal: ac.signal }); const d = r.ok ? await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).json() : null; clearTimeout(to);
     const age = d ? Date.now() - d.t : Infinity;
-    if (age > 10 * 60e3) setTimeout(() => fetch(`${SB_URL}/functions/v1/snap`).catch(() => {}), Math.random() * 3000);   // 古くなっていたら、作り直しを頼む（何人が頼んでも9分に1回だけ）
+    if (age > 20 * 60e3) setTimeout(() => fetch(`${SB_URL}/functions/v1/snap`).catch(() => {}), Math.random() * 3000);   // 古くなっていたら、作り直しを頼む（何人が頼んでも9分に1回だけ）
     return d?.wm && d.CH?.length && age < 6 * 3600e3 ? d : null;
   } catch { return null; }
 }
 let cacheT = null;
 let cacheAt = 0;   // 一覧の保存は重いので、5分に1回まで（あいだの変わった分は、次に開いたときに聞けば足りる）
-const cacheSave = () => { clearTimeout(cacheT); cacheT = setTimeout(() => { cacheAt = Date.now(); idb.set(IS_TEST ? "data1-test" : "data1", { t: Date.now(), chT: load.chT || Date.now(), CH: load.rawCH || [], ST: ST_RAW, wm: ST_WM }); }, Math.max(12000, cacheAt + 5 * 60e3 - Date.now())); };
+const cacheSave = () => { clearTimeout(cacheT); cacheT = setTimeout(() => { if (watchVid) return cacheSave(); cacheAt = Date.now(); idb.set(IS_TEST ? "data1-test" : "data1", { t: Date.now(), chT: load.chT || Date.now(), CH: load.rawCH || [], ST: ST_RAW, wm: ST_WM }); }, Math.max(12000, cacheAt + 5 * 60e3 - Date.now())); };
 async function load(refresh = false) {
   try {
     const cache = refresh ? null : await idb.get(IS_TEST ? "data1-test" : "data1");
@@ -1629,6 +1630,8 @@ addEventListener("message", (e) => {
   // YouTubeが「いま流している」と言っている動画が、出したい動画とちがったら作り直す（1回の切り替えにつき2回まで）
   const now = info.videoData?.video_id;
   if (now && pl.target && pl.vid && now !== pl.vid && Date.now() - pl.askT > 2000 && pl.fix < 2) { pl.fix++; return pl.rebuild(); }
+  if (typeof info.currentTime === "number" && info.currentTime !== pl.ct) { pl.ct = info.currentTime; pl.tAt = Date.now(); pl.ctN++; }
+  if (info.playerState === 1) pl.ran = true;
   if (typeof info.muted === "boolean") pl.muted = info.muted;
   if (typeof info.playerState === "number") { pl.state = info.playerState; if (info.playerState === 1 && !(now && now !== pl.vid)) pl.loaded();
     // 一時停止ボタンが無いので、見ている画面の動画が何かの拍子に止まったら（2＝一時停止）、自分で再生し直す
@@ -1638,6 +1641,7 @@ addEventListener("message", (e) => {
 class Player {
   constructor(kind) {
     this.kind = kind; this.fr = null; this.vid = null; this.target = null; this.muted = true; this.state = -1; this.loadT = 0; this.ctlT = 0; this.rdy = false; this.pend = false; this.askT = 0; this.fix = 0;
+    this.ct = null; this.ctN = 0; this.frz = 0; this.tAt = 0; this.ran = false; this.badAt = 0; this.step = 0;
     const el = document.createElement("div"); el.className = "pl pl-" + kind + " hush"; el.hidden = true;
     const extra = kind === "watch" ? `<button class="pl-ib pl-x" aria-label="全画面をやめる">${IC.down}</button><button class="pl-ib pl-mute" aria-label="音のオンオフ"></button><button class="pl-ib pl-fs" aria-label="全画面"></button>` : "";
     el.innerHTML = `<div class="pl-tap"></div><span class="pl-live">LIVE</span><div class="pl-ctl" hidden>${extra}</div><button class="snd pl-snd" aria-label="音のオンオフ"></button>`;
@@ -1694,7 +1698,7 @@ class Player {
   ping() { this.fr?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: this.kind, channel: "widget" }), "*"); }
   rebuild() { this.fr?.remove(); this.fr = null; this.create(this.vid); this.loading(); this.place(); }
   create(vid) {
-    this.rdy = false; this.pend = false; this.askT = Date.now();
+    this.rdy = false; this.pend = false; this.askT = this.tAt = Date.now(); this.ct = null; this.ctN = 0;
     const o = encodeURIComponent(location.origin);
     this.el.insertAdjacentHTML("afterbegin", `<iframe src="https://www.youtube.com/embed/${encodeURIComponent(vid)}?autoplay=1&mute=1&playsinline=1&controls=0&rel=0&modestbranding=1&iv_load_policy=3&enablejsapi=1&origin=${o}" allow="autoplay; encrypted-media; picture-in-picture" title="配信"></iframe>`);
     this.fr = this.el.querySelector("iframe"); this.muted = true; this.state = -1;
@@ -1706,6 +1710,10 @@ class Player {
   }
   play(target, vid, live) {
     const wasStopped = !this.target || this.el.hidden; this.fix = 0;
+    // 前に見ていたときに止まったままのプレーヤーは使い回さない（入り直しても止まったまま、を防ぐ・2027-01-02 田岸さん）
+    if (this.kind === "watch" && this.step) { this.fr?.remove(); this.fr = null; }
+    if (this.vid !== vid) { this.ran = false; this.frz = 0; }
+    this.badAt = 0; this.step = 0; this.tAt = Date.now(); this.el.querySelector(".pl-re")?.remove();
     if (!this.fr) { this.create(vid); this.loading(); }
     else if (this.vid !== vid) { this.vid = vid; this.load(vid); }
     else if (this.state !== 1 && (this.state !== 3 || wasStopped)) ytCmd(this.fr, "playVideo");   // 隠れている間に「読み込み中」のまま止まった動画も、出し直すときは再生させる
@@ -1730,6 +1738,26 @@ class Player {
     if (p === t) { Object.assign(this.el.style, { left: "0", top: "0", width: "100%", height: "100%" }); return; }
     const tr = t.getBoundingClientRect(), pr = p.getBoundingClientRect();
     Object.assign(this.el.style, { left: tr.left - pr.left + p.scrollLeft + "px", top: tr.top - pr.top + p.scrollTop + "px", width: tr.width + "px", height: tr.height + "px" });
+  }
+  // 見ている配信が止まったとき（iPhoneのアラーム・電話・通信の途切れなど）に、段階をふんで自分で戻す（2027-01-02 田岸さん）
+  //   ①もう一度再生 → ②音なしで再生（iPhoneは、止められたあと音ありでは自動で再生できない） → ③プレーヤーを作り直す（2回まで） → ④ボタンを出す
+  heal() {
+    if (this.kind !== "watch" || !this.target || !this.fr || document.hidden || this.state === 0) { this.badAt = 0; return; }
+    const now = Date.now(), frozen = this.ctN > 3 && this.frz < 3 && now - this.tAt > 20e3;   // 再生中のはずなのに、時間が進んでいない（1つの配信で3回まで）
+    if (this.state === 1 && !frozen) { if (this.step) { this.el.querySelector(".pl-re")?.remove(); } this.badAt = 0; this.step = 0; return; }
+    if (!this.ran) { if (now - this.askT > 25e3 && !this.step) { this.step = 1; this.rebuild(); } return; }   // 一度も始まっていないとき（低電力モードなど）は、1回だけ作り直して待つ
+    this.badAt ||= now;
+    const d = now - this.badAt - (this.state === 3 ? 10e3 : 0);   // 読み込み中は、少し長めに待つ
+    if (frozen && this.step < 3) { this.step = 3; this.frz++; return this.rebuild(); }
+    if (d < 0) return;
+    if (this.step < 1) { this.step = 1; ytCmd(this.fr, "playVideo"); }
+    else if (this.step < 2 && d > 3e3) { this.step = 2; ytCmd(this.fr, "mute"); this.muted = true; this.paint(); ytCmd(this.fr, "playVideo"); }
+    else if (this.step < 3 && d > 7e3) { this.step = 3; this.rebuild(); }
+    else if (this.step < 4 && d > 20e3) { this.step = 4; this.rebuild(); }
+    else if (this.step < 5 && d > 32e3) {
+      this.step = 5; const b = document.createElement("button"); b.type = "button"; b.className = "pl-re"; b.textContent = "▶ もう一度再生する";
+      b.addEventListener("click", (ev) => { ev.stopPropagation(); b.remove(); this.badAt = 0; this.step = 1; this.rebuild(); }); this.el.appendChild(b);
+    }
   }
   stop() { clearTimeout(this.wd); if (!this.target) return; this.target = null; this.el.hidden = true; ytCmd(this.fr, "pauseVideo"); }
   // 使っていない画面のプレーヤーは片付けて、スマホの負担を減らす
@@ -1764,6 +1792,10 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) flush
 addEventListener("pagehide", flushWatch);
 addEventListener("resize", () => PLAYERS.forEach((p) => p.place()));
 setInterval(() => PLAYERS.forEach((p) => p.target && p.place()), 1000);
+setInterval(() => WP?.heal(), 2000);
+// アプリに戻ってきた・アラームを閉じたとき：すぐに再生を頼む
+const wakePl = () => { if (document.hidden || !WP?.target || !WP.fr) return; WP.tAt = Date.now(); WP.badAt = 0; if (WP.ran && WP.state === 2) ytCmd(WP.fr, "playVideo"); };
+addEventListener("focus", wakePl); addEventListener("pageshow", wakePl); document.addEventListener("visibilitychange", wakePl);
 let homeIO = null;
 const stopPlayer = () => HP?.stop();
 let homeScrollFn = null;
@@ -1895,6 +1927,8 @@ function openWatch(vid, push = true) {
     : chatOff ? `<div class="w-off">この配信はチャットがオフになっています。<br>映像と音声だけ楽しめます。</div>${wBot}` : `<div class="w-note"><b>アーカイブを再生中</b><br>配信中の枠では、ここにチャットが出て、そのままコメントできます。</div>${wBot}`);
   const w = $("#watch"); w.hidden = false; document.documentElement.classList.add("wopen"); requestAnimationFrame(() => w.classList.add("open"));
   HP?.stop(); DP?.stop();
+  // 見ている間は、後ろに残ったプレビューのプレーヤーを片付ける（スマホの負担を減らす。iPhoneで音ありのものは、戻ったとき音が消えるので残す）
+  clearTimeout(openWatch.gc); openWatch.gc = setTimeout(() => { if (watchVid) [HP, DP].forEach((p) => { if (p?.fr && !p.target && !(isIOS && !p.muted)) p.destroy(); }); }, 6000);
   $("#wPlayer").querySelector(".w-noemb")?.remove();
   if (noEmb) {
     // 配信者がYouTubeで「埋め込み」をOFFにしている配信：映像はYouTubeで見てもらい、コメント・救援・推すはVぶいで
@@ -1919,6 +1953,7 @@ function openWatch(vid, push = true) {
 setInterval(async () => {
   if (document.hidden) return;
   const vid = watchVid, s = vid && ST.find((x) => x.id === vid); if (!s || s.status !== "live") return;
+  if (VBF.cid === s.channel_id && VBF.lv?.live && Date.now() - VBF.lv.at < 24e3) return;   // コメントの受け取りで「配信中」とわかったばかりなら、聞き直さない
   try {
     const f = await giftApi({ action: "feed", channel_id: s.channel_id, after: 0 });   // サーバーがYouTubeで終わったかを確かめる
     if (!f.ok || f.live || watchVid !== vid) return;
@@ -1968,7 +2003,7 @@ if (window.visualViewport) {
 // ---- 視聴画面：Vぶいから送られたコメントを、YouTubeのチャットの上に重ねて流す（2026-12-11 テストの声） ----
 const VBF = { cid: null, after: 0, t: 0, busy: false };
 function vbfStart(cid) {
-  vbfStop(); VBF.cid = cid; VBF.after = 0;
+  vbfStop(); VBF.cid = cid; VBF.after = 0; VBF.lv = null;
   if (!GCAT?.gifts?.length && !GCAT_LAST) giftApi({ action: "catalog" }).then(gCatSave).catch(() => {});   // ギフトの名前を出すために一覧を読んでおく
   const ytOn = () => !$("#wLower [data-wtab='vv']") || $("#wLower [data-wtab='yt']")?.getAttribute("aria-pressed") === "true";
   let last = 0, want = 0, soonT = 0, tries = 0;
@@ -1983,6 +2018,7 @@ function vbfStart(cid) {
       }
       const r = await giftApi({ action: "feed", channel_id: cid, after: VBF.after, want });
       if (VBF.cid !== cid) { VBF.busy = false; return; }
+      if (r.ok) VBF.lv = { at: Date.now(), live: r.live !== false };
       if (r.ok) { const first = !VBF.after; VBF.after = r.last || VBF.after; if (!first) (r.items || []).forEach((c) => { vvAdd(c); gplFeed(c); if (ytOn()) vbfShow(c); }); }
       if (first0) { first0 = false; vvEmpty(); }
     } catch {}
@@ -2089,6 +2125,15 @@ function vvHome() {   // パネルに移した欄を、下のコメント欄に�
   const ch = $("#wLower .w-chat"); if (!ch || ch.querySelector(".w-vv")) return v.remove();
   ch.prepend(v); v.hidden = $("#wLower [data-wtab='vv']")?.getAttribute("aria-pressed") !== "true"; v.scrollTop = v.scrollHeight;
 }
+// 「いちばん下を見ているか」は、指で動かしたときだけ変える。キーボード・ギフトの札・アイコンの読み込みで欄の高さが変わっても、下を見ている人は下のまま（2027-01-02 田岸さん）
+function vvFollow(b) {
+  if (b._fo) return b._fo;
+  const fo = b._fo = { on: true, hand: 0 }, hand = () => { fo.hand = Date.now(); };
+  ["touchstart", "touchmove", "touchend", "wheel", "pointerdown"].forEach((k) => b.addEventListener(k, hand, { passive: true }));
+  b.addEventListener("scroll", () => { const low = b.scrollHeight - b.scrollTop - b.clientHeight < 60; if (low) fo.on = true; else if (Date.now() - fo.hand < 2500 && Date.now() > VV_STICK) fo.on = false; }, { passive: true });
+  if (window.ResizeObserver) new ResizeObserver(() => { if (fo.on && b.clientHeight) b.scrollTop = b.scrollHeight; }).observe(b);
+  return fo;
+}
 function vvReset() { VV_SEEN.clear(); const b = vvBox(); if (b) b.innerHTML = ""; }
 function vvEmpty() { const b = vvBox(); if (b && !b.querySelector(".vr")) b.innerHTML = `<p class="vv0">まだVぶいからのコメントはありません。<br>下の欄からコメントすると、配信画面に映ります。</p>`; }
 // コメント欄のアイコン（2026-12-25 田岸さん「アイコンが出たり出なかったりする」）：
@@ -2116,7 +2161,7 @@ function vvAdd(c) {
   if (!c._pend && c.kind !== "gift") { const pe = [...b.querySelectorAll(".vr.pend")].find((x) => x.dataset.pt === String(c.body || "") && x.dataset.pn === String(c.plain_nick || c.nickname || "")); if (pe) { pe.classList.remove("pend"); vvSetAv(pe, c); if (c.id) { pe.dataset.id = c.id; VV_SEEN.add(c.id); } return pe; } }
   if (c.id) VV_SEEN.add(c.id);
   b.querySelector(".vv0")?.remove();
-  const near = Date.now() < VV_STICK || b.scrollHeight - b.scrollTop - b.clientHeight < 60;   // 自分が送った直後は必ずいちばん下へ
+  const near = Date.now() < VV_STICK || vvFollow(b).on;   // 自分が送った直後は必ずいちばん下へ
   const gm = /^gift:([^:]+):(\d+)/.exec(String(c.body || "")), g = gm && giftById(gm[1]);
   const gk = c.kind === "gift" && gm ? `${c.plain_nick || c.nickname}|${gm[1]}` : "";
   const nX = gm && Number(gm[2]) > 1 ? `×${Number(gm[2]).toLocaleString("ja-JP")}` : "";
@@ -2127,7 +2172,10 @@ function vvAdd(c) {
   el.innerHTML = `${avHtml(c.avatar_url, c.plain_nick || c.nickname)}<div><b${c.id && c.kind !== "rescue" ? ` class="vnm" data-dmc="${c.id}" data-dmn="${esc(c.plain_nick || c.nickname || "")}"` : ""}>${nickFull(c)}</b><span class="tx">${esc(text)}</span>${gk ? `<em class="gx">${nX}</em>` : ""}</div>`;
   if (c._mg) { el.dataset.mg = c._mg; el.dataset.mt = Date.now(); el.dataset.mn = Number(gm?.[2]) || 1; }
   if (c._pend) { el.classList.add("pend"); el.dataset.pt = String(c.body || ""); el.dataset.pn = String(c.plain_nick || c.nickname || ""); }
-  b.appendChild(el); while (b.children.length > 300) b.firstElementChild.remove();
+  // 送った順に並べる：自分の行は先に出しているので、あとから届いた「前のコメント」はその上に入れる（自分のコメントがいちばん下に来ないことがあった・2027-01-02 田岸さん）
+  let at = null;
+  if (c.id) for (let x = b.lastElementChild, i = 0; x && i < 30; x = x.previousElementSibling, i++) { const id = Number(x.dataset.id) || 0; if ((id && id > c.id) || (!id && (x.classList.contains("pend") || (x.dataset.mg && Date.now() - Number(x.dataset.mt) < 30000)))) at = x; else break; }
+  b.insertBefore(el, at); while (b.children.length > 300) b.firstElementChild.remove();
   if (near) b.scrollTop = b.scrollHeight;
   return el;
 }
@@ -3613,10 +3661,26 @@ function vbuiCommentBar(cid) {
 // コメントを送ったあとは、Vぶいのコメント欄をいちばん下（最新）に戻す（キーボードが閉じて欄の高さが変わったあとも。2026-12-21 田岸さん）
 let VV_STICK = 0;
 function vvBottom() { const b = vvBox(); if (b) b.scrollTop = b.scrollHeight; }
-function vvStick() { VV_STICK = Date.now() + 5000; [0, 400, 900, 1600].forEach((ms) => setTimeout(vvBottom, ms)); }
+function vvStick() { VV_STICK = Date.now() + 5000; const b = vvBox(); if (b) vvFollow(b).on = true; [0, 400, 900, 1600].forEach((ms) => setTimeout(vvBottom, ms)); }
 // キーボードを確実に閉じる（iPhoneは blur だけだと閉じないことがあるので、いったん読み取り専用にしてから外す）
 function kbClose(inp) {
   try { inp.setAttribute("readonly", ""); inp.blur(); document.activeElement?.blur?.(); setTimeout(() => { inp.blur(); inp.removeAttribute("readonly"); }, 350); } catch {}
+}
+// 送信：サーバーが混んで返事がない・ログインの確かめに失敗したときは、自動でもう一度送る（2027-01-02 田岸さん）
+//   2回目は retry を付ける。1回目がじつは届いていたら、サーバーは増やさずに「送れた」と返す
+async function sendVb(ch, body) {
+  const one = async (retry) => {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), retry ? 15000 : 8000);
+    try {
+      const r = await fetch(`${SB_URL}/functions/v1/overlay`, { method: "POST", signal: ac.signal, headers: { apikey: SB_KEY, Authorization: `Bearer ${SESSION ? SESSION.access_token : SB_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ action: "comment", channel_id: ch, body, device: DEVICE, ...(retry ? { retry: true } : {}) }) });
+      return { st: r.status, ...(await r.json()) };
+    } catch { return { st: 0 }; } finally { clearTimeout(t); }
+  };
+  let r = await one(false);
+  if (r.ok || (r.st && r.st !== 401 && r.st < 500)) return r;
+  if (r.st === 401) try { const { data } = await Promise.race([AUTH.auth.refreshSession(), new Promise((ok) => setTimeout(() => ok({}), 6000))]); if (data?.session) SESSION = data.session; } catch {}
+  await new Promise((ok) => setTimeout(ok, 600));
+  return one(true);
 }
 document.addEventListener("submit", async (e) => {
   const f = e.target.closest("form[data-vbc]"); if (!f) return; e.preventDefault();
@@ -3629,7 +3693,7 @@ document.addEventListener("submit", async (e) => {
   const pel = vvAdd({ _pend: true, kind: "comment", body: v, nickname: myNick(), plain_nick: myNick(), avatar_url: myAvatar() || PROFILE?.avatar_url || md.avatar_url || md.picture || null, badges: PROFILE?.badge_pick || [] });
   const back = () => { pel?.remove(); if (!inp.value) inp.value = v; };
   try {
-    const r = await overlayApi({ action: "comment", channel_id: f.dataset.vbc, body: v, device: DEVICE });
+    const r = await sendVb(f.dataset.vbc, v);
     if (r.ok) { logEvent("comment", f.dataset.vbc); if (pel?.classList.contains("pend")) { pel.classList.remove("pend"); if (r.id) { pel.dataset.id = r.id; VV_SEEN.add(r.id); } } }
     else { back(); toast({ too_fast: "少し待ってから送ってください", not_connected: "いまは配信画面とつながっていません", not_live: "配信が終わっています", no_profile: "先にニックネームを決めてください", banned: "この配信にはコメントできません" }[r.error] || "送れませんでした"); }
   } catch { back(); toast("送れませんでした"); }
