@@ -356,6 +356,9 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
   if (!KEY && !DEMO) { err("Vぶい：URLにカギ（k=…）がありません。Vぶいの設定画面からURLをコピーし直してください"); return; }
 
   // ---- わんコメ（配信者さんのPCで動いているコメントツール）に、Vぶいのコメントを混ぜる ----
+  // どの枠に送るか（2027-01-03 田岸さん：一番上が空の枠の人は、わんコメには出るのに配信画面に出なかった）
+  //   接続中（enabled）の枠 → YouTubeの枠 → 「書き出し」オン（write）の枠、の順で選ぶ。同じなら上の枠
+  const ocPick = (arr) => { let best = null, top = -1; for (const s of arr) { const n = (s.enabled ? 4 : 0) + (/youtu\.?be/i.test(s.url || "") ? 2 : 0) + (s.write ? 1 : 0); if (n > top) { top = n; best = s; } } return best?.id || null; };
   async function ocInit() {
     if (!OC) { onecomme = false; return; }
     try {
@@ -363,7 +366,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
         const r = await fetch(OC_URL + "/api/services", { cache: "no-store" });
         const list = await r.json();
         const arr = Array.isArray(list) ? list : (list.services || list.data || []);
-        ocService = arr[0]?.id || null;
+        ocService = ocPick(arr);
       }
       onecomme = !!ocService;
     } catch { onecomme = false; }
@@ -1257,7 +1260,7 @@ img.gold,.gim.gold,#gdress .gdi.gold canvas{filter:grayscale(1) sepia(1) saturat
     try {
       const r = await fetch(OC_URL + "/api/services", { cache: "no-store" });
       const list = await r.json(); const arr = Array.isArray(list) ? list : (list.services || list.data || []);
-      if (!q.get("ocsvc")) ocService = arr[0]?.id || ocService;
+      if (!q.get("ocsvc")) ocService = ocPick(arr) || ocService;
       onecomme = !!ocService;
     } catch { onecomme = false; }
     if (was === false && onecomme === true) clearStack();
