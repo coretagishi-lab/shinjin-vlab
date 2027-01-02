@@ -923,6 +923,7 @@ button.me{width:100%;text-align:left;font:inherit;color:inherit}
 .sfoot.end{justify-content:flex-end;border-top:1px solid var(--line);padding-top:10px}
 .sfoot.end button{font-size:11.5px;color:var(--muted);text-decoration:underline}
 .me .mt{flex:1;min-width:0;display:flex;flex-direction:column}
+.me .mshr{flex:none;border:0;border-radius:99px;padding:10px 16px;background:var(--chip);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .me .mt b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .me .mt span{font-size:12px;color:var(--muted)}
 .lnk.dk{color:var(--muted);font-size:12px;text-decoration:underline;background:none;border:0;padding:0}
@@ -4600,7 +4601,7 @@ function renderMy() {
   const nick = PROFILE?.nickname || (isAdmin() ? "（プレビュー）" : "");
   const av = myAvatar();
   const vtName = v === "vtuber" && MINE[0] ? (MINE[0].custom_title || MINE[0].title) : null;
-  const head = `<div class="me"><span class="mav">${av ? `<img src="${esc(av)}" alt="">` : esc([...nick][0] || "V")}</span><span class="mt"><b>${esc(vtName || nick)}</b><span>${v === "vtuber" ? "VTuber・リスナー" : "リスナー"}</span></span></div>`;
+  const head = `<div class="me"><span class="mav">${av ? `<img src="${esc(av)}" alt="">` : esc([...nick][0] || "V")}</span><span class="mt"><b>${esc(vtName || nick)}</b><span>${v === "vtuber" ? "VTuber・リスナー" : "リスナー"}</span></span><button type="button" class="mshr" data-myshare>シェア</button></div>`;
   const role = v === "vtuber" ? myRole : "listener";
   const seg = v === "vtuber" ? `<div class="seg" style="margin-top:12px"><button data-myrole="listener" aria-selected="${role === "listener"}">🎧 リスナー</button><button data-myrole="vtuber" aria-selected="${role === "vtuber"}">🎙 VTuber${collabPending ? `<i class="segn">${collabPending}</i>` : ""}</button></div>` : "";
   const fav = CH.filter((c) => favs.has(c.id)).sort((a, b) => (tops.has(b.id) ? 1 : 0) - (tops.has(a.id) ? 1 : 0));
@@ -4837,19 +4838,27 @@ const SH_IC = {
   line: `<svg viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#06C755"/><path fill="#fff" d="M12 5.2c-4.1 0-7.4 2.7-7.4 6 0 3 2.6 5.4 6.1 5.9.3.1.6.2.7.5.1.2 0 .6 0 .8l-.1.6c0 .2-.2.7.6.4s4.4-2.6 6-4.4c1.1-1.2 1.6-2.4 1.6-3.8 0-3.3-3.3-6-7.5-6z"/></svg>`,
 };
 function cardShare(btn) {
-  document.querySelector(".shpop")?.remove();
   const c = byId.get(curId); if (!c) return;
   const L = liveOf(c.id), n = nextOf(c.id);
   const yt = L ? ytWatch(L.id) : n ? ytWatch(n.id) : ytChan(c.id);
+  const url = `${location.origin}/?c=${encodeURIComponent(c.id)}`;
+  sharePop(btn, { url, text: `${c.custom_title || c.title}応援中！\n配信見逃すべからず！\n${url}`, cid: c.id, log: "card_", yt });
+}
+// マイページのシェア（2027-01-02 田岸さん）：ライバーは自分の名鑑カード、リスナーだけの登録ならVぶいのトップ。文は付けず、リンクだけを入れる
+function myShare(btn) {
+  const id = viewAs() === "vtuber" && MINE[0]?.id, url = id ? `${location.origin}/?c=${encodeURIComponent(id)}` : `${location.origin}/`;
+  sharePop(btn, { url, text: url, cid: id || null, log: "my_" });
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-myshare]"); if (b) myShare(b); });
+function sharePop(btn, { url, text, cid, log, yt }) {
+  document.querySelector(".shpop")?.remove();
   const pop = document.createElement("div"); pop.className = "shpop";
-  pop.innerHTML = `<button data-csh="copy" aria-label="リンクをコピー">${SH_IC.copy}</button><button data-csh="x" aria-label="Xでポスト">${SH_IC.x}</button><button data-csh="line" aria-label="LINEで送る">${SH_IC.line}</button><button class="yt" data-csh="yt">▶ YouTubeで見る</button>`;
+  pop.innerHTML = `<button data-csh="copy" aria-label="リンクをコピー">${SH_IC.copy}</button><button data-csh="x" aria-label="Xでポスト">${SH_IC.x}</button><button data-csh="line" aria-label="LINEで送る">${SH_IC.line}</button>${yt ? `<button class="yt" data-csh="yt">▶ YouTubeで見る</button>` : ""}`;
   document.body.appendChild(pop);
   const r = btn.getBoundingClientRect(); pop.style.top = r.bottom + 8 + "px"; pop.style.right = Math.max(8, innerWidth - r.right) + "px";
-  const url = `${location.origin}/?c=${encodeURIComponent(c.id)}`;
-  const text = `${c.custom_title || c.title}応援中！\n配信見逃すべからず！\n${url}`;
   pop.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-csh]"); if (!b) return; e.stopPropagation();
-    const k = b.dataset.csh; logEvent("share_card", c.id, { k: "card_" + k });
+    const k = b.dataset.csh; logEvent("share_card", cid, { k: log + k });
     if (k === "copy") { try { await navigator.clipboard.writeText(url); toast("リンクをコピーしました"); } catch { toast(url); } }
     else if (k === "x") window.open(`https://x.com/intent/post?text=${encodeURIComponent(text)}`, "_blank", "noopener");
     else if (k === "line") window.open(`https://line.me/R/share?text=${encodeURIComponent(text)}`, "_blank", "noopener");
