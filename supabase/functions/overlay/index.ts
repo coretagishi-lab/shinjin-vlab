@@ -32,8 +32,10 @@ function cleanSettings(s: any) {
 async function userOf(req: Request) {
   const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!jwt) return null;
-  const { data } = await sb.auth.getUser(jwt);
-  return data.user;
+  let { data, error } = await sb.auth.getUser(jwt);
+  // ログインの確かめが混んで失敗したときは、1回だけやり直す（前は「ログインしていない」扱いになって、コメントが送れなかった・2027-01-02）
+  if (!data?.user && error && ![401, 403].includes(Number((error as any).status))) ({ data, error } = await sb.auth.getUser(jwt));
+  return data?.user ?? null;
 }
 async function ownChannel(uid: string, ch: string) {
   const { data } = await sb.from("channels").select("id,title").eq("id", ch).eq("owner_user_id", uid).maybeSingle();
@@ -345,6 +347,8 @@ Deno.serve(async (req) => {
       const text = clean(body.body, 100); if (!text) return j({ error: "empty" }, 400);
       // 送る前の確かめは、順番待ちにせず同時に聞く（2026-12-31 早く届けるため）
       const ip = await ipHash(req), dev = devOf(body.device);
+      // 画面が自動で送り直した分：1回目がじつは届いていたら、増やさずに「送れた」と返す（2027-01-02）
+      if (body.retry === true) { const { data: d } = await sb.from("vbui_comments").select("id").eq("channel_id", body.channel_id).eq("user_id", user.id).eq("kind", "comment").eq("body", text).gte("created_at", new Date(Date.now() - 45e3).toISOString()).order("id", { ascending: false }).limit(1); if (d?.[0]) return j({ ok: true, id: d[0].id }); }
       const [{ data: p }, conn, sid, { data: recent }, banned, ng] = await Promise.all([
         sb.from("profiles").select("nickname,avatar_url").eq("user_id", user.id).maybeSingle(),
         connected(body.channel_id), liveStream(body.channel_id),
@@ -359,7 +363,7 @@ Deno.serve(async (req) => {
       const { data: row, error } = await sb.from("vbui_comments").insert({ channel_id: body.channel_id, stream_id: sid, user_id: user.id, nickname: clean(p.nickname, 20) || "リスナー", avatar_url: p.avatar_url, body: text, ip_hash: ip, device_id: dev, hidden: !!ng, hide_reason: ng ? "ng" : null }).select(COLS).single();
       if (error) return j({ error: "db", detail: error.message }, 500);
       // NGワード入りは、送った本人には「送れた」と見せるが、配信画面には出さない
-      if (!ng) await notify(body.channel_id, "items", { items: [row] });
+      if (!ng) { const n = notify(body.channel_id, "items", { items: [row] }); if ((globalThis as any).EdgeRuntime?.waitUntil) (globalThis as any).EdgeRuntime.waitUntil(n); else await n; }   // 配信画面へ流すのは待たずに、先に「送れた」を返す
       return j({ ok: true, id: row.id });
     }
     return j({ error: "bad_action" }, 400);
