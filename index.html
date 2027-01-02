@@ -1622,16 +1622,21 @@ document.addEventListener("click", (e) => { if (WP?.ctlOn && !e.target.closest("
 addEventListener("message", (e) => {
   const pl = PLAYERS.find((x) => x.fr && e.source === x.fr.contentWindow); if (!pl) return;
   let d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch { return; }
+  // 読み込み中に別の配信へ切り替わっていたら、準備ができた今、正しい配信を読み込ませる（2027-01-02 田岸さん：プレビューと開いた配信がちがう）
+  if (!pl.rdy) { pl.rdy = true; if (pl.pend) { pl.pend = false; pl.load(pl.vid); } }
   const info = d && d.info; if (!info) return;
+  // YouTubeが「いま流している」と言っている動画が、出したい動画とちがったら作り直す（1回の切り替えにつき2回まで）
+  const now = info.videoData?.video_id;
+  if (now && pl.target && pl.vid && now !== pl.vid && Date.now() - pl.askT > 2000 && pl.fix < 2) { pl.fix++; return pl.rebuild(); }
   if (typeof info.muted === "boolean") pl.muted = info.muted;
-  if (typeof info.playerState === "number") { pl.state = info.playerState; if (info.playerState === 1) pl.loaded();
+  if (typeof info.playerState === "number") { pl.state = info.playerState; if (info.playerState === 1 && !(now && now !== pl.vid)) pl.loaded();
     // 一時停止ボタンが無いので、見ている画面の動画が何かの拍子に止まったら（2＝一時停止）、自分で再生し直す
     if (info.playerState === 2 && pl.kind === "watch" && pl.target && !document.hidden) setTimeout(() => { if (pl.state === 2 && pl.target && !document.hidden) ytCmd(pl.fr, "playVideo"); }, 400); }
   pl.paint();
 });
 class Player {
   constructor(kind) {
-    this.kind = kind; this.fr = null; this.vid = null; this.target = null; this.muted = true; this.state = -1; this.loadT = 0; this.ctlT = 0;
+    this.kind = kind; this.fr = null; this.vid = null; this.target = null; this.muted = true; this.state = -1; this.loadT = 0; this.ctlT = 0; this.rdy = false; this.pend = false; this.askT = 0; this.fix = 0;
     const el = document.createElement("div"); el.className = "pl pl-" + kind + " hush"; el.hidden = true;
     const extra = kind === "watch" ? `<button class="pl-ib pl-x" aria-label="全画面をやめる">${IC.down}</button><button class="pl-ib pl-mute" aria-label="音のオンオフ"></button><button class="pl-ib pl-fs" aria-label="全画面"></button>` : "";
     el.innerHTML = `<div class="pl-tap"></div><span class="pl-live">LIVE</span><div class="pl-ctl" hidden>${extra}</div><button class="snd pl-snd" aria-label="音のオンオフ"></button>`;
@@ -1680,20 +1685,28 @@ class Player {
   loading() { this.el.classList.add("hush"); clearTimeout(this.loadT); this.loadT = setTimeout(() => this.el.classList.remove("hush"), 3500); }
   loaded() { clearTimeout(this.loadT); setTimeout(() => this.el.classList.remove("hush"), 150); }
   host(parent) { if (this.el.parentNode !== parent) parent.appendChild(this.el); }
+  // 動画の切り替え。プレーヤーの準備ができる前に頼むと、YouTubeに無視されて前の配信が流れ続けるので、準備ができるまで待つ
+  load(vid) {
+    this.state = 3; this.loading(); this.askT = Date.now();
+    if (this.rdy) ytCmd(this.fr, "loadVideoById", [vid]); else this.pend = true;
+  }
+  ping() { this.fr?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: this.kind, channel: "widget" }), "*"); }
+  rebuild() { this.fr?.remove(); this.fr = null; this.create(this.vid); this.loading(); this.place(); }
   create(vid) {
+    this.rdy = false; this.pend = false; this.askT = Date.now();
     const o = encodeURIComponent(location.origin);
     this.el.insertAdjacentHTML("afterbegin", `<iframe src="https://www.youtube.com/embed/${encodeURIComponent(vid)}?autoplay=1&mute=1&playsinline=1&controls=0&rel=0&modestbranding=1&iv_load_policy=3&enablejsapi=1&origin=${o}" allow="autoplay; encrypted-media; picture-in-picture" title="配信"></iframe>`);
     this.fr = this.el.querySelector("iframe"); this.muted = true; this.state = -1;
     this.fr.addEventListener("load", () => {
-      const ping = () => this.fr?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: this.kind, channel: "widget" }), "*");
+      const ping = () => this.ping();
       ping(); setTimeout(ping, 500); setTimeout(ping, 1500);
       if (soundOn && !isIOS) setTimeout(() => this.sound(true), 700);
     });
   }
   play(target, vid, live) {
-    const wasStopped = !this.target || this.el.hidden;
+    const wasStopped = !this.target || this.el.hidden; this.fix = 0;
     if (!this.fr) { this.create(vid); this.loading(); }
-    else if (this.vid !== vid) { ytCmd(this.fr, "loadVideoById", [vid]); this.state = 3; this.loading(); }
+    else if (this.vid !== vid) { this.vid = vid; this.load(vid); }
     else if (this.state !== 1 && (this.state !== 3 || wasStopped)) ytCmd(this.fr, "playVideo");   // 隠れている間に「読み込み中」のまま止まった動画も、出し直すときは再生させる
     // 見張り：出してから再生が始まらないとき（黒い画面＋くるくるのまま）、もう一度再生を頼み、それでもだめなら作り直す（2026-12-15 ふわの校閲）
     clearTimeout(this.wd);
@@ -1702,10 +1715,11 @@ class Player {
       ytCmd(this.fr, "playVideo");
       this.wd = setTimeout(() => {
         if (this.target !== target || this.vid !== vid || this.state === 1 || document.hidden) return;
-        this.fr?.remove(); this.fr = null; this.create(vid); this.loading(); this.place();
+        this.rebuild();
       }, 5000);
     }, 4000);
     if (this.fr && this.kind !== "watch" && !isIOS && this.muted === soundOn) setTimeout(() => this.sound(soundOn), 300);
+    clearTimeout(this.vt); this.vt = setTimeout(() => { if (this.target) this.ping(); }, 3000);   // 少したってから、流れている動画が合っているかをたずねる
     this.vid = vid; this.target = target; this.el.dataset.live = live ? "1" : ""; this.el.hidden = false; this.place(); this.paint();
     // ホームのカードで再生中も、VVの配信のピンクの枠（SOS中は赤い枠）が見えるように、プレーヤーの上に枠を重ねる（2026-12-21）
     const card = target?.closest?.(".vid"); this.el.classList.toggle("vvf", !!card?.classList.contains("vv")); this.el.classList.toggle("sosf", !!card?.classList.contains("sos-on"));
@@ -1792,6 +1806,7 @@ function watchHome() {
   ts.forEach((el) => homeIO.observe(el));
   homeScrollFn = () => { clearTimeout(homeScrollFn.t); homeScrollFn.t = setTimeout(later, 120); };
   root.addEventListener("scroll", homeScrollFn, { passive: true });
+  if (HP.target && !HP.target.isConnected) HP.stop();   // 一覧を作り直したとき、消えたカードの動画を残さない
   pick(); // タップの流れの中で再生を始める（iPhoneで音ありのまま再生するため）
 }
 
